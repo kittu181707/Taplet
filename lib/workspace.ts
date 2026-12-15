@@ -40,6 +40,7 @@ export type ParamHint = {
   max?: number;
 };
 export type Quote = {
+  funding?: { available?: number; unavailable?: string };
   parameters?: ParamHint[];
   offer?: { label: string; limits: string };
   id: string;
@@ -67,6 +68,7 @@ export type Quote = {
 export type Artifact = {
   rows: Row[];
   cost: number | null;
+  receiptId?: string;
   fetchedAt: number;
   notice?: string;
   sourceJSON?: string;
@@ -79,6 +81,15 @@ export type Result = Artifact &
     desk?: DeskState;
   };
 
+export function dollars(amount: number) {
+  return (
+    "$" +
+    amount.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 6,
+    })
+  );
+}
 export function seconds(rows: Row[]) {
   return rows.reduce((sum, row) => sum + (row.seconds ?? 0), 0);
 }

@@ -44,7 +44,8 @@ try {
     requests.push(body);
     const ok = (json) => route.fulfill({ json });
     if (body.action === "plan") return ok(quote);
-    if (body.action === "restore") return ok(result);
+    if (body.action === "restore" || body.action === "status")
+      return ok(body.id === "first1" ? { ...result, cost: 0.00095 } : result);
     if (body.action === "next") {
       const step = body.parent === "first" ? 2 : 3;
       const id = body.parent + body.row;
@@ -53,6 +54,8 @@ try {
         step,
         id,
         token: id,
+        price: id === "first1" ? 0.00095 : 0,
+        funding: id === "first1" ? { available: 1 } : undefined,
         remaining: step === 2 ? "Look up related records" : undefined,
         source: "Details " + step,
         origin: {
@@ -111,7 +114,7 @@ try {
     action: "next",
     parent: "first",
     row: "2",
-    budget: 0,
+    budget: "all",
     goal: quote.remaining,
   });
   assert.ok(
@@ -128,10 +131,15 @@ try {
   assert.match(await readFile(await download.path(), "utf8"), /Edited record/);
   await page.locator(".handoff select").selectOption("1");
   await next();
-  await approve();
+  await click("Approve $0.00095 & run");
   await page.getByText("Waiting for Monid").waitFor();
   await click("Stop waiting");
   await page.reload();
+  await page.getByText(/Charge unconfirmed/).waitFor();
+  assert.equal(
+    requests.find((r) => r.token === "first1").approvedPrice,
+    0.00095,
+  );
   await click("Resume status");
   await page.locator('[data-step="2"] aside').waitFor();
   assert.equal(requests.filter((r) => r.action === "status").length, 1);
@@ -146,6 +154,10 @@ try {
   assert.equal(await page.locator(".handoff:visible").count(), 0);
   await page.reload();
   await page.locator('[data-step="3"] aside').waitFor();
+  assert.match(
+    await page.locator('[data-step="3"] .bill').innerText(),
+    /Task total \$0\.00095/,
+  );
   assert.deepEqual(
     requests.slice(-3).map((r) => r.action),
     ["restore", "restore", "restore"],
@@ -161,7 +173,7 @@ try {
   assert.equal(requests.filter((r) => r.action === "approve").length, 4);
   assert.deepEqual(errors, []);
   console.log(
-    "Passed duplicate approval, pause, blocked step, edits and CSV, refresh, resume, three steps and selective replanning.",
+    "Passed duplicate approval, pause, blocked step, edits and CSV, refresh, resume, mixed-price totals, three steps and selective replanning.",
   );
 } finally {
   await browser.close();

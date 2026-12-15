@@ -9,6 +9,7 @@ import {
   type Ticket,
   type Transport,
 } from "./engine";
+import { paidStep } from "./billing";
 import { Problem } from "./contracts";
 import { present, issueView } from "./views";
 import { profile, validateView } from "@/lib/layout";
@@ -43,7 +44,17 @@ export function journal({ send, render, directory: dir }: Dependencies) {
     const base = { ticket, expires: existing?.expires ?? Date.now() + 3600000 };
     try {
       let artifact;
-      if (existing?.status === "waiting") {
+      if (ticket.price > 0)
+        artifact = await paidStep({
+          dir,
+          owner: session,
+          ticket,
+          send,
+          existing,
+          nonce,
+          expires: base.expires,
+        });
+      else if (existing?.status === "waiting") {
         let raw;
         try {
           raw = await send(

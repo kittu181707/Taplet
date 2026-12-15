@@ -169,7 +169,7 @@ test("a schema change invalidates the signed input even when still valid", async
   );
   assert.equal(calls, 1);
 });
-test("a raised budget permits a paid preview but never a run", async () => {
+test("a fixed-price candidate needs a wallet reservation to execute", async () => {
   const paid = {
     ...info,
     price: { ...price, amount: { currency: "USD", value: 0.02 } },

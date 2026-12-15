@@ -11,6 +11,7 @@ import {
   ChevronDown,
   LoaderCircle,
 } from "lucide-react";
+import { dollars } from "@/lib/workspace";
 import type { Quote, VersionRef, ToolInput } from "@/lib/workspace";
 import type { Opened, Summary } from "@/lib/library";
 import { post, reference, type useFlow } from "./use-flow";
@@ -38,7 +39,7 @@ function Version({ v, onOpen }: { v: Summary; onOpen: () => void }) {
         <div className="vreceipt" key={i}>
           <span>
             {r.source} · {r.count} results ·{" "}
-            {r.cost === null ? "Cost unknown" : "$" + r.cost.toFixed(2)}
+            {r.cost === null ? "Cost unknown" : dollars(r.cost)}
           </span>
           <div className="receipt-inputs">
             {fields(r.input).map(({ section, key, value }) => (

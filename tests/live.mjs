@@ -22,7 +22,7 @@ try {
     await page.locator("textarea").fill(name.slice(5));
   else await page.getByRole("button", { name, exact: true }).click();
   if (process.env.PREVIEW_PRICE)
-    await page.locator(".free select").selectOption(process.env.PREVIEW_PRICE);
+    await page.locator(".free select").selectOption("all");
   await page.getByRole("button", { name: "Build my app" }).click();
   async function waitForOutcome(selector) {
     await page
@@ -39,7 +39,7 @@ try {
     await page.locator(".inputs").innerText(),
   );
   if (process.env.PREVIEW_PRICE) {
-    assert.equal(await page.locator(".quote .primary").count(), 0);
+    assert.equal(await page.locator(".proposal").count(), 1);
     assert.equal(calls, 1);
     console.log("Estimate only, no execution");
   } else {

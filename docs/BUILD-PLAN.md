@@ -16,7 +16,7 @@ Someone who needs a useful result tonight often ends up comparing tools, creatin
 
 “I have 20 minutes before a meeting. Find short Excel pivot table tutorials and build me a watchlist that fits.”
 
-1. **Describe.** The first screen has a goal field and an optional spend limit. A compact summary shows the requested outcome, time limit and editable constraints. Ask a question only if a required input is missing.
+1. **Describe.** Enter a goal and choose all fixed prices or free tools only. Ask a question only if a required input is missing.
 2. **Check.** Show a short proposal with the source, data sent, unit price, maximum supported tool spend and expected result. Open the evidence drawer to see which capabilities Monid found, why a candidate won and what was rejected. The user chooses **Build**.
 3. **Work.** OpenUI assembles selectable results with durations, a running time total, a time slider and a reorderable queue. Exclude unknown durations from a guaranteed fit. Keep original links and label missing data. Let the user cut the limit to 12 minutes, pin a video and export the list without a new model or Monid call.
 4. **Extend.** “Give me practice steps for this one.” For a permitted video, discover a caption source and inspect it. Show the new step for approval. If timestamps exist, generate a clickable timeline with editable practice steps tied to source segments. If captions are missing, keep the list and offer another selection.
@@ -31,7 +31,7 @@ This is a test story. There is no tutorial-specific route, fixed endpoint or exa
 | Usefulness | Finish a job and leave with something usable. | A first-time user exports a correct result unaided. Count time, clicks, tab switches and retyping against their usual method. |
 | Interface fit | A list becomes an editor as the task changes. Another goal produces a different set of interactions. | Screen recording of an unseen goal and a follow-up. Show a meaningful edit without typing. |
 | UX polish | A coherent workspace with accessible controls, responsive layouts, progress, cancel, undo and recovery. | Keyboard, phone, empty data, slow network and partial failure checks. |
-| Best Use of Monid | Discovery, inspection, a price-aware choice, execution and the actual cost are visible. | Show a real run and how lowering the cap changes the available plan. Keep credentials and private identifiers offscreen. |
+| Best Use of Monid | Discovery, inspection, a price-aware choice, execution and the actual cost are visible. | Show a real run and how switching to free tools changes the available plan. Keep credentials and private identifiers offscreen. |
 
 The [Application criteria](https://www.burnthechat.com/#track-application) are equally weighted, each scored from 1 to 5. [Best Use of Monid](https://www.burnthechat.com/#panel-monid) is a separate $1,500 bonus. Select it and show the integration. Our evidence checklist is a design choice. The organizers do not publish a separate point breakdown for that bonus. Votes determine the separate Hottest Build award.
 
@@ -156,9 +156,9 @@ Keep a compact editable goal at the top, the generated workspace in the center a
 | Control | Starting policy |
 | --- | --- |
 | Initial build | Use only inspected, fixed-price $0 calls with `maxCost: 0`. Disable paid execution. |
-| Paid pilot | After verifying usable credits and testing controls, permit fixed USD per-call pricing only. Start at $0.05 maximum for an entire approved job, with up to three provider calls. |
-| Budget example | If $10 becomes usable, earmark $4 for judging, $4 for development and $2 for recovery. At $0.05 each, $4 funds 80 full-cap jobs before model or provider limits. These are proposed allocations. |
-| Concurrency | One active job per guest. Use transactional per-session and global reservations. Rate-limit creation, discovery, model calls and retries separately. Default to no unapproved paid access on public links. |
+| Local pilot | Allow fixed USD prices for public read-only tools. Show the project balance and require approval of the exact price for each paid step. |
+| Funding | Use the verified shared wallet. There is no app-imposed daily budget, per-request spending cap or separate judge allocation. Provider quotas still apply. |
+| Concurrency | Serialize execution per guest and reserve funds across guests in SQLite. Keep the preview local until deployment has a shared store and a rotated key. |
 | Inference | Meter calls independently. [OpenUI pricing](https://www.openui.com/docs/gateway/pricing-credits) lists roughly 100 calls per day and 3,000 per month for select free models. At four calls per build, 100 calls would cover about 25 builds before retries. Measure actual usage. |
 | Availability | Target service through 25 December 2026 IST. Propose a server-side cutoff for new sponsored runs at midnight on 26 December IST, with existing exports still accessible until retention expires. No deletion or scheduling has been configured. |
 
@@ -175,7 +175,7 @@ Keep a compact editable goal at the top, the generated workspace in the center a
 
 ## 06 / Build sequence
 
-Work on one chunk at a time. End each with a working demonstration, the recorded evidence below and a decision to continue or repair. Chunks 1 through 5 passed on 15 December 2026. Chunk 6 is next.
+Work on one chunk at a time. Chunks 1 through 6 have been built locally. Recheck live inference before the unfamiliar jobs in Chunk 7.
 
 ### 1. Prove one real job end to end
 
@@ -239,13 +239,15 @@ Work on one chunk at a time. End each with a working demonstration, the recorded
 
 ### 6. Enable controlled paid runs
 
-**Build** — Add reservations, per-step ceilings, actual cost reconciliation, rate limits, a separate judge allowance and an immediate spend switch. Require real funding confirmation and a rotated key before enabling any public paid path.
+**Build** — Reserve the approved price against live funds and reconcile Monid receipts in integer microdollars. Use `npm run paid:pause` to stop new paid submissions and `npm run paid:resume` to enable them again. Polling existing runs stays available.
 
-**Show** — Lower a budget until a candidate becomes ineligible. Raise it, explicitly approve a permitted low-cost operation and compare the quote with the real Monid receipt.
+**Show** — Review a paid quote, approve it and compare the receipt to the wallet change. Reopen the result without paying again.
 
-- [ ] Concurrent sessions cannot overspend the shared allowance. Unknown costs, exhausted funds and stale approvals fail closed.
-- [ ] A lost response reuses the saved idempotency key. A pending charge stays reserved and is never displayed as zero.
-- [ ] Verify a single authorized fixed-price live run and record the wallet delta. If unfunded or unauthorized, keep paid execution off and mark this check pending.
+- [x] Concurrent sessions compete for the same available balance. Tests cover stale balances, price drift, exhausted funds and paused spending.
+- [x] A lost response reuses the saved idempotency key. A pending charge stays reserved and is never displayed as zero.
+- [x] A live fixed-price forecast returned three records. The quote and receipt both showed $0.00095. The available wallet moved from $1.00 to $0.99905 after a brief delay. The mobile result reopened twice with no new submission.
+
+**Test scope, 15 December 2026.** The OpenUI Gateway timed out and later returned HTTP 429. The billing check supplied the planner decisions in the test harness. Discovery, inspection, browser approval, execution and billing used live Monid data. The workspace used its fallback layout. Retest the full natural-language flow after inference becomes available.
 
 ### 7. Validate unfamiliar jobs and polish
 
@@ -259,7 +261,7 @@ Work on one chunk at a time. End each with a working demonstration, the recorded
 
 ### 8. Release and submit
 
-**Build** — Configure production secrets, global limits and budget visibility on Vercel. Verify the deployment in a new session. Prepare the demo and submission package. Keep the source private unless the owner chooses to change access.
+**Build** — Configure production secrets, shared reservations and wallet visibility on Vercel. Verify the deployment in a new session. Prepare the demo and submission package. Keep the source private unless the owner chooses to change access.
 
 **Show** — A judge opens the link, describes a goal, verifies the source and price, edits the generated app and exports a real result.
 

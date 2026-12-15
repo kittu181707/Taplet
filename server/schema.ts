@@ -4,6 +4,7 @@ import Ajv2020 from "ajv/dist/2020";
 import Ajv from "ajv";
 import addFormats from "ajv-formats";
 import type { ToolInput, ParamHint } from "@/lib/workspace";
+import { micros } from "./money";
 import { Problem } from "./contracts";
 
 const id = z.string().trim().min(1).max(200);
@@ -12,7 +13,12 @@ export const price = z.object({
   type: z.literal("PER_CALL"),
   amount: z.object({
     currency: z.literal("USD"),
-    value: z.number().nonnegative().finite(),
+    value: z
+      .number()
+      .nonnegative()
+      .finite()
+      .refine((n) => micros(n) !== null),
+    unit: z.literal("DOLLAR").optional(),
   }),
 });
 export const card = target.extend({

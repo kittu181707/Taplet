@@ -54,7 +54,7 @@ try {
     page.waitForResponse((r) => r.url().endsWith("/api/workspace"), {
       timeout: 140000,
     }),
-    page.locator(".quote .primary").click(),
+    page.getByRole("button", { name: "Run for $0", exact: true }).click(),
   ]);
   await wait(".desk");
   const result = await response.json();

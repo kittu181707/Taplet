@@ -12,6 +12,8 @@ import type { Result, VersionRef, DeskState } from "@/lib/workspace";
 import { Problem } from "./contracts";
 
 export type Entry = { ticket: Ticket; expires: number } & (
+  | { status: "sending" }
+  | { status: "received"; artifact: import("@/lib/workspace").Artifact }
   | { status: "waiting"; runId: string }
   | { status: "done"; result: Result }
   | { status: "failed"; error: string }
@@ -41,6 +43,7 @@ export function transaction<T>(dir: string, work: (db: DatabaseSync) => T): T {
   CREATE TABLE IF NOT EXISTS versions (owner TEXT,app TEXT,version INTEGER,data TEXT,PRIMARY KEY(owner,app,version));
   CREATE TABLE IF NOT EXISTS pins (owner TEXT,app TEXT,run TEXT,PRIMARY KEY(owner,app,run));
   CREATE TABLE IF NOT EXISTS drafts (owner TEXT,app TEXT,digest TEXT,id TEXT,expires INTEGER,PRIMARY KEY(owner,app,digest));
+  CREATE TABLE IF NOT EXISTS charges (owner TEXT,id TEXT,quoted INTEGER NOT NULL,actual INTEGER,runId TEXT,at INTEGER,PRIMARY KEY(owner,id));
   CREATE INDEX IF NOT EXISTS pin_run ON pins(owner,run);`);
     const result = work(db);
     db.exec("COMMIT");
@@ -197,11 +200,30 @@ export function claim(
       owner,
       id,
       nonce,
-      Date.now() + 210000,
+      Date.now() + 360000,
       JSON.stringify(ticket),
     );
     return { ticket, nonce, existing };
   });
+}
+export function checkpoint(
+  db: DatabaseSync,
+  owner: string,
+  id: string,
+  nonce: string,
+  data: Entry,
+) {
+  const lease = db
+    .prepare("SELECT nonce FROM leases WHERE owner=? AND id=?")
+    .get(owner, id);
+  if (!lease || lease.nonce !== nonce)
+    throw new Problem("This step was resumed elsewhere.");
+  db.prepare("INSERT OR REPLACE INTO runs VALUES(?,?,?,?)").run(
+    owner,
+    id,
+    data.expires,
+    JSON.stringify(data),
+  );
 }
 export function finish(
   dir: string,

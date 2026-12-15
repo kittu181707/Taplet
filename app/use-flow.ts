@@ -12,12 +12,13 @@ export type Stage = {
   problem?: string;
 };
 const key = "burn-flow-v1";
+type Catalog = "free" | "all";
 type Snapshot = {
   saved?: VersionRef;
   steps: Stage[];
   index: number;
   goal: string;
-  budget: number;
+  budget: Catalog;
   expires: number;
 };
 
@@ -55,7 +56,7 @@ export function useFlow() {
   const [generation, setGeneration] = useState(0);
   const desks = useRef(new Map<string, () => DeskState>());
   const [goal, setGoal] = useState("");
-  const [budget, setBudget] = useState(0);
+  const [budget, setBudget] = useState<Catalog>("all");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
@@ -77,7 +78,7 @@ export function useFlow() {
         if (snapshot.expires < Date.now()) return;
         setBusy("restore");
         setGoal(snapshot.goal);
-        setBudget(snapshot.budget);
+        setBudget(["free", 0].includes(snapshot.budget) ? "free" : "all");
         if (snapshot.saved) {
           setSavedApp(snapshot.saved);
           if (snapshot.steps.every((s) => s.phase === "done")) {
@@ -239,7 +240,9 @@ export function useFlow() {
       const check = { action: "status", id: quote.id };
       type Reply = Result | { status: "waiting" };
       let data = await post<Reply>(
-        action === "approve" ? { action, token: quote.token } : check,
+        action === "approve"
+          ? { action, token: quote.token, approvedPrice: quote.price }
+          : check,
         signal,
       );
       for (let i = 0; i < 4 && !signal.aborted && "status" in data; i++) {
@@ -279,13 +282,13 @@ export function useFlow() {
     visit(data.index);
     setSavedApp(data.ref);
     setGoal(data.goal);
-    setBudget(0);
+    setBudget("all");
     setGeneration((g) => g + 1);
     setSteps(data.steps.map((s) => ({ ...s, phase: "done" })));
   }
   function review(quote: Quote) {
     visit(0);
-    setBudget(0);
+    setBudget("all");
     setSteps([{ quote, phase: "review" }]);
   }
   function snapshot() {

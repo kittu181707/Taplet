@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "paid:pause": "node scripts/paid.mjs pause",
+    "paid:resume": "node scripts/paid.mjs resume",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",

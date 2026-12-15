@@ -15,12 +15,14 @@ import { z } from "zod";
 import { plan, verify } from "@/server/engine";
 import { runs, continueFrom, PollInterrupted } from "@/server/runs";
 import { compose, readView } from "@/server/views";
+import { funded, Unconfirmed } from "@/server/billing";
 import { Problem } from "@/server/contracts";
 
 export const runtime = "nodejs";
 const budget = z
-  .union([z.literal(0), z.literal(0.01), z.literal(0.05)])
-  .default(0);
+  .enum(["free", "all"])
+  .default("all")
+  .transform((mode) => (mode === "free" ? 0 : Infinity));
 const body = z.discriminatedUnion("action", [
   saveRequest,
   reprice,
@@ -55,7 +57,11 @@ const body = z.discriminatedUnion("action", [
     })
     .strict(),
   z
-    .object({ action: z.literal("approve"), token: z.string().max(26000) })
+    .object({
+      action: z.literal("approve"),
+      approvedPrice: z.number().nonnegative().optional(),
+      token: z.string().max(26000),
+    })
     .strict(),
 ]);
 function reply(data: unknown, status = 200) {
@@ -101,7 +107,7 @@ export async function POST(request: NextRequest) {
     if (data.action === "open") return success(openApp(session, data.ref));
     if (data.action === "delete") return success(deleteApp(session, data.ref));
     if (data.action === "rerun")
-      return success(await rerun(session, data.ref, data.input));
+      return success(await funded(await rerun(session, data.ref, data.input)));
     if (data.action === "view") {
       const p = readView(data.token, session);
       const view = await compose(data.goal, p, null, undefined, data.previous);
@@ -121,9 +127,11 @@ export async function POST(request: NextRequest) {
         data.saved,
       );
       return success(
-        data.saved && quote.token
-          ? bindDraft(session, verify(quote.token, session))
-          : quote,
+        await funded(
+          data.saved && quote.token
+            ? bindDraft(session, verify(quote.token, session))
+            : quote,
+        ),
       );
     }
     if (data.action === "status")
@@ -132,11 +140,13 @@ export async function POST(request: NextRequest) {
       return reply((await runs.completed(session, data.id)).result);
     if (data.action === "approve") {
       const ticket = verify(data.token, session);
+      if (ticket.price > 0 && data.approvedPrice !== ticket.price)
+        throw new Problem("Approve the exact current price first.");
       return success(await runs.run(session, ticket.id, ticket));
     }
-    return success(await plan(data.goal, session, data.budget));
+    return success(await funded(await plan(data.goal, session, data.budget)));
   } catch (error) {
-    if (error instanceof PollInterrupted)
+    if (error instanceof PollInterrupted || error instanceof Unconfirmed)
       return reply({ error: error.message, retryable: true }, 503);
     if (error instanceof Problem) return reply({ error: error.message }, 422);
     return reply(

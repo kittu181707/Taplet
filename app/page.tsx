@@ -18,6 +18,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { dollars } from "@/lib/workspace";
 import type { Quote, Result } from "@/lib/workspace";
 import { Bonfire } from "./art";
 import { Desk } from "./desk";
@@ -77,15 +78,21 @@ function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
           </>
         )}
         <dt>Monid price</dt>
-        <dd>{quote.price === 0 ? "$0.00" : "$" + quote.price} per call</dd>
+        <dd>{dollars(quote.price)} per call</dd>
         {result && (
           <>
             <dt>Monid charge</dt>
             <dd>
-              {result.cost === null
-                ? "Unreported"
-                : "$" + result.cost.toFixed(2)}
+              {result.cost === null ? "Unreported" : dollars(result.cost)}
             </dd>
+            {result.receiptId && (
+              <>
+                <dt>Monid receipt</dt>
+                <dd>
+                  <code>{result.receiptId}</code>
+                </dd>
+              </>
+            )}
             <dt>Retrieved</dt>
             <dd>{new Date(result.fetchedAt).toLocaleString()}</dd>
             <dt>OpenUI Lang</dt>
@@ -202,16 +209,15 @@ export default function Home() {
                 <label className="free">
                   <ShieldCheck size={17} />
                   <select
-                    aria-label="Discovery price limit"
+                    aria-label="Tool pricing"
                     value={budget}
                     onChange={(e) => {
-                      setBudget(Number(e.target.value));
+                      setBudget(e.target.value === "free" ? "free" : "all");
                       setError("");
                     }}
                   >
-                    <option value={0}>Free tools only</option>
-                    <option value={0.01}>Preview ≤ $0.01</option>
-                    <option value={0.05}>Preview ≤ $0.05</option>
+                    <option value="all">All fixed prices</option>
+                    <option value="free">Free tools only</option>
                   </select>
                 </label>
                 <button
@@ -241,8 +247,8 @@ export default function Home() {
               ))}
             </div>
             <p className="hint">
-              Public data only · Paid tools are preview-only. Keep sensitive
-              details out.
+              Public data only · Review each price before running. Keep
+              sensitive details out.
             </p>
           </>
         )}
@@ -277,6 +283,12 @@ export default function Home() {
         {quote && !result && !busy && stage.phase === "waiting" && (
           <section className="panel quote">
             <h2>Checking paused</h2>
+            {quote.price > 0 && (
+              <p className="pending-charge">
+                Charge unconfirmed · {dollars(quote.price)} approved. Check this
+                step before trying again.
+              </p>
+            )}
             <p>
               {quote.source} may still finish. Resume to check this run without
               submitting another one.
@@ -316,7 +328,7 @@ export default function Home() {
                 <strong>
                   <Search size={16} /> {quote.source}
                 </strong>
-                <b>{quote.price === 0 ? "$0.00" : "$" + quote.price}</b>
+                <b>{dollars(quote.price)}</b>
               </div>
               <p>
                 {quote.token ? "Send to" : "Proposed inputs for"}{" "}
@@ -343,8 +355,19 @@ export default function Home() {
                   <p>{quote.offer.limits}</p>
                 </details>
               )}
-              {!quote.token && (
-                <p>Price preview only. Paid execution is disabled.</p>
+              {quote.price > 0 && (
+                <div className="funding">
+                  {quote.funding?.available !== undefined && (
+                    <div className="between">
+                      <span>Project wallet available</span>
+                      <b>{dollars(quote.funding.available)}</b>
+                    </div>
+                  )}
+                  <p>
+                    {quote.funding?.unavailable ??
+                      "This step uses the shared Monid wallet. Each later step needs your approval."}
+                  </p>
+                </div>
               )}
             </div>
             <Evidence quote={quote} />
@@ -358,13 +381,16 @@ export default function Home() {
                 </button>
               ) : quote.token ? (
                 <button className="primary" onClick={submit}>
-                  Run for $0 <ArrowRight size={18} />
+                  {quote.price === 0
+                    ? "Run for $0"
+                    : "Approve " + dollars(quote.price) + " & run"}{" "}
+                  <ArrowRight size={18} />
                 </button>
               ) : (
                 <button
                   className="subtle"
                   onClick={() => {
-                    setBudget(0);
+                    setBudget("free");
                     revise();
                   }}
                 >
@@ -401,6 +427,36 @@ export default function Home() {
                   </button>
                 </div>
                 <Origin quote={quote} />
+                {steps.some((s) => s.quote.price > 0 && s.phase === "done") && (
+                  <div className="bill" role="status">
+                    <b>
+                      {result.cost === null
+                        ? "Charge unconfirmed"
+                        : "Charged " + dollars(result.cost)}
+                    </b>
+                    <span>
+                      Approved {dollars(quote.price)} · Step {quote.step}
+                    </span>
+                    {steps.length > 1 && (
+                      <span>
+                        {steps.some(
+                          (s) =>
+                            s.result?.cost === null ||
+                            s.phase === "waiting" ||
+                            (s.phase === "failed" && s.quote.price > 0),
+                        )
+                          ? "Total pending"
+                          : "Task total " +
+                            dollars(
+                              steps.reduce(
+                                (sum, s) => sum + (s.result?.cost ?? 0),
+                                0,
+                              ),
+                            )}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <Evidence quote={quote} result={result} />
                 {result.notice && <p className="notice">{result.notice}</p>}
                 {result.sourceJSON && (
@@ -478,10 +534,10 @@ export default function Home() {
         </p>
         <h3>2. Review your tool</h3>
         <p>
-          Monid finds available tools. This preview supports free, read-only
-          operations on public data. Review each input before approving a run.
-          Raise the discovery limit to preview fixed-price options. Paid runs
-          stay disabled.
+          Monid finds read-only tools for public data. Free matches are
+          preferred. Each paid step shows the exact price and requires approval.
+          The project wallet covers the charge. Choose Free tools only to
+          exclude paid options.
         </p>
         <h3>3. Work in your app</h3>
         <p>
