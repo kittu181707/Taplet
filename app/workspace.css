@@ -1,0 +1,459 @@
+.wide {
+  width: min(1200px, 93%);
+  margin: 12px auto auto;
+  --violet: #6043a6;
+  --paper: #fffdf9;
+}
+.wide .resulthead h2 {
+  font-size: clamp(25px, 3vw, 38px);
+}
+.wide .resulthead .eyebrow {
+  margin-bottom: 6px;
+}
+.wide > .evidence {
+  border: 0;
+  display: inline-block;
+  vertical-align: top;
+  padding: 0;
+  margin: 12px 14px 0 0;
+  max-width: 100%;
+}
+.wide > .evidence summary,
+.wide .json {
+  display: inline-flex;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 650;
+  vertical-align: top;
+  align-items: center;
+}
+.wide > .evidence[open] {
+  display: block;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 15px 18px;
+}
+.wide .json {
+  margin: 12px 0 0;
+}
+.wide .notice {
+  margin: 14px 0 0;
+  font-size: 14px;
+}
+.workbench {
+  margin: 24px 0 22px;
+}
+.workbench > .between,
+.modes,
+.undos,
+.rework,
+.facets,
+.pills,
+.comparison .between {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.modes {
+  gap: 3px;
+  border-radius: 14px;
+  background: #edeae2;
+  padding: 4px;
+}
+.modes button,
+.undos button,
+.picked,
+.facets button {
+  font-size: 14px;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-weight: 650;
+}
+.modes button[aria-pressed="true"],
+.picked[aria-pressed="true"],
+.facets button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.modes button:hover:not([aria-pressed="true"]),
+.undos button:hover,
+.picked:hover:not([aria-pressed="true"]),
+.facets button:hover:not([aria-pressed="true"]) {
+  background: #fffaf0;
+  box-shadow: 0 0 0 1px #c8c2b6;
+}
+.undos button {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.rework {
+  margin-top: 14px;
+  padding: 7px 7px 7px 16px;
+  border: 1px solid #c4b6dd;
+  border-radius: 15px;
+  background: linear-gradient(105deg, #f2eaff, #fffdfb 52%);
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+.rework svg {
+  color: var(--violet);
+}
+.rework input {
+  min-width: 0;
+  flex: 1;
+  background: none;
+  border: 0;
+  padding: 7px 0;
+  outline: none !important;
+}
+.rework:focus-within {
+  outline: 2px solid var(--violet);
+  outline-offset: 2px;
+}
+.rework button {
+  color: white;
+  background: var(--violet);
+  border-radius: 10px;
+  padding: 10px 15px;
+  font-size: 14px;
+}
+.rework button:disabled {
+  opacity: 1;
+  color: #705791;
+  background: #ece5f6;
+}
+.rework button svg {
+  color: inherit;
+}
+.workbench > small {
+  font-size: 12px;
+  color: #635477;
+  margin: 6px 3px;
+}
+.desk {
+  grid-template-columns: minmax(0, 2.15fr) minmax(300px, 1fr);
+  gap: 14px 22px;
+}
+.desk aside {
+  grid-row: 1 / span 6;
+  min-width: 0;
+}
+.desk .filters {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.desk .filters select {
+  max-width: min(36%, 215px);
+}
+.picked {
+  background: var(--paper);
+  border: 1px solid #cbc5b9;
+  min-height: 47px;
+}
+.desk > div.facets {
+  padding: 9px 14px;
+  background: transparent;
+  border: 0;
+}
+.facets b,
+.record dt,
+.editor label,
+.timeline strong,
+.pills span,
+.bars select {
+  text-transform: capitalize;
+}
+.facets b {
+  font-size: 14px;
+  margin-right: 6px;
+}
+.facets button {
+  border: 1px solid var(--line);
+  background: var(--card);
+  padding: 6px 12px;
+  overflow-wrap: anywhere;
+}
+.pills {
+  margin-top: 7px;
+  gap: 5px;
+}
+.pills span {
+  display: block;
+  font-size: 12px;
+  color: #71675c;
+  background: #f4f2eb;
+  padding: 4px 8px;
+  border-radius: 6px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pills b {
+  font-weight: 700;
+  color: #28241f;
+  text-transform: none;
+}
+.desk > div.bars {
+  padding: 19px 20px 17px;
+  background: #fffaf2;
+  border-color: #ead4bb;
+}
+.bars select {
+  background: var(--paper);
+  max-width: 54%;
+  border-radius: 9px;
+  border: 1px solid #d1bfa8;
+  font-size: 14px;
+  padding: 6px 12px;
+  font-weight: 650;
+}
+.ranks {
+  max-height: 360px;
+  overflow: auto;
+  margin: 12px 0;
+}
+.bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(60px, 1.2fr) minmax(64px, auto);
+  gap: 13px;
+  align-items: center;
+  padding: 7px 6px;
+  width: 100%;
+  border-radius: 7px;
+  font-size: 13px;
+  text-align: left;
+}
+.bar:hover {
+  background: #ffebd4;
+}
+.bar span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bar i {
+  display: block;
+  border-radius: 0 12px 12px 0;
+  height: 12px;
+  background: #eee8df;
+}
+.bar i i {
+  background: #938b82;
+}
+.bar[aria-pressed="true"] i i {
+  background: var(--orange);
+}
+.bar b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.desk > div.comparison,
+.desk > div.editor,
+.desk > div.timeline {
+  padding: 20px;
+  overflow: hidden;
+}
+.comparison .between {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.comparison label {
+  font-size: 14px;
+  accent-color: var(--orange);
+}
+.comparison .scroll {
+  scrollbar-width: thin;
+  max-height: 610px;
+}
+.comparison th {
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  z-index: 1;
+}
+.comparison td {
+  font-variant-numeric: tabular-nums;
+}
+.comparison th button {
+  text-align: left;
+  text-transform: capitalize;
+  overflow-wrap: anywhere;
+  max-width: 185px;
+}
+.comparison th button[aria-pressed="true"] {
+  color: #ad3006;
+}
+.comparison th:not(:first-child, :nth-child(2)),
+.comparison td:not(:first-child, :nth-child(2)) {
+  min-width: 90px;
+}
+.editor .entry > div {
+  flex: 1;
+}
+.editor label {
+  display: block;
+  font-weight: 650;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 8px 0;
+}
+.editor textarea {
+  border: 1px solid #d7d1c6;
+  border-radius: 10px;
+  background: white;
+  padding: 10px 12px;
+  letter-spacing: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  resize: vertical;
+  height: auto;
+  min-height: 52px;
+  margin-top: 6px;
+}
+.editor textarea:focus {
+  border-color: var(--violet);
+  box-shadow: 0 0 0 2px #beadec;
+}
+.timeline .entry {
+  border-left: 2px solid #e0d9c8;
+  margin-left: 14px;
+  padding: 12px 0 12px 0;
+  border-top: 0;
+}
+.timeline .entry .select {
+  margin-left: -15px;
+}
+.timeline .select:not(.on) {
+  background: var(--card);
+}
+.timeline .entry small {
+  color: #94380c;
+  font-weight: 700;
+  font-size: 14px;
+  margin: 4px 0;
+}
+.timeline strong {
+  margin-bottom: 12px;
+}
+.empty {
+  padding: 16px 4px;
+  color: var(--muted);
+}
+.desk .queued .icon {
+  width: 32px;
+  height: 34px;
+}
+:where(.desk, .workbench) :is(.fieldTitle, strong, th, td, small, label) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 810px) {
+  .wide {
+    width: 92%;
+  }
+  .wide .workbench {
+    margin: 18px 0 14px;
+  }
+  .modes {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .modes button {
+    padding: 9px 10px;
+    flex: 1;
+    white-space: nowrap;
+  }
+  .rework {
+    gap: 7px;
+    padding-left: 10px;
+  }
+  .rework button {
+    font-size: 13px;
+    padding: 9px 12px;
+  }
+  .rework input {
+    font-size: 16px;
+  }
+  .rework button svg {
+    display: none;
+  }
+  .desk > div.bars,
+  .desk > div.editor,
+  .desk > div.comparison,
+  .desk > div.timeline {
+    padding: 14px;
+  }
+  .comparison .scroll {
+    max-height: none;
+  }
+  .desk .filters select {
+    max-width: 42%;
+  }
+  .desk .picked {
+    font-size: 13px;
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+  .desk .entry > div {
+    flex: 1;
+  }
+}
+@media (max-width: 520px) {
+  .modes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(53px, 1fr));
+    align-items: stretch;
+  }
+  .modes button {
+    flex-direction: column;
+    font-size: 11px;
+    gap: 4px;
+    padding: 8px 0;
+  }
+  .desk .filters input {
+    flex: 1 1 52%;
+  }
+  .rework > svg {
+    display: none;
+  }
+  .rework input {
+    font-size: 14px;
+  }
+  .workbench .modes button {
+    font-size: clamp(10px, 2.75vw, 12px);
+  }
+  .ranks {
+    max-height: 310px;
+  }
+  .desk .bar {
+    min-height: 35px;
+  }
+  .bar {
+    font-size: 12px;
+    grid-template-columns: minmax(0, 1fr) minmax(42px, 0.7fr) 65px;
+    gap: 6px;
+  }
+  .wide .json {
+    font-size: 12px;
+  }
+  .workbench small {
+    line-height: 1.4;
+  }
+  .desk .picked {
+    margin-left: auto;
+  }
+  .desk .scroll th:nth-child(2),
+  .desk .scroll td:nth-child(2) {
+    min-width: 148px;
+  }
+  .comparison th,
+  .comparison td {
+    padding: 10px 6px;
+  }
+}

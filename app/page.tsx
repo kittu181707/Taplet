@@ -20,6 +20,7 @@ import {
 import type { Quote, Result } from "@/lib/workspace";
 import { Bonfire } from "./art";
 import { Desk } from "./desk";
+import type { View } from "@/lib/layout";
 
 const suggestions = [
   {
@@ -113,6 +114,9 @@ export default function Home() {
     setResult(undefined);
     if (clear) setGoal("");
     requestAnimationFrame(() => input.current?.focus());
+  }
+  function updateView(next: View) {
+    setResult((current) => (current ? { ...current, ...next } : current));
   }
   async function submit() {
     if (busy || goal.trim().length < 3) return;
@@ -249,8 +253,8 @@ export default function Home() {
             <h2>{quote ? "Running your tool" : "Building your plan"}</h2>
             <p>
               {quote
-                ? "Checking the price and getting live results from Monid."
-                : "Finding compatible tools on Monid and composing your OpenUI workspace."}
+                ? "Checking the price, retrieving live data and designing controls for the returned fields."
+                : "Matching tools on Monid and verifying their inputs and cost."}
             </p>
             <button className="subtle" onClick={() => edit()}>
               {quote ? "Stop waiting" : "Cancel"}
@@ -359,7 +363,7 @@ export default function Home() {
               </button>
             )}
             {result.rows.length > 0 ? (
-              <Desk result={result} minutes={quote.minutes} />
+              <Desk result={result} onView={updateView} />
             ) : (
               <section className="panel">
                 <h2>No matches found</h2>
@@ -403,8 +407,10 @@ export default function Home() {
         </p>
         <h3>3. Work in your app</h3>
         <p>
-          OpenUI builds your workspace. Filter, reorder and export locally. This
-          preview keeps results until you leave or change the task.
+          OpenUI designs controls using the returned fields. Ask for another
+          view using the same results. Local controls and exports work without
+          extra calls. This preview keeps results until you leave or change the
+          task.
         </p>
       </dialog>
     </>

@@ -175,7 +175,7 @@ Keep a compact editable goal at the top, the generated workspace in the center a
 
 ## 06 / Build sequence
 
-Work on one chunk at a time. End each with a working demonstration, the recorded evidence below and a decision to continue or repair. Chunks 1 and 2 passed on 15 December 2026. Chunk 3 is next.
+Work on one chunk at a time. End each with a working demonstration, the recorded evidence below and a decision to continue or repair. Chunks 1 through 3 passed on 15 December 2026. Chunk 4 is next.
 
 ### 1. Prove one real job end to end
 
@@ -207,9 +207,11 @@ Work on one chunk at a time. End each with a working demonstration, the recorded
 
 **Show** — Ask to compare the same results, then to fit them into a time budget. Use a second real artifact with a different shape.
 
-- [ ] Two goals on identical data produce different usable layouts and controls with no repeat Monid run.
-- [ ] An invalid field, missing timestamp or malformed view cannot invent a fact or trigger a tool.
-- [ ] The central interaction works with a keyboard and on a 390-pixel display.
+- [x] Two goals on identical data produce different usable layouts and controls with no repeat Monid run.
+- [x] An invalid field, missing timestamp or malformed view cannot invent a fact or trigger a tool.
+- [x] The central interaction works with a keyboard and on a 390-pixel display.
+
+**Evidence, 15 December.** An approved live run returned ten records. OpenUI composed a timed list, then ranked those records by views and compared likes and views on request. The reordered selection survived. The browser issued one plan, one approval and one view change. Keyboard edits, undo, mobile width, CSV and a failed view update were checked. Timeline and categorical grouping also have controlled browser coverage. See the README for the limits of the current component library.
 
 ### 4. Chain steps and preserve progress
 

@@ -177,36 +177,3 @@ export function project(output: unknown) {
 export function normalize(output: unknown) {
   return project(output).rows;
 }
-
-// Accept only a small grammar. Never run tool actions, arbitrary text or URLs from a model.
-export function bind(program: string, rows: Row[], minutes: number | null) {
-  const timed = rows.some((r) => r.seconds !== undefined);
-  const match =
-    /^root\s*=\s*Workspace\(\[\s*((?:[A-Za-z]+\(\)\s*,?\s*)+)\]\)$/.exec(
-      program.trim(),
-    );
-  const parts = match?.[1].split(",").map((x) => x.trim()) ?? [];
-  const valid =
-    parts.length === new Set(parts).size &&
-    parts.every((p) =>
-      [
-        "Filters()",
-        "TimeBudget()",
-        "Results()",
-        "Compare()",
-        "Shortlist()",
-      ].includes(p),
-    ) &&
-    parts.includes("Shortlist()") &&
-    parts.includes("Filters()") &&
-    parts.includes("Results()") !== parts.includes("Compare()");
-  const controls = valid ? parts : ["Filters()", "Results()", "Shortlist()"];
-  if (!timed && controls.includes("TimeBudget()"))
-    controls.splice(controls.indexOf("TimeBudget()"), 1);
-  if (minutes && timed && !controls.includes("TimeBudget()"))
-    controls.unshift("TimeBudget()");
-  return {
-    program: "root = Workspace([" + controls.join(", ") + "])",
-    adapted: !valid,
-  };
-}

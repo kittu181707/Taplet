@@ -58,7 +58,6 @@ const pick = {
   index: 0,
   input,
   reason: "returns metadata",
-  program: "root = Workspace([Filters(), Results(), Shortlist()])",
 };
 function answers(...a: unknown[]) {
   return async <T>(_: string, _data: unknown, validator: z.ZodType<T>) =>
@@ -67,7 +66,7 @@ function answers(...a: unknown[]) {
 const query = async (path: string) =>
   path === "inspect" ? info : { items: [found] };
 test("unseen operation flows through path, query and body with the inspected types", async () => {
-  const { quote, schema, program } = await discover(
+  const { quote, schema, goal } = await discover(
     "show ABC",
     0,
     query,
@@ -75,7 +74,7 @@ test("unseen operation flows through path, query and body with the inspected typ
   );
   assert.deepEqual(quote.input, input);
   const result = await execute(
-    { ...quote, schema, program, id: "attempt" },
+    { ...quote, schema, goal, id: "attempt" },
     async (path, payload, key) => {
       if (path === "inspect") return info;
       assert.equal(path, "run");
@@ -160,7 +159,7 @@ test("a schema change invalidates the signed input even when still valid", async
   let calls = 0;
   await assert.rejects(
     execute(
-      { ...x.quote, schema: x.schema, program: x.program, id: "abc" },
+      { ...x.quote, schema: x.schema, goal: x.goal, id: "abc" },
       async () => {
         calls++;
         return changed;
@@ -185,7 +184,7 @@ test("a raised budget permits a paid preview but never a run", async () => {
       {
         ...selected.quote,
         schema: selected.schema,
-        program: selected.program,
+        goal: selected.goal,
         id: "none",
       },
       async () => assert.fail(),

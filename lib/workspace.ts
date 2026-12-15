@@ -31,15 +31,15 @@ export type Quote = {
   reason: string;
 };
 
-export type Result = {
+export type Artifact = {
   rows: Row[];
-  program: string;
-  adapted: boolean;
   cost: number | null;
   fetchedAt: number;
   notice?: string;
   sourceJSON?: string;
 };
+
+export type Result = Artifact & import("./layout").View & { viewToken: string };
 
 export function seconds(rows: Row[]) {
   return rows.reduce((sum, row) => sum + (row.seconds ?? 0), 0);

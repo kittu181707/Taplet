@@ -6,9 +6,25 @@ import {
   useRenderNode,
   useTriggerAction,
 } from "@openuidev/react-lang";
-import { useState, createContext, useContext } from "react";
+import {
+  useState,
+  useMemo,
+  useRef,
+  useEffect,
+  createContext,
+  useContext,
+} from "react";
 import { z } from "zod";
 import {
+  List,
+  Sparkles,
+  ArrowRight,
+  Columns3,
+  ChartNoAxesColumn,
+  PencilLine,
+  Undo2,
+  History,
+  ArrowUpDown,
   ArrowDown,
   ArrowUp,
   ArrowUpRight,
@@ -20,66 +36,116 @@ import {
 } from "lucide-react";
 import { csv, fit, seconds, type Result, type Row } from "@/lib/workspace";
 
+import {
+  catalog,
+  profile,
+  rules,
+  validateView,
+  value,
+  type Field,
+  type View,
+} from "@/lib/layout";
 const duration = (s: number) =>
   [Math.floor(s / 3600) || null, Math.floor(s / 60) % 60, Math.floor(s % 60)]
     .filter((x) => x !== null)
     .map((n, i) => (i === 0 ? String(n) : String(n).padStart(2, "0")))
     .join(":");
-const number = (x: number | undefined) =>
-  x === undefined ? "—" : x.toLocaleString();
-const metrics = ["views", "likes", "comments"] as const;
-
-function useDeskState(result: Result, initial: number | null) {
-  const timed = result.program.includes("TimeBudget()");
-  const [limit, setLimit] = useState(timed ? (initial ?? 20) : null);
+function useDeskState(result: Result) {
+  const [limit, setLimit] = useState(result.minutes);
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState("");
-  const [selected, setSelected] = useState(() => fit(result.rows, limit));
+  const [group, setGroup] = useState("");
+  const [onlyPicked, setOnlyPicked] = useState(false);
+  const [rows, setRows] = useState(result.rows);
+  const [ids, setIds] = useState(() =>
+    fit(result.rows, result.minutes).map((r) => r.id),
+  );
   const [message, setMessage] = useState("");
-  const fields = metrics.filter((m) =>
-    result.rows.some((r) => r[m] !== undefined),
+  const [history, setHistory] = useState<Row[][]>([]);
+  const p = useMemo(() => profile(result.rows), [result.rows]);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const selected = ids.map((id) => byId.get(id)!).filter(Boolean);
+  const fields = p.fields.filter((f) => f.key !== "title");
+  function columns(arg?: string) {
+    return arg
+      ? arg
+          .split(",")
+          .map((id) => p.fields.find((f) => f.id === id))
+          .filter((x): x is Field => !!x)
+      : [];
+  }
+  const facet = columns(/Facet\("(f\d+)"\)/.exec(result.program)?.[1])[0];
+  const visible = rows.filter(
+    (r) =>
+      (!onlyPicked || ids.includes(r.id)) &&
+      (!facet || !group || String(value(r, facet.key) ?? "") === group) &&
+      [r.title, r.byline, ...Object.values(r.fields ?? {})]
+        .join(" ")
+        .toLowerCase()
+        .includes(filter.trim().toLowerCase()),
   );
-  const attributes = [
-    ...new Set(result.rows.flatMap((r) => Object.keys(r.fields ?? {}))),
-  ].filter((key) => result.rows.some((row) => row.fields?.[key] !== undefined));
-  const visible = result.rows.filter((r) =>
-    [r.title, r.byline, ...Object.values(r.fields ?? {})]
-      .join(" ")
-      .toLowerCase()
-      .includes(filter.trim().toLowerCase()),
-  );
-  if (sort === "seconds")
-    visible.sort((a, b) => (a.seconds ?? Infinity) - (b.seconds ?? Infinity));
-  for (const key of fields)
-    if (sort === key)
-      visible.sort((a, b) => (b[key] ?? -Infinity) - (a[key] ?? -Infinity));
-  if (sort.startsWith("attr:")) {
-    const key = sort.slice(5);
-    visible.sort((a, b) =>
-      String(a.fields?.[key] ?? "").localeCompare(
-        String(b.fields?.[key] ?? ""),
-        undefined,
-        { numeric: true },
-      ),
-    );
+  const sorted = columns(sort)[0];
+  if (sorted)
+    visible.sort((a, b) => {
+      const x = value(a, sorted.key),
+        y = value(b, sorted.key);
+      if (x === undefined || y === undefined)
+        return Number(x === undefined) - Number(y === undefined);
+      if (typeof x === "number" && typeof y === "number")
+        return sorted.key === "seconds" ? x - y : y - x;
+      return String(x).localeCompare(String(y), undefined, { numeric: true });
+    });
+  function pick(next: Row[]) {
+    setIds(next.map((r) => r.id));
+    setMessage("");
   }
   function toggle(row: Row) {
-    setMessage("");
-    setSelected((current) =>
-      current.includes(row)
-        ? current.filter((r) => r !== row)
-        : [...current, row],
+    pick(
+      selected.includes(row)
+        ? selected.filter((r) => r.id !== row.id)
+        : [...selected, row],
     );
   }
-  function resize(value: number) {
+  function resize(minutes: number) {
+    setLimit(minutes);
+    pick(fit(visible, minutes));
+  }
+  function changeView(minutes: number | null) {
+    setGroup("");
     setMessage("");
-    setLimit(value);
-    setSelected(fit(visible, value));
+    setLimit(minutes);
+    setSort("");
+    if (minutes !== null) pick(fit(selected, minutes));
   }
   function move(i: number, j: number) {
     const next = selected.slice();
     [next[i], next[j]] = [next[j], next[i]];
-    setSelected(next);
+    pick(next);
+  }
+  function edit(id: string, key: string, text: string) {
+    const field = p.fields.find((f) => f.key === key && f.canEdit);
+    const row = byId.get(id);
+    if (
+      !field ||
+      !row ||
+      typeof value(row, key) !== "string" ||
+      text === value(row, key) ||
+      !text.trim()
+    )
+      return;
+    const edited = { ...row };
+    if (key === "title" || key === "byline") edited[key] = text;
+    else edited.fields = { ...row.fields, [key.slice(6)]: text };
+    setHistory((h) => [...h.slice(-29), rows]);
+    setRows(rows.map((r) => (r.id === id ? edited : r)));
+    setMessage("");
+  }
+  function undo() {
+    if (history.length) {
+      setRows(history[history.length - 1]);
+      setHistory(history.slice(0, -1));
+      setMessage("");
+    }
   }
   function download() {
     if (!selected.length) return;
@@ -93,7 +159,15 @@ function useDeskState(result: Result, initial: number | null) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setMessage("CSV exported");
   }
+  const groups = facet
+    ? [
+        ...new Set(
+          rows.map((r) => String(value(r, facet.key) ?? "")).filter(Boolean),
+        ),
+      ]
+    : [];
   return {
+    rows,
     visible,
     selected,
     filter,
@@ -101,19 +175,26 @@ function useDeskState(result: Result, initial: number | null) {
     sort,
     setSort,
     limit,
-    maxLimit: Math.max(120, initial ?? 0),
     resize,
     toggle,
     move,
     download,
     message,
     fields,
-    attributes,
-    pick: (rows: Row[]) => {
-      setSelected(rows);
-      setMessage("");
-    },
-    hasDuration: result.rows.some((r) => r.seconds),
+    columns,
+    pick,
+    group,
+    setGroup,
+    groups,
+    facet,
+    onlyPicked,
+    setOnlyPicked,
+    edit,
+    undo,
+    canUndo: history.length > 0,
+    changeView,
+    maxLimit: Math.max(120, result.minutes ?? 0),
+    profile: p,
   };
 }
 const Context = createContext<ReturnType<typeof useDeskState> | null>(null);
@@ -173,9 +254,23 @@ function RecordFields({ row }: { row: Row }) {
   );
 }
 
+function display(row: Row, field: Field) {
+  const v = value(row, field.key);
+  if (v === undefined || v === "") return "—";
+  if (field.key === "seconds" && typeof v === "number") return duration(v);
+  return typeof v === "number"
+    ? v.toLocaleString(undefined, { maximumSignificantDigits: 12 })
+    : typeof v === "boolean"
+      ? v
+        ? "Yes"
+        : "No"
+      : String(v);
+}
+// OpenUI keys component definitions by Zod identity. Each control needs a distinct schema.
+const binding = () => z.object({ fields: z.string().optional() });
 const Filters = defineComponent({
   name: "Filters",
-  description: "Find and sort rows by available fields.",
+  description: catalog.Filters,
   props: z.object({}),
   component: function Filters() {
     const {
@@ -184,8 +279,8 @@ const Filters = defineComponent({
       sort,
       setSort,
       fields,
-      attributes,
-      hasDuration,
+      onlyPicked,
+      setOnlyPicked,
     } = useDesk();
     return (
       <div className="filters">
@@ -201,27 +296,56 @@ const Filters = defineComponent({
           value={sort}
           onChange={(e) => setSort(e.target.value)}
         >
-          <option value="">Relevance</option>
-          {hasDuration && <option value="seconds">Shortest first</option>}
-          {fields.map((m) => (
-            <option key={m} value={m}>
-              Most {m}
-            </option>
-          ))}
-          {attributes.map((k) => (
-            <option key={k} value={"attr:" + k}>
-              Sort by {k}
+          <option value="">Source order</option>
+          {fields.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.kind === "number" && f.key !== "seconds"
+                ? "Highest "
+                : "Sort by "}
+              {f.label}
             </option>
           ))}
         </select>
+        <button
+          className="picked"
+          aria-pressed={onlyPicked}
+          onClick={() => setOnlyPicked(!onlyPicked)}
+        >
+          <Check size={15} />
+          Selected only
+        </button>
       </div>
     );
   },
 });
+const Facet = defineComponent({
+  name: "Facet",
+  description: catalog.Facet,
+  props: binding(),
+  component: function Facet() {
+    const { groups, group, setGroup, facet } = useDesk();
+    if (!facet) return null;
+    return (
+      <div className="facets">
+        <b>{facet.label}</b>
+        {["", ...groups].map((v) => (
+          <button
+            key={v}
+            aria-pressed={group === v}
+            onClick={() => setGroup(v)}
+          >
+            {v || "All"}
+          </button>
+        ))}
+      </div>
+    );
+  },
+});
+
 const TimeBudget = defineComponent({
   name: "TimeBudget",
-  description: "Fit the selection into a time limit using actual durations.",
-  props: z.object({}),
+  description: catalog.TimeBudget,
+  props: binding(),
   component: function TimeBudget() {
     const { limit, resize, selected, maxLimit } = useDesk();
     if (!limit) return null;
@@ -251,29 +375,31 @@ const TimeBudget = defineComponent({
 });
 const Results = defineComponent({
   name: "Results",
-  description:
-    "List source links, descriptions and duration with selection toggles.",
-  props: z.object({}),
-  component: function Results() {
-    const { visible, fields } = useDesk();
+  description: catalog.Results,
+  props: binding(),
+  component: function Results({ props }) {
+    const { visible, columns } = useDesk();
+    const fields = columns(props.fields).filter(
+      (f) => f.key !== "seconds" && f.key !== "byline",
+    );
     return (
       <div>
-        {!visible.length && <p>No matches for this filter.</p>}
+        {!visible.length && <Empty />}
         {visible.map((row) => (
           <div key={row.id} className="entry">
             <SelectRow row={row} />
             <div>
               <Source row={row} />
-              <small>
-                {[
-                  row.byline,
-                  ...fields
-                    .filter((k) => row[k] !== undefined)
-                    .map((k) => number(row[k]) + " " + k),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </small>
+              {row.byline && <small>{row.byline}</small>}
+              {fields.length > 0 && (
+                <div className="pills">
+                  {fields.map((f) => (
+                    <span key={f.id}>
+                      {f.label} <b>{display(row, f)}</b>
+                    </span>
+                  ))}
+                </div>
+              )}
               <RecordFields row={row} />
             </div>
             {row.seconds && (
@@ -285,54 +411,276 @@ const Results = defineComponent({
     );
   },
 });
+function Empty() {
+  return <p className="empty">No matches for this filter.</p>;
+}
+
 const Compare = defineComponent({
   name: "Compare",
-  description: "Compare observed metrics across records in a table.",
-  props: z.object({}),
-  component: function Compare() {
-    const { visible, fields, attributes } = useDesk();
-    const columns = attributes.slice(0, Math.max(0, 5 - fields.length));
-    if (!visible.length) return <p>No matches for this filter.</p>;
+  description: catalog.Compare,
+  props: binding(),
+  component: function Compare({ props }) {
+    const { visible, columns, setSort, sort } = useDesk();
+    const [differences, show] = useState(false);
+    const cols = columns(props.fields).filter(
+      (f) =>
+        !differences || new Set(visible.map((r) => value(r, f.key))).size > 1,
+    );
     return (
-      <div className="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Pick</th>
-              <th>Result</th>
-              {fields.map((key) => (
-                <th key={key}>{key}</th>
-              ))}
-              {columns.map((k) => (
-                <th key={k}>{k}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((r) => (
-              <tr key={r.id}>
-                <td>
-                  <SelectRow row={r} />
-                </td>
-                <td>
-                  <Source row={r} />
-                  <small>{r.byline}</small>
-                  <RecordFields row={r} />
-                </td>
-                {fields.map((k) => (
-                  <td key={k}>{number(r[k])}</td>
+      <div className="comparison">
+        <div className="between">
+          <strong>
+            <Columns3 size={17} /> Compare {visible.length} records
+          </strong>
+          <label>
+            <input
+              type="checkbox"
+              checked={differences}
+              onChange={(e) => show(e.target.checked)}
+            />{" "}
+            Differences only
+          </label>
+        </div>
+        {!visible.length ? (
+          <Empty />
+        ) : !cols.length ? (
+          <p className="empty">All visible values match.</p>
+        ) : (
+          <div
+            className="scroll"
+            role="region"
+            aria-label="Compare records"
+            tabIndex={0}
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th>Pick</th>
+                  <th>Result</th>
+                  {cols.map((f) => (
+                    <th key={f.id}>
+                      <button
+                        onClick={() => setSort(sort === f.id ? "" : f.id)}
+                        aria-pressed={sort === f.id}
+                      >
+                        {f.label}
+                        <ArrowUpDown size={13} />
+                      </button>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      <SelectRow row={r} />
+                    </td>
+                    <td>
+                      <Source row={r} />
+                      <RecordFields row={r} />
+                    </td>
+                    {cols.map((f) => (
+                      <td key={f.id}>{display(r, f)}</td>
+                    ))}
+                  </tr>
                 ))}
-                {columns.map((k) => (
-                  <td key={k}>{String(r.fields?.[k] ?? "—")}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     );
   },
 });
+const Bars = defineComponent({
+  name: "Bars",
+  description: catalog.Bars,
+  props: binding(),
+  component: function Bars({ props }) {
+    const { visible, columns, fields, toggle, selected, limit } = useDesk();
+    const [metric, setMetric] = useState(props.fields);
+    const f = columns(metric)[0];
+    if (!f) return null;
+    const ranked = visible
+      .flatMap((r) => {
+        const n = value(r, f.key);
+        return typeof n === "number" ? [{ r, n }] : [];
+      })
+      .sort((a, b) => b.n - a.n);
+    const max = ranked[0]?.n || 1;
+    return (
+      <div className="bars">
+        <div className="between">
+          <strong>
+            <ChartNoAxesColumn size={18} /> Ranking
+          </strong>
+          <select
+            aria-label="Chart measure"
+            value={f.id}
+            onChange={(e) => setMetric(e.target.value)}
+          >
+            {fields
+              .filter((col) => col.canChart)
+              .map((col) => (
+                <option key={col.id} value={col.id}>
+                  {col.label}
+                </option>
+              ))}
+          </select>
+        </div>
+        {!ranked.length && <p>No numeric values in view.</p>}
+        <div className="ranks">
+          {ranked.map(({ r, n }) => (
+            <button
+              className="bar"
+              key={r.id}
+              aria-pressed={selected.includes(r)}
+              disabled={
+                !selected.includes(r) &&
+                limit !== null &&
+                (!r.seconds || seconds(selected) + r.seconds > limit * 60)
+              }
+              onClick={() => toggle(r)}
+              title={r.title}
+              aria-label={r.title + " · " + display(r, f) + " " + f.label}
+            >
+              <span>{r.title}</span>
+              <i>
+                <i style={{ width: (100 * n) / max + "%" }} />
+              </i>
+              <b>{display(r, f)}</b>
+            </button>
+          ))}
+        </div>
+        <small>
+          Choose a bar to change your shortlist. {ranked.length} of{" "}
+          {visible.length} records have this measure. Orange marks selected
+          items.
+        </small>
+      </div>
+    );
+  },
+});
+
+const Timeline = defineComponent({
+  name: "Timeline",
+  description: catalog.Timeline,
+  props: binding(),
+  component: function Timeline({ props }) {
+    const { visible, columns } = useDesk();
+    const field = columns(props.fields)[0];
+    if (!field) return null;
+    const events = visible
+      .flatMap((row) => {
+        const cell = value(row, field.key);
+        const time =
+          field.kind === "date"
+            ? Date.parse(String(cell))
+            : typeof cell === "number"
+              ? cell
+              : NaN;
+        return Number.isFinite(time) ? [{ row, time }] : [];
+      })
+      .sort((a, b) => a.time - b.time);
+    return (
+      <div className="timeline">
+        <strong>
+          <History size={17} />
+          {field.label}
+        </strong>
+        {!visible.length && <Empty />}
+        {events.map(({ row, time }) => (
+          <div className="entry" key={row.id}>
+            <SelectRow row={row} />
+            <div>
+              <small>
+                {field.kind === "offset"
+                  ? duration(
+                      Math.floor(time / (/ms$/i.test(field.key) ? 1000 : 1)),
+                    )
+                  : display(row, field)}
+              </small>
+              <Source row={row} />
+              <RecordFields row={row} />
+            </div>
+          </div>
+        ))}
+        {events.length < visible.length && (
+          <small>
+            {visible.length - events.length} records without a timestamp are
+            omitted here. The shortlist keeps them available.
+          </small>
+        )}
+      </div>
+    );
+  },
+});
+
+function TextCell({ row, field }: { row: Row; field: Field }) {
+  const { edit } = useDesk();
+  const text = value(row, field.key);
+  if (typeof text !== "string") return <span>—</span>;
+  return (
+    <textarea
+      key={text}
+      aria-label={field.label + " for record " + row.id}
+      rows={2}
+      defaultValue={text}
+      maxLength={2000}
+      onBlur={(e) => {
+        if (!e.target.value.trim()) e.target.value = text;
+        else edit(row.id, field.key, e.target.value);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.currentTarget.value = text;
+          e.currentTarget.blur();
+        }
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
+const Editor = defineComponent({
+  name: "Editor",
+  description: catalog.Editor,
+  props: binding(),
+  component: function Editor({ props }) {
+    const { visible, columns } = useDesk();
+    const cols = columns(props.fields);
+    return (
+      <div className="editor">
+        <strong>
+          <PencilLine size={17} /> Edit your copy
+        </strong>
+        <small>
+          Enter saves a cell. Escape cancels. Changes appear in the CSV, and
+          source JSON stays original.
+        </small>
+        {!visible.length && <Empty />}
+        {visible.map((r) => (
+          <div key={r.id} className="entry">
+            <SelectRow row={r} />
+            <div>
+              {!cols.some((c) => c.key === "title") && <Source row={r} />}
+              {cols.map((f) => (
+                <label key={f.id}>
+                  {f.label}
+                  <TextCell field={f} row={r} />
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  },
+});
+
 const Shortlist = defineComponent({
   name: "Shortlist",
   description: "Order and export the selected records.",
@@ -420,25 +768,221 @@ const Workspace = defineComponent({
   },
 });
 const library = createLibrary({
-  components: [Workspace, Filters, TimeBudget, Results, Compare, Shortlist],
+  components: [
+    Workspace,
+    Filters,
+    Facet,
+    Bars,
+    TimeBudget,
+    Results,
+    Compare,
+    Timeline,
+    Editor,
+    Shortlist,
+  ],
   root: "Workspace",
 });
 
-export function Desk({
+function Redesign({
   result,
-  minutes,
+  onView,
 }: {
   result: Result;
-  minutes: number | null;
+  onView: (view: View) => void;
 }) {
-  const state = useDeskState(result, minutes);
+  const { profile: p, changeView, undo, canUndo, limit } = useDesk();
+  const [request, setRequest] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [history, setHistory] = useState<(View & { manual: boolean })[]>([]);
+  const [manual, setManual] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  const ruleset = rules(p);
+  const modes = [
+    { name: "Results", title: "List", Icon: List },
+    { name: "Compare", title: "Compare", Icon: Columns3 },
+    { name: "Bars", title: "Chart", Icon: ChartNoAxesColumn },
+    { name: "Timeline", title: "Timeline", Icon: History },
+    { name: "Editor", title: "Edit", Icon: PencilLine },
+  ] as const;
+  function show(view: View, local = false) {
+    setHistory((h) => [
+      ...h.slice(-9),
+      {
+        program: result.program,
+        minutes: limit,
+        adapted: result.adapted,
+        repaired: result.repaired,
+        manual,
+      },
+    ]);
+    changeView(view.minutes);
+    onView(view);
+    setError("");
+    setManual(local);
+  }
+  function switchTo(mode: (typeof modes)[number]["name"]) {
+    const rule = ruleset[mode];
+    const ids = rule.keys.slice(0, mode === "Editor" ? 1 : rule.max);
+    const main =
+      mode + "(" + (ids.length ? JSON.stringify(ids.join(",")) : "") + ")";
+    const controls = [
+      "Filters()",
+      main,
+      ...(mode === "Bars" ? ["Results()"] : []),
+      "Shortlist()",
+    ];
+    show(
+      validateView("root = Workspace([" + controls.join(", ") + "])", p, null),
+      true,
+    );
+  }
+  async function redesign() {
+    if (pending || request.trim().length < 3) return;
+    const c = new AbortController();
+    controller.current = c;
+    setPending(true);
+    setError("");
+    try {
+      const res = await fetch("/api/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: c.signal,
+        body: JSON.stringify({
+          action: "view",
+          token: result.viewToken,
+          goal: request,
+          previous: result.program,
+        }),
+      });
+      const data = await res.json();
+      if (c.signal.aborted) return;
+      if (!res.ok) {
+        setError(data.error);
+        return;
+      }
+      const checked = validateView(data.program, p, data.minutes);
+      show({ ...checked, repaired: data.repaired });
+      setRequest("");
+    } catch {
+      if (!c.signal.aborted)
+        setError("Couldn’t generate that view. Your workspace is still here.");
+    } finally {
+      if (controller.current === c) setPending(false);
+    }
+  }
+  const current = result.program.includes("Bars(")
+    ? "Bars"
+    : modes.find((m) => result.program.includes(m.name + "("))?.name;
+  return (
+    <section className="workbench" aria-label="Change workspace">
+      <div className="between">
+        <div className="modes" role="group" aria-label="Local views">
+          {modes
+            .filter((m) => ruleset[m.name].keys.length >= ruleset[m.name].min)
+            .map(({ name, title, Icon }) => (
+              <button
+                key={name}
+                disabled={pending}
+                aria-pressed={current === name}
+                onClick={() => switchTo(name)}
+              >
+                <Icon size={16} />
+                {title}
+              </button>
+            ))}
+        </div>
+        <div className="undos">
+          {canUndo && (
+            <button onClick={undo}>
+              <Undo2 size={15} /> Undo edit
+            </button>
+          )}
+          {history.length > 0 && (
+            <button
+              disabled={pending}
+              onClick={() => {
+                const view = history[history.length - 1];
+                setHistory(history.slice(0, -1));
+                changeView(view.minutes);
+                onView({
+                  program: view.program,
+                  minutes: view.minutes,
+                  repaired: view.repaired,
+                  adapted: view.adapted,
+                });
+                setManual(view.manual);
+                setError("");
+              }}
+            >
+              <History size={15} /> Previous view
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="rework" role="group" aria-label="Generate a new view">
+        <Sparkles size={19} />
+        <input
+          value={request}
+          onChange={(e) => setRequest(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing)
+              void redesign();
+          }}
+          maxLength={350}
+          aria-label="Describe a different view"
+          placeholder="Describe a new view…"
+        />
+        {pending ? (
+          <button
+            onClick={() => {
+              controller.current?.abort();
+              setPending(false);
+            }}
+          >
+            Cancel
+          </button>
+        ) : (
+          <button disabled={request.trim().length < 3} onClick={redesign}>
+            Update view <ArrowRight size={16} />
+          </button>
+        )}
+      </div>
+      <small role="status">
+        {pending
+          ? "OpenUI is arranging your existing results…"
+          : result.adapted
+            ? "Simplified view · The generated layout could not be verified."
+            : (manual
+                ? "Local layout"
+                : "OpenUI" + (result.repaired ? " · Repaired layout" : "")) +
+              " · Reuse these results without another Monid run."}
+      </small>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+export function Desk({
+  result,
+  onView,
+}: {
+  result: Result;
+  onView: (view: View) => void;
+}) {
+  const state = useDeskState(result);
   return (
     <Context.Provider value={state}>
-      {result.adapted && <p>Using a simplified results view.</p>}
+      <Redesign result={result} onView={onView} />
       <a className="jump" href="#shortlist">
         View shortlist ({state.selected.length}) <ArrowDown size={15} />
       </a>
       <Renderer
+        key={result.program}
         response={result.program}
         library={library}
         isStreaming={false}

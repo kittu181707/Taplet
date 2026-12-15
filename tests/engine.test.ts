@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { candidates, sign, verify, execute } from "../server/engine";
-import { bind, normalize } from "../server/contracts";
+import { normalize } from "../server/contracts";
 import { fingerprint, detail as spec } from "../server/schema";
 import { fit, csv } from "../lib/workspace";
 
@@ -26,8 +26,6 @@ const detail = {
     },
   },
 };
-const program =
-  "root = Workspace([Filters(), TimeBudget(), Results(), Shortlist()])";
 const ticket = {
   ...target,
   input: { body: { query: "example" } },
@@ -44,7 +42,7 @@ const ticket = {
   inspected: 1,
   expires: Date.now() + 60000,
   reason: "test",
-  program,
+  goal: "test",
 };
 const output = {
   videos: [
@@ -117,7 +115,7 @@ test("zero ceiling and same approval key on every attempt, use artifact length",
     });
     assert.equal(r.rows.length, 3);
     assert.equal(r.cost, null);
-    assert.equal(r.program, program);
+    assert.equal(r.rows[0].seconds, 420);
   }
 });
 test("blocked response never becomes an empty success", async () => {
@@ -137,7 +135,7 @@ test("fit skips missing duration and stays within the budget", () => {
   assert.equal(fit(rows, 5).length, 0);
   assert.equal(fit(rows, null).length, 3);
 });
-test("untrusted links, duplicates, invented actions and CSV formulas are neutralized", () => {
+test("untrusted links, duplicates and CSV formulas are neutralized", () => {
   assert.deepEqual(
     normalize({
       items: [
@@ -148,10 +146,6 @@ test("untrusted links, duplicates, invented actions and CSV formulas are neutral
     }),
     rows,
   );
-  assert.ok(
-    !bind("root = Workspace([@Run(a)])", rows, null).program.includes("@"),
-  );
-  assert.ok(!bind(program, [rows[2]], null).program.includes("TimeBudget"));
   assert.ok(csv([{ ...rows[0], title: '=1,"two"' }]).includes(`"'=1,""two"""`));
   assert.deepEqual(normalize({ items: [] }), []);
 });

@@ -2,10 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { plan, execute, verify } from "@/server/engine";
+import { compose, present, readView } from "@/server/views";
 import { Problem } from "@/server/contracts";
 
 export const runtime = "nodejs";
 const body = z.discriminatedUnion("action", [
+  z
+    .object({
+      action: z.literal("view"),
+      goal: z.string().trim().min(3).max(350),
+      token: z.string().max(26000),
+      previous: z.string().max(650),
+    })
+    .strict(),
   z
     .object({
       action: z.literal("plan"),
@@ -46,8 +55,26 @@ export async function POST(request: NextRequest) {
     );
   const session = request.cookies.get("burn-session")?.value || randomUUID();
   try {
-    if (data.action === "approve")
-      return reply(await execute(verify(data.token, session)));
+    if (data.action === "view") {
+      const p = readView(data.token, session);
+      const view = await compose(data.goal, p, null, undefined, data.previous);
+      if (view.adapted)
+        throw new Problem(
+          "Couldn’t validate a new layout. Your current view is unchanged.",
+        );
+      return reply(view);
+    }
+    if (data.action === "approve") {
+      const ticket = verify(data.token, session);
+      return reply(
+        await present(
+          await execute(ticket),
+          ticket.goal,
+          ticket.minutes,
+          session,
+        ),
+      );
+    }
     const response = reply(await plan(data.goal, session, data.budget));
     response.cookies.set("burn-session", session, {
       httpOnly: true,

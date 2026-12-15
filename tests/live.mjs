@@ -61,7 +61,7 @@ try {
     }
     const budget = page.getByRole("slider");
     if (name === "Build a watchlist") assert.equal(await budget.count(), 1);
-    if (name === "Compare videos") assert.match(program, /Compare\(\)/);
+    if (name === "Compare videos") assert.match(program, /Compare\("/);
     if (await budget.count()) await budget.press("End");
     const filter = page.getByRole("searchbox");
     await filter.fill("zzzempty0000000000");

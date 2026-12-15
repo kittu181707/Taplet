@@ -63,7 +63,6 @@ export const choice = z.object({
   index: z.number().int(),
   reason: z.string().min(1).max(400),
   input: values.nullish(),
-  program: z.string().max(300).nullish(),
   missing: z.string().max(300).nullish(),
 });
 
