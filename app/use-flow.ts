@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { maxSteps, type Quote, type Result } from "@/lib/workspace";
+import type { Opened } from "@/lib/library";
+import type { VersionRef, DeskState } from "@/lib/workspace";
 import type { View } from "@/lib/layout";
 
 export type Stage = {
@@ -11,6 +13,7 @@ export type Stage = {
 };
 const key = "burn-flow-v1";
 type Snapshot = {
+  saved?: VersionRef;
   steps: Stage[];
   index: number;
   goal: string;
@@ -18,6 +21,9 @@ type Snapshot = {
   expires: number;
 };
 
+export function reference({ appId, version }: VersionRef) {
+  return { appId, version };
+}
 class Rejected extends Error {
   constructor(
     message: string,
@@ -26,7 +32,7 @@ class Rejected extends Error {
     super(message);
   }
 }
-async function post<T>(body: object, signal: AbortSignal): Promise<T> {
+export async function post<T>(body: object, signal?: AbortSignal): Promise<T> {
   const res = await fetch("/api/workspace", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -45,6 +51,9 @@ async function post<T>(body: object, signal: AbortSignal): Promise<T> {
 export function useFlow() {
   const [steps, setSteps] = useState<Stage[]>([]);
   const [index, setIndex] = useState(0);
+  const [savedApp, setSavedApp] = useState<VersionRef>();
+  const [generation, setGeneration] = useState(0);
+  const desks = useRef(new Map<string, () => DeskState>());
   const [goal, setGoal] = useState("");
   const [budget, setBudget] = useState(0);
   const [busy, setBusy] = useState("");
@@ -69,6 +78,21 @@ export function useFlow() {
         setBusy("restore");
         setGoal(snapshot.goal);
         setBudget(snapshot.budget);
+        if (snapshot.saved) {
+          setSavedApp(snapshot.saved);
+          if (snapshot.steps.every((s) => s.phase === "done")) {
+            const data = await post<Opened>(
+              { action: "open", ref: reference(snapshot.saved) },
+              signal,
+            );
+            if (signal.aborted) return;
+            saved.push(
+              ...data.steps.map((s) => ({ ...s, phase: "done" as const })),
+            );
+            setIndex(Math.min(snapshot.index, saved.length - 1));
+            return;
+          }
+        }
         for (const { quote, phase, problem, task } of snapshot.steps.slice(
           0,
           maxSteps,
@@ -98,10 +122,12 @@ export function useFlow() {
         if (!signal.aborted)
           setIndex(Math.max(0, Math.min(snapshot.index, saved.length - 1)));
       } catch {
-        if (!signal.aborted)
+        if (!signal.aborted) {
+          setSavedApp(undefined);
           setError(
             "Couldn’t restore every step. The local session may have expired.",
           );
+        }
       } finally {
         if (!signal.aborted) {
           setSteps(saved);
@@ -123,6 +149,7 @@ export function useFlow() {
         return;
       }
       const snapshot: Snapshot = {
+        saved: savedApp,
         goal,
         budget,
         index,
@@ -138,7 +165,7 @@ export function useFlow() {
     } catch {
       /* Storage may be unavailable. In-memory workspaces still work. */
     }
-  }, [goal, budget, index, steps, ready]);
+  }, [goal, budget, index, steps, ready, savedApp]);
 
   function stop() {
     active.current?.abort();
@@ -154,6 +181,7 @@ export function useFlow() {
   function reset(clear = false) {
     visit(0);
     setSteps([]);
+    setSavedApp(undefined);
     if (clear) setGoal("");
   }
   function update(i: number, change: Partial<Stage>) {
@@ -192,6 +220,7 @@ export function useFlow() {
                 action,
                 goal: task,
                 parent: steps[before - 1].quote.id,
+                saved: savedApp ? reference(savedApp) : undefined,
                 row,
                 budget,
               },
@@ -203,6 +232,7 @@ export function useFlow() {
           { quote: planned, task, phase: "review" },
         ]);
         setIndex(before);
+        if (action === "plan") setSavedApp(undefined);
         return;
       }
       update(index, { phase: "waiting", problem: undefined });
@@ -218,8 +248,10 @@ export function useFlow() {
         if (signal.aborted) return;
         data = await post<Reply>(check, signal);
       }
-      if (!signal.aborted && !("status" in data))
+      if (!signal.aborted && !("status" in data)) {
         update(index, { phase: "done", result: data });
+        if (data.saved) setSavedApp(data.saved);
+      }
     } catch (e) {
       if (signal.aborted) return;
       const message =
@@ -243,7 +275,36 @@ export function useFlow() {
     if (!quote && goal.trim().length < 3) return;
     return request(quote ? "approve" : "plan");
   }
+  function openApp(data: Opened) {
+    visit(data.index);
+    setSavedApp(data.ref);
+    setGoal(data.goal);
+    setBudget(0);
+    setGeneration((g) => g + 1);
+    setSteps(data.steps.map((s) => ({ ...s, phase: "done" })));
+  }
+  function review(quote: Quote) {
+    visit(0);
+    setBudget(0);
+    setSteps([{ quote, phase: "review" }]);
+  }
+  function snapshot() {
+    return steps
+      .filter((s) => s.phase === "done")
+      .map((s) => ({
+        id: s.quote.id,
+        program: s.result!.program,
+        desk: desks.current.get(s.quote.id)?.(),
+      }));
+  }
   return {
+    desks,
+    savedApp,
+    setSavedApp,
+    generation,
+    openApp,
+    review,
+    snapshot,
     steps,
     index,
     goal,

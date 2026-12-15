@@ -1,4 +1,5 @@
 import { randomUUID, createHmac, timingSafeEqual } from "node:crypto";
+import { publicOffer, supplements } from "./offers";
 import { z } from "zod";
 import { project, Problem, sourceText } from "./contracts";
 import {
@@ -12,6 +13,7 @@ import {
   checkData,
   validateInput,
   fingerprint,
+  parameters,
   type Detail,
 } from "./schema";
 import { maxSteps, type Quote, type Artifact } from "@/lib/workspace";
@@ -44,7 +46,7 @@ async function transportRequest(
     method: body === undefined ? "GET" : "POST",
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(32000),
+    signal: AbortSignal.timeout(id ? 85000 : 32000),
     headers: {
       authorization: "Bearer " + secret(key),
       "content-type": "application/json",
@@ -150,6 +152,7 @@ export async function candidates(
   send: Transport = monid,
   seen = new Set<string>(),
 ) {
+  const extra = send === monid ? supplements(query) : Promise.resolve([]);
   const response = z
     .object({ items: z.array(z.unknown()) })
     .parse(
@@ -165,12 +168,15 @@ export async function candidates(
     return [c];
   });
   // Preserve Monid semantic ranking within the configured price limit.
-  const eligible = items
+  const ranked = items
     .filter((c) => {
       const p = price.safeParse(c.price).data;
       if (c.metrics?.status === "outage")
         rejected.push(c.displayName + " — provider outage");
-      else if (!publicScope(c.displayName, c.displayDescription))
+      else if (
+        !publicOffer(c) &&
+        !publicScope(c.displayName, c.displayDescription)
+      )
         rejected.push(c.displayName + " — restricted scope");
       else if (!p) rejected.push(c.displayName + " — variable or unknown cost");
       else if (p.amount.value > budget)
@@ -178,7 +184,17 @@ export async function candidates(
       else return true;
       return false;
     })
-    .slice(0, 5);
+    .sort(
+      (a, b) =>
+        Number(price.parse(a.price).amount.value > 0) -
+        Number(price.parse(b.price).amount.value > 0),
+    );
+  const additions = (await extra)
+    .filter((c) => publicOffer(c) && !seen.has(JSON.stringify(identity(c))))
+    .slice(0, 2);
+  // Preserve the top catalog matches, even when supplementary listings match.
+  const eligible = [...ranked.slice(0, 5 - additions.length), ...additions];
+  for (const c of additions) seen.add(JSON.stringify(identity(c)));
   const checked = await Promise.all(
     eligible.map(async (c) => {
       const target = identity(c);
@@ -195,7 +211,7 @@ export async function candidates(
         d.provider !== target.provider ||
         d.endpoint !== target.endpoint ||
         d.price.amount.value > budget ||
-        !publicScope(c.displayName, d.summary || d.description)
+        !allowed(d, c.displayName)
       ) {
         rejected.push(c.displayName + " — incompatible inspection");
         return null;
@@ -204,14 +220,14 @@ export async function candidates(
         data: d,
         source: c.displayName,
         score: c.score,
-        health: c.metrics?.status,
-        medianMs: c.metrics?.runTimeMs?.p50,
+        health: "metrics" in c ? c.metrics?.status : undefined,
+        medianMs: "metrics" in c ? c.metrics?.runTimeMs?.p50 : undefined,
       };
     }),
   );
   return {
     options: checked.filter((x) => x !== null),
-    considered: items.length,
+    considered: items.length + additions.length,
     inspected: eligible.length,
     rejected,
   };
@@ -316,6 +332,8 @@ export async function discover(
           remaining: task.remaining ?? undefined,
           origin,
           title: task.title,
+          offer: data.offer ?? undefined,
+          parameters: step === 1 ? parameters(data.input) : undefined,
           minutes: task.minutes,
           discovery: query,
           attempts,
@@ -352,6 +370,7 @@ export async function discover(
 // The token contains only public quote fields. A secret-derived signature binds it
 // to the browser, the exact plan and a unique idempotency key for this approval.
 export type Ticket = Omit<Quote, "token"> & {
+  library?: { appId: string; base: number; from: number };
   goal: string;
   id: string;
   schema: string;
@@ -391,13 +410,12 @@ export async function plan(
   session: string,
   budget = 0,
   parent?: Parent,
+  library?: Ticket["library"],
 ): Promise<Quote> {
   const { quote, schema } = await discover(goal, budget, monid, model, parent);
   // Positive-price plans are informational only and never signed.
   const token =
-    quote.price === 0
-      ? sign({ ...quote, goal: quote.operation, schema }, session)
-      : "";
+    quote.price === 0 ? sign({ ...quote, goal, schema, library }, session) : "";
   return { ...quote, token };
 }
 
@@ -407,10 +425,12 @@ export class Pending extends Error {
     super("Waiting for Monid");
   }
 }
-export async function execute(
-  ticket: Ticket,
-  send: Transport = monid,
-): Promise<Artifact> {
+function allowed(d: Detail, label: string) {
+  if (publicOffer(d))
+    return d.price.amount.value === 0 && !!d.tags?.includes("free");
+  return publicScope(label, d.summary || d.description);
+}
+export async function inspectAgain(ticket: Ticket, send: Transport = monid) {
   if (ticket.price !== 0) throw new Problem("Paid execution is disabled.");
   const t = identity(ticket);
   const current = detail.safeParse(await send("inspect", t)).data;
@@ -420,10 +440,18 @@ export async function execute(
     current.endpoint !== t.endpoint ||
     current.price.amount.value !== 0 ||
     fingerprint(current) !== ticket.schema ||
-    !publicScope(ticket.source, current.summary || current.description)
+    !allowed(current, ticket.source)
   )
     throw new Problem("The tool or its price changed. Build a new plan.");
   validateInput(current, ticket.input);
+  return current;
+}
+export async function execute(
+  ticket: Ticket,
+  send: Transport = monid,
+): Promise<Artifact> {
+  await inspectAgain(ticket, send);
+  const t = identity(ticket);
   const raw = await send(
     "run",
     { ...t, maxCost: 0, input: ticket.input },

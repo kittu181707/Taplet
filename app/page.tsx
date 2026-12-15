@@ -1,6 +1,7 @@
 "use client";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import {
+  Bookmark,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -20,6 +21,7 @@ import {
 import type { Quote, Result } from "@/lib/workspace";
 import { Bonfire } from "./art";
 import { Desk } from "./desk";
+import { Library, type Panel } from "./library";
 import { useFlow } from "./use-flow";
 import { Progress, Origin, Handoff } from "./chain";
 
@@ -99,6 +101,7 @@ function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
 
 export default function Home() {
   const flow = useFlow();
+  const [panel, setPanel] = useState<Panel>(null);
   const {
     goal,
     setGoal,
@@ -135,11 +138,27 @@ export default function Home() {
           </span>
           Burn the Subscription
         </div>
-        <button className="help" onClick={() => help.current?.showModal()}>
-          <CircleHelp size={17} /> How it works
-        </button>
+        <div className="header-actions">
+          <button
+            className="help"
+            disabled={!!busy || !flow.ready}
+            onClick={() => setPanel("list")}
+          >
+            <Bookmark size={16} />
+            Saved apps
+          </button>
+          <button
+            aria-label="How it works"
+            className="help"
+            onClick={() => help.current?.showModal()}
+          >
+            <CircleHelp size={17} />
+            <span>How it works</span>
+          </button>
+        </div>
       </header>
       <main className={result ? "wide" : "home"}>
+        <Library flow={flow} panel={panel} setPanel={setPanel} />
         <Progress steps={steps} index={index} visit={visit} />
         {!quote && !busy && (
           <>
@@ -318,6 +337,12 @@ export default function Home() {
               {Object.keys(quote.input).length === 0 && (
                 <small>No parameters required.</small>
               )}
+              {quote.offer && (
+                <details className="offer">
+                  <summary>{quote.offer.label} · Usage limits</summary>
+                  <p>{quote.offer.limits}</p>
+                </details>
+              )}
               {!quote.token && (
                 <p>Price preview only. Paid execution is disabled.</p>
               )}
@@ -359,7 +384,7 @@ export default function Home() {
           ({ quote, result }, i) =>
             result && (
               <section
-                key={quote.id || i}
+                key={flow.generation + "-" + (quote.id || i)}
                 hidden={i !== index || !!busy}
                 data-step={i + 1}
               >
@@ -399,6 +424,10 @@ export default function Home() {
                 )}
                 {result.rows.length > 0 ? (
                   <Desk
+                    capture={(fn) => {
+                      if (fn) flow.desks.current.set(quote.id, fn);
+                      else flow.desks.current.delete(quote.id);
+                    }}
                     result={result}
                     onView={(view) => flow.updateView(quote.id, view)}
                     continuation={(selected) => (
@@ -459,8 +488,9 @@ export default function Home() {
           OpenUI designs controls using the returned fields. Ask for another
           view using the same results. Local controls and exports work without
           extra calls. Use one result to discover the next tool, up to three
-          steps. The local server caches runs for an hour. This tab can restore
-          original results on refresh. Local edits and filters reset.
+          steps. Temporary results last one hour. Choose Save app to keep a
+          version with its edits, filters and shortlist. Reopening uses stored
+          results. Run again checks fresh inputs and pricing before approval.
         </p>
       </dialog>
     </>

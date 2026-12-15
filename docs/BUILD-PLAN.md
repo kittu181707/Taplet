@@ -175,7 +175,7 @@ Keep a compact editable goal at the top, the generated workspace in the center a
 
 ## 06 / Build sequence
 
-Work on one chunk at a time. End each with a working demonstration, the recorded evidence below and a decision to continue or repair. Chunks 1 through 4 passed on 15 December 2026. Chunk 5 is next.
+Work on one chunk at a time. End each with a working demonstration, the recorded evidence below and a decision to continue or repair. Chunks 1 through 5 passed on 15 December 2026. Chunk 6 is next.
 
 ### 1. Prove one real job end to end
 
@@ -231,9 +231,11 @@ Work on one chunk at a time. End each with a working demonstration, the recorded
 
 **Show** — Save a workspace, reopen yesterday's output and run it again with different inputs. Compare the two receipts.
 
-- [ ] Reopening requires zero model or Monid calls. Fresh data needs a new quote and approval.
-- [ ] A second browser cannot read another guest's app or files. A changed upstream schema or price invalidates a stale quote.
-- [ ] Two tabs approving the same revision cannot create two provider runs. A server restart preserves completed work.
+- [x] Reopening requires zero model or Monid calls. Fresh data needs a new quote and approval.
+- [x] A second browser cannot read another guest's app or files. A changed upstream schema or price invalidates a stale quote.
+- [x] Two tabs approving the same revision cannot create two provider runs. A server restart preserves completed work.
+
+**Verified locally on 15 December 2026** — A saved search retained its OpenUI editor, edited title and shortlist after reopening. Running it with a new query kept the original version. A separate two-step catalog app reopened after a server restart. Two tabs shared a quote for new inputs, then the follow-up used a new record. Both checks reported $0 in Monid charges. Saved versions use local SQLite and a signed guest cookie. A shared deployment still needs hosted persistence.
 
 ### 6. Enable controlled paid runs
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 import Ajv2020 from "ajv/dist/2020";
 import Ajv from "ajv";
 import addFormats from "ajv-formats";
-import type { ToolInput } from "@/lib/workspace";
+import type { ToolInput, ParamHint } from "@/lib/workspace";
 import { Problem } from "./contracts";
 
 const id = z.string().trim().min(1).max(200);
@@ -43,6 +43,11 @@ export const detail = target.extend({
   price,
   summary: z.string().default(""),
   description: z.string().default(""),
+  offer: z
+    .object({ label: z.string(), limits: z.string().max(1200) })
+    .nullish()
+    .catch(undefined),
+  tags: z.array(z.string()).optional().catch(undefined),
 });
 export type Detail = z.infer<typeof detail>;
 export const values = z
@@ -204,6 +209,44 @@ export function validateInput(d: Detail, input: ToolInput) {
   }
 }
 
+// Compact, inert control hints for editing saved inputs. Only the freshly
+// inspected server-side schema can authorize the submitted values.
+export function parameters(input: Detail["input"]) {
+  const hints: ParamHint[] = [];
+  for (const section of sections) {
+    const schema = input[section];
+    if (!schema) continue;
+    for (const [key, v] of Object.entries(schema.properties ?? {})) {
+      if (unsafeKey.test(key) || key.length > 80) continue;
+      const field = z
+        .object({
+          type: z.enum(["string", "boolean", "integer", "number"]),
+          minimum: z.number().optional(),
+          maximum: z.number().optional(),
+          enum: z
+            .array(z.string().max(100))
+            .max(20)
+            .optional()
+            .catch(undefined),
+        })
+        .safeParse(v).data;
+      if (!field) continue;
+      const hint: ParamHint = {
+        section,
+        key,
+        kind: field.type,
+        optional:
+          !Array.isArray(schema.required) || !schema.required.includes(key),
+        min: field.minimum,
+        max: field.maximum,
+        choices: field.enum,
+      };
+      if (Buffer.byteLength(JSON.stringify([...hints, hint])) > 2200) continue;
+      hints.push(hint);
+    }
+  }
+  return hints;
+}
 // Preserve the complete schema for validation. Send only compact hints to the model.
 export function describe(input: Detail["input"]) {
   return Object.fromEntries(

@@ -1,5 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { randomUUID } from "node:crypto";
+import { guest } from "@/server/store";
+import {
+  bindDraft,
+  reference,
+  saveRequest,
+  reprice,
+  openApp,
+  saveApp,
+  deleteApp,
+  listApps,
+  rerun,
+} from "@/server/library";
 import { z } from "zod";
 import { plan, verify } from "@/server/engine";
 import { runs, continueFrom, PollInterrupted } from "@/server/runs";
@@ -11,9 +22,15 @@ const budget = z
   .union([z.literal(0), z.literal(0.01), z.literal(0.05)])
   .default(0);
 const body = z.discriminatedUnion("action", [
+  saveRequest,
+  reprice,
+  z.object({ action: z.literal("list") }).strict(),
+  z.object({ action: z.literal("open"), ref: reference }).strict(),
+  z.object({ action: z.literal("delete"), ref: reference }).strict(),
   z
     .object({
       action: z.literal("next"),
+      saved: reference.optional(),
       parent: z.uuid(),
       row: z.string().regex(/^\d{1,3}$/),
       goal: z.string().trim().min(3).max(500),
@@ -58,7 +75,7 @@ export async function POST(request: NextRequest) {
   )
     return reply({ error: "Local preview only." }, 403);
   const length = Number(request.headers.get("content-length"));
-  if (!length || length > 28000)
+  if (!length || length > 512000)
     return reply({ error: "Please shorten the request." }, 400);
   const data = body.safeParse(await request.json().catch(() => null)).data;
   if (!data)
@@ -66,8 +83,25 @@ export async function POST(request: NextRequest) {
       { error: "Enter a short public task or renew your plan." },
       400,
     );
-  const session = request.cookies.get("burn-session")?.value || randomUUID();
+  const identity = guest(request.cookies.get("burn-session")?.value);
+  const session = identity.owner;
+  function success(data: unknown) {
+    const response = reply(data);
+    response.cookies.set("burn-session", identity.cookie, {
+      httpOnly: true,
+      sameSite: "strict",
+      path: "/",
+      maxAge: identity.maxAge,
+    });
+    return response;
+  }
   try {
+    if (data.action === "list") return success(listApps(session));
+    if (data.action === "save") return success(saveApp(session, data));
+    if (data.action === "open") return success(openApp(session, data.ref));
+    if (data.action === "delete") return success(deleteApp(session, data.ref));
+    if (data.action === "rerun")
+      return success(await rerun(session, data.ref, data.input));
     if (data.action === "view") {
       const p = readView(data.token, session);
       const view = await compose(data.goal, p, null, undefined, data.previous);
@@ -77,32 +111,30 @@ export async function POST(request: NextRequest) {
         );
       return reply(view);
     }
-    if (data.action === "next")
-      return reply(
-        await continueFrom(
-          session,
-          data.parent,
-          data.row,
-          data.goal,
-          data.budget,
-        ),
+    if (data.action === "next") {
+      const quote = await continueFrom(
+        session,
+        data.parent,
+        data.row,
+        data.goal,
+        data.budget,
+        data.saved,
       );
+      return success(
+        data.saved && quote.token
+          ? bindDraft(session, verify(quote.token, session))
+          : quote,
+      );
+    }
     if (data.action === "status")
       return reply(await runs.run(session, data.id));
     if (data.action === "restore")
       return reply((await runs.completed(session, data.id)).result);
     if (data.action === "approve") {
       const ticket = verify(data.token, session);
-      return reply(await runs.run(session, ticket.id, ticket));
+      return success(await runs.run(session, ticket.id, ticket));
     }
-    const response = reply(await plan(data.goal, session, data.budget));
-    response.cookies.set("burn-session", session, {
-      httpOnly: true,
-      sameSite: "strict",
-      path: "/",
-      maxAge: 3600,
-    });
-    return response;
+    return success(await plan(data.goal, session, data.budget));
   } catch (error) {
     if (error instanceof PollInterrupted)
       return reply({ error: error.message, retryable: true }, 503);

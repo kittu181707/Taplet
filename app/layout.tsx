@@ -4,6 +4,7 @@ import "@fontsource-variable/dm-sans";
 import "./style.css";
 import "./workspace.css";
 import "./flow.css";
+import "./library.css";
 
 export const metadata: Metadata = {
   title: "Burn the Subscription",

@@ -1,0 +1,252 @@
+.header-actions,
+.save-actions,
+.save-strip,
+.save-info span,
+.library-pending,
+.versionline,
+.copy-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.save-strip {
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+  text-align: left;
+}
+.save-info {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.save-info span {
+  font-weight: 750;
+  font-size: 15px;
+}
+.save-info svg {
+  flex: none;
+  color: #98611b;
+}
+.save-info small,
+.versionline small,
+.vreceipt small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.save-actions .subtle,
+.save-button {
+  font-size: 14px;
+  padding: 10px 15px;
+}
+.save-button {
+  background: var(--ink);
+  color: white;
+  border-radius: 24px;
+}
+.save-button:hover {
+  background: #483729;
+}
+.library {
+  width: min(94%, 590px);
+  text-align: left;
+  max-height: 88dvh;
+  overscroll-behavior: contain;
+}
+.library fieldset {
+  border: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.library h2 {
+  font-size: 27px;
+  margin: 0;
+}
+.library h3 {
+  font-size: 18px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.library p {
+  font-size: 15px;
+  line-height: 1.55;
+}
+.library .primary {
+  width: 100%;
+  justify-content: center;
+  margin: 18px auto 4px;
+}
+.library .primary:disabled {
+  opacity: 0.65;
+}
+.input-fields {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+.input-fields label {
+  display: block;
+  font-weight: 700;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.input-fields span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.input-fields small {
+  color: var(--muted);
+  font-weight: 500;
+}
+.input-fields input,
+.input-fields textarea,
+.input-fields select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 11px 12px;
+  border: 1px solid #c4bfb4;
+  background: white;
+  font:
+    500 16px/1.4 "DM Sans Variable",
+    sans-serif;
+  border-radius: 10px;
+  height: auto;
+  min-height: 46px;
+}
+.input-fields textarea {
+  resize: vertical;
+}
+.copy-toggle {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.empty-apps {
+  padding: 25px 12px;
+  text-align: center;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: #fbf9f3;
+}
+.app-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.app-list article {
+  padding: 15px 17px;
+  background: #fbf9f3;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.app-list .icon {
+  flex: none;
+}
+.app-list summary {
+  font-size: 14px;
+  justify-content: flex-start;
+  color: #80421e;
+}
+.app-list details {
+  margin-top: 14px;
+}
+.version {
+  padding-top: 10px;
+  margin-top: 9px;
+  border-top: 1px solid var(--line);
+}
+.versionline b {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #ffe3b3;
+  font-size: 13px;
+}
+.versionline button {
+  margin-left: auto;
+  font-size: 14px;
+}
+.vreceipt {
+  font-size: 14px;
+  padding-top: 10px;
+}
+.receipt-inputs:not(:empty) {
+  margin: 6px 0;
+  background: #fffefb;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.receipt-inputs div {
+  display: grid;
+  grid-template-columns: minmax(56px, 25%) minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+.receipt-inputs span {
+  font-weight: 630;
+}
+.versionline button {
+  color: #92320e;
+}
+.offer {
+  margin-top: 14px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.offer p {
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .header-actions .help span {
+    display: none;
+  }
+  .header-actions {
+    gap: 12px;
+  }
+  .save-info {
+    flex-basis: 100%;
+  }
+  .save-strip {
+    padding: 12px;
+  }
+  .save-actions {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .save-actions .subtle,
+  .save-button {
+    font-size: 13px;
+    padding: 9px 11px;
+  }
+  .library {
+    padding: 18px;
+  }
+  .versionline {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .versionline small {
+    font-size: 12px;
+  }
+  .library h3 {
+    font-size: 16px;
+  }
+}
+@media (max-width: 400px) {
+  header .brand {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .header-actions {
+    gap: 8px;
+  }
+}

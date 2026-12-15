@@ -20,7 +20,28 @@ export type Origin = {
   bindings: { from: string; to: string }[];
 };
 export const maxSteps = 3;
+export type VersionRef = { appId: string; version: number; name: string };
+export type DeskState = {
+  ids: string[];
+  filter: string;
+  sort: string;
+  onlyPicked: boolean;
+  group: string;
+  limit: number | null;
+  edits: { id: string; key: string; text: string }[];
+};
+export type ParamHint = {
+  section: keyof ToolInput;
+  key: string;
+  kind: "string" | "boolean" | "integer" | "number";
+  optional: boolean;
+  choices?: string[];
+  min?: number;
+  max?: number;
+};
 export type Quote = {
+  parameters?: ParamHint[];
+  offer?: { label: string; limits: string };
   id: string;
   step: number;
   operation: string;
@@ -51,7 +72,12 @@ export type Artifact = {
   sourceJSON?: string;
 };
 
-export type Result = Artifact & import("./layout").View & { viewToken: string };
+export type Result = Artifact &
+  import("./layout").View & {
+    viewToken: string;
+    saved?: VersionRef;
+    desk?: DeskState;
+  };
 
 export function seconds(rows: Row[]) {
   return rows.reduce((sum, row) => sum + (row.seconds ?? 0), 0);

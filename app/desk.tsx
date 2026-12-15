@@ -8,6 +8,7 @@ import {
 } from "@openuidev/react-lang";
 import {
   useId,
+  useImperativeHandle,
   useState,
   useMemo,
   useRef,
@@ -35,7 +36,14 @@ import {
   Plus,
   X,
 } from "lucide-react";
-import { csv, fit, seconds, type Result, type Row } from "@/lib/workspace";
+import {
+  csv,
+  fit,
+  seconds,
+  type Result,
+  type Row,
+  type DeskState,
+} from "@/lib/workspace";
 
 import {
   catalog,
@@ -54,13 +62,24 @@ const duration = (s: number) =>
 function useDeskState(result: Result) {
   const shortlistId = useId();
   const [limit, setLimit] = useState(result.minutes);
-  const [filter, setFilter] = useState("");
-  const [sort, setSort] = useState("");
-  const [group, setGroup] = useState("");
-  const [onlyPicked, setOnlyPicked] = useState(false);
-  const [rows, setRows] = useState(result.rows);
-  const [ids, setIds] = useState(() =>
-    fit(result.rows, result.minutes).map((r) => r.id),
+  const [filter, setFilter] = useState(result.desk?.filter ?? "");
+  const [sort, setSort] = useState(result.desk?.sort ?? "");
+  const [group, setGroup] = useState(result.desk?.group ?? "");
+  const [onlyPicked, setOnlyPicked] = useState(
+    result.desk?.onlyPicked ?? false,
+  );
+  const [rows, setRows] = useState(() => {
+    const rows = structuredClone(result.rows);
+    for (const { id, key, text } of result.desk?.edits ?? []) {
+      const row = rows.find((r) => r.id === id);
+      if (!row) continue;
+      if (key === "title" || key === "byline") row[key] = text;
+      else row.fields = { ...row.fields, [key.slice(6)]: text };
+    }
+    return rows;
+  });
+  const [ids, setIds] = useState(
+    () => result.desk?.ids ?? fit(result.rows, result.minutes).map((r) => r.id),
   );
   const [message, setMessage] = useState("");
   const [history, setHistory] = useState<Row[][]>([]);
@@ -169,6 +188,17 @@ function useDeskState(result: Result) {
       ]
     : [];
   return {
+    snapshot(): DeskState {
+      const edits: DeskState["edits"] = [];
+      for (const [i, r] of rows.entries())
+        for (const f of p.fields) {
+          if (!f.canEdit) continue;
+          const text = value(r, f.key);
+          if (typeof text === "string" && text !== value(result.rows[i], f.key))
+            edits.push({ id: r.id, key: f.key, text });
+        }
+      return { ids, filter, sort, group, limit, onlyPicked, edits };
+    },
     shortlistId,
     rows,
     visible,
@@ -980,15 +1010,18 @@ function Redesign({
   );
 }
 export function Desk({
+  capture,
   continuation,
   result,
   onView,
 }: {
   result: Result;
   onView: (view: View) => void;
+  capture: React.Ref<() => DeskState>;
   continuation: (selection: Row[]) => React.ReactNode;
 }) {
   const state = useDeskState(result);
+  useImperativeHandle(capture, () => state.snapshot);
   return (
     <Context.Provider value={state}>
       {continuation(state.selected)}

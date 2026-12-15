@@ -1,0 +1,364 @@
+import { randomUUID, createHash } from "node:crypto";
+import { z } from "zod";
+import { profile, value, validateView } from "@/lib/layout";
+import {
+  maxSteps,
+  type Quote,
+  type Result,
+  type ToolInput,
+} from "@/lib/workspace";
+import type { Opened, Summary } from "@/lib/library";
+import { Problem } from "./contracts";
+import { inspectAgain, sign, type Ticket, type Transport } from "./engine";
+import { issueView } from "./views";
+import { checkData, values } from "./schema";
+import {
+  transaction,
+  readVersion,
+  completed,
+  append,
+  unavailable,
+  directory,
+  type Revision,
+  type SavedStep,
+} from "./store";
+
+export const reference = z
+  .object({ appId: z.uuid(), version: z.number().int().positive() })
+  .strict();
+const row = z.string().regex(/^\d{1,3}$/);
+const settings = z
+  .object({
+    ids: z.array(row).max(100),
+    filter: z.string().max(2000),
+    sort: z.string().max(30),
+    group: z.string().max(2000),
+    onlyPicked: z.boolean(),
+    limit: z.number().int().min(1).max(720).nullable(),
+    edits: z
+      .array(
+        z
+          .object({
+            id: row,
+            key: z.string().max(250),
+            text: z.string().trim().min(1).max(2000),
+          })
+          .strict(),
+      )
+      .max(1000),
+  })
+  .strict();
+export const saveRequest = z
+  .object({
+    action: z.literal("save"),
+    name: z.string().trim().min(1).max(80),
+    ref: reference.optional(),
+    index: z
+      .number()
+      .int()
+      .min(0)
+      .max(maxSteps - 1),
+    steps: z
+      .array(
+        z
+          .object({
+            id: z.uuid(),
+            program: z.string().max(650),
+            desk: settings.optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(maxSteps),
+  })
+  .strict();
+export const reprice = z
+  .object({ action: z.literal("rerun"), ref: reference, input: values })
+  .strict();
+
+function checked(step: SavedStep, result: Result) {
+  const p = profile(result.rows),
+    desk = step.desk;
+  if (!p.count) return;
+  if (!step.program) throw new Problem("Choose a layout before saving.");
+  try {
+    validateView(step.program, p, desk?.limit ?? result.minutes);
+  } catch {
+    throw new Problem("Choose a compatible layout before saving.");
+  }
+  if (!desk) return;
+  const rows = new Map(result.rows.map((r) => [r.id, r]));
+  if (
+    new Set(desk.ids).size !== desk.ids.length ||
+    desk.ids.some((id) => !rows.has(id))
+  )
+    throw new Problem("Review the selected records.");
+  for (const edit of desk.edits) {
+    const row = rows.get(edit.id);
+    if (
+      !row ||
+      typeof value(row, edit.key) !== "string" ||
+      !p.fields.some((f) => f.key === edit.key && f.canEdit)
+    )
+      throw new Problem("These edits no longer match the original result.");
+  }
+}
+
+export function saveApp(
+  owner: string,
+  request: z.infer<typeof saveRequest>,
+  dir = directory,
+) {
+  return transaction(dir, (db) => {
+    if (request.index >= request.steps.length) throw unavailable();
+    if (
+      request.ref &&
+      db
+        .prepare(
+          "SELECT 1 FROM leases WHERE owner=? AND expires>? AND json_extract(ticket,'$.library.appId')=?",
+        )
+        .get(owner, Date.now(), request.ref.appId)
+    )
+      throw new Problem(
+        "Wait for the running step before saving another version.",
+      );
+    const previous = request.ref
+      ? readVersion(db, owner, request.ref.appId, request.ref.version)
+      : undefined;
+    const path = request.steps.map((step, i) => {
+      const { ticket, result } = completed(db, owner, step.id);
+      if (
+        ticket.step !== i + 1 ||
+        ticket.origin?.parent !== request.steps[i - 1]?.id
+      )
+        throw unavailable();
+      checked(step, result);
+      return ticket;
+    });
+    if (previous && previous.steps[0].id !== path[0].id) throw unavailable();
+    return append(
+      db,
+      owner,
+      {
+        goal: path[0].goal,
+        index: request.index,
+        steps: request.steps,
+        name: request.name,
+        appId: previous?.appId ?? randomUUID(),
+      },
+      previous?.version ?? 0,
+    );
+  });
+}
+
+export function openApp(
+  owner: string,
+  ref: z.infer<typeof reference>,
+  dir = directory,
+): Opened {
+  return transaction(dir, (db) => {
+    const v = readVersion(db, owner, ref.appId, ref.version);
+    return {
+      ref: { ...ref, name: v.name },
+      goal: v.goal,
+      index: v.index,
+      steps: v.steps.map((s, i) => {
+        const { ticket, result } = completed(db, owner, s.id);
+        const { library, schema, goal, ...details } = ticket;
+        const next = v.steps[i + 1];
+        const quote: Quote = {
+          ...details,
+          token: "",
+          remaining: next
+            ? completed(db, owner, next.id).ticket.goal
+            : details.remaining,
+        };
+        return {
+          quote,
+          task: goal,
+          result: {
+            ...result,
+            desk: s.desk,
+            program: s.program ?? result.program,
+            minutes: s.desk ? s.desk.limit : result.minutes,
+            viewToken: issueView(profile(result.rows), owner),
+            saved: { ...ref, name: v.name },
+          },
+        };
+      }),
+    };
+  });
+}
+export function listApps(owner: string, dir = directory): Summary[] {
+  return transaction(dir, (db) => {
+    const read =
+      db.prepare(`SELECT json_extract(data,'$.ticket.source') AS source,json_extract(data,'$.ticket.input') AS input,
+  json_array_length(data,'$.result.rows') AS count,json_extract(data,'$.result.cost') AS cost,json_extract(data,'$.result.fetchedAt') AS fetchedAt
+  FROM runs WHERE owner=? AND id=?`);
+    return db
+      .prepare("SELECT data FROM versions WHERE owner=?")
+      .all(owner)
+      .map((row) => {
+        const v: Revision = JSON.parse(String(row.data));
+        const receipts = v.steps.map((s) => {
+          const r = read.get(owner, s.id)!;
+          return {
+            source: String(r.source),
+            input: JSON.parse(String(r.input)),
+            count: Number(r.count),
+            cost: r.cost === null ? null : Number(r.cost),
+            fetchedAt: Number(r.fetchedAt),
+          };
+        });
+        return {
+          appId: v.appId,
+          version: v.version,
+          name: v.name,
+          savedAt: v.savedAt,
+          receipts,
+        };
+      })
+      .sort((a, b) => b.savedAt - a.savedAt || b.version - a.version);
+  });
+}
+
+export function deleteApp(
+  owner: string,
+  ref: z.infer<typeof reference>,
+  dir = directory,
+) {
+  return transaction(dir, (db) => {
+    const id = ref.appId;
+    if (readVersion(db, owner, id).version !== ref.version)
+      throw new Problem("This app changed. Reopen Saved apps to review it.");
+    const busy = db
+      .prepare(
+        "SELECT 1 FROM leases WHERE owner=? AND expires>? AND json_extract(ticket,'$.library.appId')=?",
+      )
+      .get(owner, Date.now(), id);
+    if (busy)
+      throw new Problem("Wait for the active step to finish before deleting.");
+    db.prepare(
+      `DELETE FROM runs WHERE owner=? AND
+   (id IN (SELECT run FROM pins WHERE owner=? AND app=?) OR json_extract(data,'$.ticket.library.appId')=?)
+   AND NOT EXISTS(SELECT 1 FROM pins WHERE pins.owner=runs.owner AND pins.run=runs.id AND pins.app<>?)`,
+    ).run(owner, owner, id, id, id);
+    for (const table of ["drafts", "pins", "versions"])
+      db.prepare("DELETE FROM " + table + " WHERE owner=? AND app=?").run(
+        owner,
+        id,
+      );
+    return { deleted: true };
+  });
+}
+
+// Identical quotes opened concurrently for a saved revision share one
+// idempotency key. A completed rerun advances the head and unlocks the next run.
+export function bindDraft(
+  owner: string,
+  ticket: Ticket,
+  dir = directory,
+): Quote {
+  const { library, goal, schema, ...quote } = ticket;
+  if (library)
+    transaction(dir, (db) => {
+      const { appId, base, from } = library;
+      if (readVersion(db, owner, appId).version !== base)
+        throw new Problem("This app changed. Please review your inputs again.");
+      const digest = createHash("sha256")
+        .update(
+          JSON.stringify(
+            [
+              base,
+              from,
+              ticket.step,
+              ticket.origin?.parent,
+              ticket.origin?.row,
+              ticket.provider,
+              ticket.endpoint,
+              schema,
+              ticket.input,
+            ],
+            (_, v) =>
+              v && typeof v === "object" && !Array.isArray(v)
+                ? Object.fromEntries(
+                    Object.entries(v).sort(([a], [b]) => a.localeCompare(b)),
+                  )
+                : v,
+          ),
+        )
+        .digest("hex");
+      const draft = db
+        .prepare("SELECT * FROM drafts WHERE owner=? AND app=? AND digest=?")
+        .get(owner, appId, digest);
+      if (draft && Number(draft.expires) > Date.now()) {
+        quote.id = ticket.id = String(draft.id);
+        quote.expires = ticket.expires = Number(draft.expires);
+      } else
+        db.prepare("INSERT OR REPLACE INTO drafts VALUES(?,?,?,?,?)").run(
+          owner,
+          appId,
+          digest,
+          ticket.id,
+          ticket.expires,
+        );
+    });
+  return { ...quote, token: sign(ticket, owner) };
+}
+export async function rerun(
+  owner: string,
+  ref: z.infer<typeof reference>,
+  input: ToolInput,
+  send?: Transport,
+  dir = directory,
+) {
+  checkData(input);
+  const { first, base, follow, name } = transaction(dir, (db) => {
+    const v = readVersion(db, owner, ref.appId, ref.version);
+    const base = readVersion(db, owner, v.appId).version;
+    const first = completed(db, owner, v.steps[0].id).ticket;
+    const later = v.steps
+      .slice(1)
+      .map((s) => completed(db, owner, s.id).ticket);
+    return {
+      first,
+      base,
+      name: v.name,
+      follow: later.length
+        ? later
+            .map((t) => t.operation)
+            .concat(later.at(-1)?.remaining ?? [])
+            .join(" Then ")
+            .slice(0, 500)
+        : first.remaining,
+    };
+  });
+  // Reinspect the original capability. Never trust a browser-supplied provider,
+  // schema, amount, binding, or old approval.
+  const current = await inspectAgain({ ...first, input }, send);
+  const changed = JSON.stringify(input) !== JSON.stringify(first.input);
+  const operation = changed
+    ? "Display the new " +
+      first.source +
+      " results for this app using the available fields."
+    : first.operation;
+  return bindDraft(
+    owner,
+    {
+      ...first,
+      library: { appId: ref.appId, base, from: ref.version },
+      id: randomUUID(),
+      input,
+      operation,
+      title: name,
+      reason:
+        "Fresh quote for " +
+        first.source +
+        ". Check the new inputs before running.",
+      offer: current.offer ?? undefined,
+      remaining: follow,
+      expires: Date.now() + 300000,
+    },
+    dir,
+  );
+}

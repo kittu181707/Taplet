@@ -1,0 +1,317 @@
+import { test, type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { journal } from "../server/runs";
+import { guest, transaction } from "../server/store";
+import {
+  openApp,
+  deleteApp,
+  rerun,
+  saveApp,
+  listApps,
+  saveRequest,
+  bindDraft,
+} from "../server/library";
+import { detail, fingerprint, parameters } from "../server/schema";
+import { verify, type Ticket, type Transport } from "../server/engine";
+import { listings, matches, publicOffer } from "../server/offers";
+import { readView } from "../server/views";
+process.env.MONID_API_KEY = "test-key";
+process.env.THESYS_API_KEY = "test-view";
+const spec = detail.parse({
+  provider: "catalog",
+  endpoint: "/inventories",
+  price: { type: "PER_CALL", amount: { currency: "USD", value: 0 } },
+  input: {
+    pathParams: {
+      type: "object",
+      properties: { region: { type: "string" } },
+      required: ["region"],
+    },
+    queryParams: {
+      type: "object",
+      properties: { year: { type: "integer", minimum: 1900 } },
+      required: ["year"],
+    },
+    body: {
+      type: "object",
+      properties: { open: { type: "boolean" } },
+      required: ["open"],
+    },
+  },
+});
+test("rerun controls use discovered parameter types and omit credential fields", () => {
+  const controls = parameters({
+    ...spec.input,
+    body: {
+      type: "object",
+      properties: {
+        variant: { type: "string", enum: ["simple", "extended"] },
+        published: { type: "boolean" },
+        api_key: { type: "string" },
+      },
+    },
+  });
+  assert.equal(controls.find((c) => c.key === "year")?.kind, "integer");
+  assert.equal(controls.find((c) => c.key === "year")?.min, 1900);
+  assert.equal(controls.find((c) => c.key === "region")?.optional, false);
+  assert.deepEqual(controls.find((c) => c.key === "variant")?.choices, [
+    "simple",
+    "extended",
+  ]);
+  assert.equal(controls.find((c) => c.key === "published")?.optional, true);
+  assert.ok(!controls.some((c) => c.key === "api_key"));
+});
+const program = "root = Workspace([Filters(), Results(), Shortlist()])";
+const input = {
+  pathParams: { region: "west" },
+  queryParams: { year: 2025 },
+  body: { open: true },
+};
+const changed = {
+  pathParams: { region: "east" },
+  queryParams: { year: 2026 },
+  body: { open: false },
+};
+function setup(t: TestContext) {
+  const dir = mkdtempSync(join(tmpdir(), "burn-versions-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  const { owner, cookie } = guest(undefined, dir);
+  const ticket: Ticket = {
+    id: randomUUID(),
+    title: "Inventory",
+    goal: "Find inventory",
+    operation: "Find inventory",
+    step: 1,
+    attempts: ["inventory"],
+    source: "Inventory lookup",
+    discovery: "inventory",
+    minutes: null,
+    input,
+    endpoint: spec.endpoint,
+    provider: spec.provider,
+    price: 0,
+    schema: fingerprint(spec),
+    rejected: [],
+    reason: "Matches",
+    inspected: 1,
+    considered: 1,
+    expires: Date.now() + 300000,
+  };
+  const calls: string[] = [];
+  const send: Transport = async (path, body, key) => {
+    if (path === "inspect") return spec;
+    assert.equal(path, "run");
+    assert.equal((body as { maxCost: number }).maxCost, 0);
+    calls.push(key!);
+    return {
+      status: "COMPLETED",
+      output: {
+        items: [
+          {
+            title: (body as { input: typeof input }).input.pathParams.region,
+            stock: 50,
+          },
+        ],
+      },
+    };
+  };
+  const process = () =>
+    journal({
+      directory: dir,
+      send,
+      render: async (artifact) => ({
+        ...artifact,
+        program,
+        minutes: null,
+        adapted: false,
+        repaired: false,
+        viewToken: "expired",
+      }),
+    });
+  const start = async () => {
+    await process().run(owner, ticket.id, ticket);
+    return saveApp(
+      owner,
+      {
+        action: "save",
+        name: "Inventories",
+        index: 0,
+        steps: [{ id: ticket.id, program }],
+      },
+      dir,
+    );
+  };
+  return { dir, owner, cookie, ticket, calls, send, process, start };
+}
+test("signed guest, saved results and restored view permissions survive reopening the database", async (t) => {
+  const { dir, owner, cookie, ticket, calls, start } = setup(t);
+  const ref = await start();
+  transaction(dir, (db) => db.exec("UPDATE runs SET expires=1"));
+  assert.equal(guest(cookie, dir).owner, owner);
+  const other = guest("x" + cookie, dir).owner;
+  assert.notEqual(other, owner);
+  assert.deepEqual(listApps(other, dir), []);
+  assert.throws(() => openApp(other, ref, dir));
+  assert.throws(() => deleteApp(other, ref, dir));
+  const step = openApp(owner, ref, dir).steps[0];
+  assert.equal(step.quote.token, "");
+  assert.equal(step.result.rows[0].title, "west");
+  assert.equal(readView(step.result.viewToken, owner).count, 1);
+  assert.throws(() => readView(step.result.viewToken, other));
+  assert.deepEqual(calls, [ticket.id]);
+});
+test("two concurrent tabs and independent workers share an approval, preserve earlier versions, and allow future reruns", async (t) => {
+  const { dir, owner, ticket, send, calls, start, process } = setup(t);
+  const ref = await start();
+  const [a, b] = await Promise.all([
+    rerun(owner, ref, changed, send, dir),
+    rerun(owner, ref, changed, send, dir),
+  ]);
+  assert.equal(a.id, b.id);
+  assert.deepEqual(calls, [ticket.id]);
+  const first = process().run(owner, a.id, verify(a.token, owner));
+  const second = await process().run(owner, b.id, verify(b.token, owner));
+  assert.deepEqual(second, { status: "waiting", id: b.id });
+  await first;
+  await process().run(owner, b.id, verify(b.token, owner));
+  assert.equal(calls.length, 2);
+  const [latest, original] = listApps(owner, dir);
+  assert.equal(latest.version, 2);
+  assert.deepEqual(latest.receipts[0].input, changed);
+  assert.deepEqual(original.receipts[0].input, input);
+  assert.equal(
+    openApp(owner, latest, dir).steps[0].result.rows[0].title,
+    "east",
+  );
+  assert.equal(openApp(owner, ref, dir).steps[0].result.rows[0].title, "west");
+  const third = await rerun(owner, latest, changed, send, dir);
+  assert.notEqual(third.id, b.id);
+  await process().run(owner, third.id, verify(third.token, owner));
+  assert.equal(calls.length, 3);
+  assert.throws(() => deleteApp(owner, ref, dir));
+  deleteApp(owner, listApps(owner, dir)[0], dir);
+  assert.deepEqual(listApps(owner, dir), []);
+  await assert.rejects(process().completed(owner, ticket.id));
+  await assert.rejects(process().completed(owner, b.id));
+});
+test("saved inputs and scope are checked again before approval or execution", async (t) => {
+  const { dir, owner, calls, send, start, process } = setup(t);
+  const ref = await start();
+  for (const d of [
+    { ...spec, input: {} },
+    {
+      ...spec,
+      price: { ...spec.price, amount: { currency: "USD", value: 2 } },
+    },
+  ]) {
+    await assert.rejects(
+      rerun(owner, ref, input, async () => d, dir),
+      /changed/,
+    );
+  }
+  await assert.rejects(
+    rerun(owner, ref, { ...input, body: { open: "true" } }, send, dir),
+  );
+  await assert.rejects(
+    rerun(
+      owner,
+      ref,
+      { ...input, pathParams: { region: "../west" } },
+      send,
+      dir,
+    ),
+  );
+  const a = await rerun(owner, ref, input, send, dir);
+  const b = await rerun(owner, ref, changed, send, dir);
+  await process().run(owner, b.id, verify(b.token, owner));
+  await assert.rejects(
+    process().run(owner, a.id, verify(a.token, owner)),
+    /changed/,
+  );
+  assert.equal(calls.length, 2);
+});
+test("edited views and multi-step history stay isolated from original execution inputs", async (t) => {
+  const { dir, owner, ticket, process, start } = setup(t);
+  const ref = await start();
+  const desk = {
+    ids: [],
+    limit: null,
+    sort: "",
+    group: "",
+    filter: "west",
+    onlyPicked: false,
+    edits: [{ id: "1", key: "title", text: "local name" }],
+  };
+  const request = saveRequest.parse({
+    action: "save",
+    name: "Inventory list",
+    index: 0,
+    steps: [{ id: ticket.id, program, desk }],
+    ref: { appId: ref.appId, version: 1 },
+  });
+  assert.throws(() =>
+    saveApp(
+      owner,
+      { ...request, steps: [{ id: ticket.id, program: "root = Custom()" }] },
+      dir,
+    ),
+  );
+  assert.throws(() =>
+    saveApp(
+      owner,
+      {
+        ...request,
+        steps: [{ id: ticket.id, program, desk: { ...desk, ids: ["99"] } }],
+      },
+      dir,
+    ),
+  );
+  const v2 = saveApp(owner, request, dir);
+  assert.deepEqual(openApp(owner, v2, dir).steps[0].result.desk, desk);
+  assert.equal(openApp(owner, ref, dir).steps[0].result.desk, undefined);
+  assert.equal(
+    (await process().parent(owner, ticket.id, "1")).row.title,
+    "west",
+  );
+  const next = bindDraft(
+    owner,
+    {
+      ...ticket,
+      id: randomUUID(),
+      step: 2,
+      goal: "Look up details",
+      operation: "Look up details",
+      library: { base: 2, from: 2, appId: ref.appId },
+      origin: {
+        parent: ticket.id,
+        row: "1",
+        title: "west",
+        bindings: [{ from: "title", to: "pathParams.region" }],
+      },
+    },
+    dir,
+  );
+  await process().run(owner, next.id, verify(next.token, owner));
+  const reopened = openApp(owner, listApps(owner, dir)[0], dir);
+  assert.equal(reopened.steps.length, 2);
+  assert.equal(reopened.steps[0].quote.remaining, "Look up details");
+  assert.deepEqual(reopened.steps[0].result.desk, desk);
+});
+test("new published catalog entries are ranked by metadata and restricted to public reads", () => {
+  const items = listings(
+    "<span>Directory lookup<code>/free/directory/search · industry</code></span><span>Weather<code>/free/weather/search</code></span>",
+  );
+  const [first] = matches("industry search", items);
+  assert.equal(first.endpoint, "/free/directory/search");
+  assert.ok(publicOffer(first));
+  assert.equal(
+    publicOffer({ ...first, endpoint: "/free/directory/delete" }),
+    false,
+  );
+  assert.equal(publicOffer({ ...first, provider: "unverified" }), false);
+  assert.equal(matches("unrelated search", items).length, 0);
+});

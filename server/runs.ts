@@ -1,15 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
-import {
-  mkdir,
-  readFile,
-  rename,
-  writeFile,
-  readdir,
-  unlink,
-  stat,
-} from "node:fs/promises";
-import { join } from "node:path";
-import type { Result } from "@/lib/workspace";
+import type { Result, VersionRef } from "@/lib/workspace";
 import {
   plan,
   execute,
@@ -21,80 +10,44 @@ import {
   type Transport,
 } from "./engine";
 import { Problem } from "./contracts";
-import { present } from "./views";
+import { present, issueView } from "./views";
+import { profile, validateView } from "@/lib/layout";
+import {
+  claim,
+  finish,
+  directory,
+  transaction,
+  completed,
+  readVersion,
+  unavailable,
+} from "./store";
 
-type Entry = { ticket: Ticket; expires: number } & (
-  | { status: "waiting"; runId: string }
-  | { status: "done"; result: Result }
-  | { status: "failed"; error: string }
-);
 type Response = Result | { status: "waiting"; id: string };
 type Dependencies = {
   send: Transport;
   render: typeof present;
   directory: string;
 };
-
 export class PollInterrupted extends Problem {}
-const ttl = 3600_000;
-// One local preview process. Across restarts the persisted provider ID and
-// Monid idempotency key still identify the original step.
-export function journal({ send, render, directory }: Dependencies) {
+export function journal({ send, render, directory: dir }: Dependencies) {
   const active = new Map<string, Promise<Response>>();
-  const pathFor = (session: string, id: string) =>
-    join(
-      directory,
-      createHash("sha256")
-        .update(JSON.stringify([session, id]))
-        .digest("hex") + ".json",
-    );
-  async function load(path: string): Promise<Entry | undefined> {
-    try {
-      const entry: Entry = JSON.parse(await readFile(path, "utf8"));
-      if (entry.expires <= Date.now()) return undefined;
-      return entry;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-      throw e;
-    }
-  }
-  async function save(path: string, entry: Entry) {
-    await mkdir(directory, { recursive: true, mode: 0o700 });
-    const tmp = path + "." + randomUUID() + ".tmp";
-    await writeFile(tmp, JSON.stringify(entry), { flag: "wx", mode: 0o600 });
-    await rename(tmp, path);
-    // Only remove expired records in this cache with names we generate.
-    for (const file of await readdir(directory)) {
-      if (!/^[a-f0-9]{64}\.json(?:\.[a-f0-9-]+\.tmp)?$/.test(file)) continue;
-      const target = join(directory, file);
-      await stat(target)
-        .then((s) =>
-          s.mtimeMs + ttl < Date.now() ? unlink(target) : undefined,
-        )
-        .catch(() => {});
-    }
-  }
   async function advance(
-    path: string,
     session: string,
+    id: string,
     approval?: Ticket,
   ): Promise<Response> {
-    const entry = await load(path);
-    if (entry?.status === "done") return entry.result;
-    if (entry?.status === "failed") throw new Problem(entry.error);
-    const ticket = entry?.ticket ?? approval;
-    if (!ticket)
-      throw new Problem(
-        "No saved run found for this step. Request a new plan.",
-      );
-    const base = { ticket, expires: entry?.expires ?? Date.now() + ttl };
-    let artifact;
+    const { existing, ticket, nonce, busy } = claim(dir, session, id, approval);
+    if (existing?.status === "done") return existing.result;
+    if (existing?.status === "failed") throw new Problem(existing.error);
+    if (busy || !ticket || !nonce) return { status: "waiting", id };
+    const base = { ticket, expires: existing?.expires ?? Date.now() + 3600000 };
     try {
-      if (entry?.status === "waiting") {
+      let artifact;
+      if (existing?.status === "waiting") {
         let raw;
         try {
           raw = await send(
-            "runs/" + encodeURIComponent(entry.runId),
+            "runs/" + encodeURIComponent(existing.runId),
             undefined,
           );
         } catch {
@@ -102,63 +55,88 @@ export function journal({ send, render, directory }: Dependencies) {
             "Couldn’t check the provider. Resume to retry the same run.",
           );
         }
-        artifact = decode(raw, ticket, entry.runId);
-      } else {
-        artifact = await execute(ticket, send);
+        artifact = decode(raw, ticket, existing.runId);
+      } else artifact = await execute(ticket, send);
+      const reused = ticket.library
+        ? transaction(dir, (db) => {
+            const { appId, from } = ticket.library!;
+            const previous = readVersion(db, session, appId, from).steps[
+              ticket.step - 1
+            ];
+            if (!previous || !artifact.rows.length) return;
+            const original = completed(db, session, previous.id);
+            if (
+              original.ticket.provider !== ticket.provider ||
+              original.ticket.endpoint !== ticket.endpoint
+            )
+              return;
+            const p = profile(artifact.rows);
+            const shape = (data: typeof p) =>
+              JSON.stringify(data.fields.map((f) => [f.id, f.key, f.kind]));
+            if (shape(p) !== shape(profile(original.result.rows))) return;
+            try {
+              const view = validateView(
+                previous.program ?? original.result.program,
+                p,
+                previous.desk?.limit ?? original.result.minutes,
+              );
+              return { ...artifact, ...view, viewToken: issueView(p, session) };
+            } catch {
+              return;
+            }
+          })
+        : undefined;
+      const result =
+        reused ??
+        (await render(artifact, ticket.operation, ticket.minutes, session));
+      finish(dir, session, id, nonce, { ...base, status: "done", result });
+      return result;
+    } catch (error) {
+      if (error instanceof Pending) {
+        finish(dir, session, id, nonce, {
+          ...base,
+          status: "waiting",
+          runId: error.runId,
+        });
+        return { status: "waiting", id };
       }
-    } catch (e) {
-      if (e instanceof Pending) {
-        if (!entry)
-          await save(path, { ...base, status: "waiting", runId: e.runId });
-        return { status: "waiting", id: ticket.id };
-      }
-      if (e instanceof Terminal)
-        await save(path, { ...base, status: "failed", error: e.message });
-      throw e;
+      finish(
+        dir,
+        session,
+        id,
+        nonce,
+        error instanceof Terminal
+          ? { ...base, status: "failed", error: error.message }
+          : undefined,
+      );
+      throw error;
     }
-    const result = await render(
-      artifact,
-      ticket.operation,
-      ticket.minutes,
-      session,
-    );
-    await save(path, { ...base, status: "done", result });
-    return result;
   }
   function run(session: string, id: string, approval?: Ticket) {
     if (approval && id !== approval.id)
       throw new Problem("This approval is for another step.");
-    const path = pathFor(session, id);
-    let promise = active.get(path);
+    const key = JSON.stringify([session, id]);
+    let promise = active.get(key);
     if (!promise) {
-      promise = advance(path, session, approval).finally(() =>
-        active.delete(path),
+      promise = advance(session, id, approval).finally(() =>
+        active.delete(key),
       );
-      active.set(path, promise);
+      active.set(key, promise);
     }
     return promise;
   }
-  async function completed(session: string, id: string) {
-    const entry = await load(pathFor(session, id));
-    if (entry?.status !== "done")
-      throw new Problem(
-        "No completed result for this session. Run or resume that step first.",
-      );
-    return entry;
+  async function get(session: string, id: string) {
+    return transaction(dir, (db) => completed(db, session, id));
   }
   async function parent(session: string, id: string, rowId: string) {
-    const { ticket, result } = await completed(session, id);
+    const { ticket, result } = await get(session, id);
     const row = result.rows.find((r) => r.id === rowId);
     if (!row) throw new Problem("Choose an existing record from this step.");
     return { id: ticket.id, step: ticket.step, source: ticket.source, row };
   }
-  return { run, completed, parent };
+  return { run, completed: get, parent };
 }
-export const runs = journal({
-  send: monid,
-  render: present,
-  directory: join(process.cwd(), ".burn-runs"),
-});
+export const runs = journal({ send: monid, render: present, directory });
 
 export async function continueFrom(
   session: string,
@@ -166,7 +144,19 @@ export async function continueFrom(
   rowId: string,
   request: string,
   budget: number,
+  saved?: Pick<VersionRef, "appId" | "version">,
 ) {
   const parent = await runs.parent(session, id, rowId);
-  return plan(request, session, budget, parent);
+  const library = saved
+    ? transaction(directory, (db) => {
+        const source = readVersion(db, session, saved.appId, saved.version);
+        if (source.steps[parent.step - 1]?.id !== id) throw unavailable();
+        return {
+          appId: source.appId,
+          from: source.version,
+          base: readVersion(db, session, source.appId).version,
+        };
+      })
+    : undefined;
+  return plan(request, session, budget, parent, library);
 }
