@@ -13,7 +13,19 @@ export type Row = {
 export type ToolInput = Partial<
   Record<"body" | "pathParams" | "queryParams", Record<string, unknown>>
 >;
+export type Origin = {
+  parent: string;
+  row: string;
+  title: string;
+  bindings: { from: string; to: string }[];
+};
+export const maxSteps = 3;
 export type Quote = {
+  id: string;
+  step: number;
+  operation: string;
+  remaining?: string;
+  origin?: Origin;
   token: string;
   title: string;
   minutes: number | null;

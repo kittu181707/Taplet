@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -20,7 +20,8 @@ import {
 import type { Quote, Result } from "@/lib/workspace";
 import { Bonfire } from "./art";
 import { Desk } from "./desk";
-import type { View } from "@/lib/layout";
+import { useFlow } from "./use-flow";
+import { Progress, Origin, Handoff } from "./chain";
 
 const suggestions = [
   {
@@ -97,59 +98,34 @@ function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
 }
 
 export default function Home() {
-  const [goal, setGoal] = useState("");
-  const [quote, setQuote] = useState<Quote>();
-  const [result, setResult] = useState<Result>();
-  const [budget, setBudget] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const flow = useFlow();
+  const {
+    goal,
+    setGoal,
+    budget,
+    setBudget,
+    quote,
+    result,
+    stage,
+    steps,
+    index,
+    busy,
+    error,
+    setError,
+    submit,
+    visit,
+  } = flow;
   const input = useRef<HTMLTextAreaElement>(null);
   const help = useRef<HTMLDialogElement>(null);
-  const active = useRef<AbortController | null>(null);
   function edit(clear = false) {
-    active.current?.abort();
-    setBusy(false);
-    setError("");
-    setQuote(undefined);
-    setResult(undefined);
-    if (clear) setGoal("");
+    flow.reset(clear);
     requestAnimationFrame(() => input.current?.focus());
   }
-  function updateView(next: View) {
-    setResult((current) => (current ? { ...current, ...next } : current));
+  function revise() {
+    if (index > 0) visit(index - 1);
+    else edit();
   }
-  async function submit() {
-    if (busy || goal.trim().length < 3) return;
-    const controller = new AbortController();
-    active.current = controller;
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch("/api/workspace", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify(
-          quote
-            ? { action: "approve", token: quote.token }
-            : { action: "plan", goal, budget },
-        ),
-      });
-      const data = await res.json();
-      if (controller.signal.aborted || active.current !== controller) return;
-      if (!res.ok) {
-        setError(data.error);
-        return;
-      }
-      if (quote) setResult(data);
-      else setQuote(data);
-    } catch {
-      if (!controller.signal.aborted)
-        setError("Couldn’t reach the server. Please retry.");
-    } finally {
-      if (active.current === controller) setBusy(false);
-    }
-  }
+  const running = busy === "approve" || busy === "status";
   return (
     <>
       <header>
@@ -164,6 +140,7 @@ export default function Home() {
         </button>
       </header>
       <main className={result ? "wide" : "home"}>
+        <Progress steps={steps} index={index} visit={visit} />
         {!quote && !busy && (
           <>
             <Bonfire />
@@ -218,7 +195,10 @@ export default function Home() {
                     <option value={0.05}>Preview ≤ $0.05</option>
                   </select>
                 </label>
-                <button className="primary" disabled={goal.trim().length < 3}>
+                <button
+                  className="primary"
+                  disabled={!flow.ready || goal.trim().length < 3}
+                >
                   Build my app <ArrowRight size={19} />
                 </button>
               </div>
@@ -250,24 +230,68 @@ export default function Home() {
         {busy && (
           <section className="panel loading" role="status">
             <LoaderCircle className="spin" size={36} />
-            <h2>{quote ? "Running your tool" : "Building your plan"}</h2>
+            <h2>
+              {busy === "restore"
+                ? "Restoring your work"
+                : busy === "status"
+                  ? "Waiting for Monid"
+                  : running
+                    ? "Running your tool"
+                    : busy === "next"
+                      ? "Finding the next tool"
+                      : "Building your plan"}
+            </h2>
             <p>
-              {quote
-                ? "Checking the price, retrieving live data and designing controls for the returned fields."
-                : "Matching tools on Monid and verifying their inputs and cost."}
+              {busy === "restore"
+                ? "Retrieving completed steps from this session."
+                : running
+                  ? "Checking for live results and designing controls for the returned fields. Stopping here pauses local checks. The provider may still finish."
+                  : "Matching tools on Monid and verifying their inputs and cost."}
             </p>
-            <button className="subtle" onClick={() => edit()}>
-              {quote ? "Stop waiting" : "Cancel"}
-            </button>
+            {busy !== "restore" && (
+              <button className="subtle" onClick={flow.stop}>
+                {running ? "Stop waiting" : "Cancel"}
+              </button>
+            )}
           </section>
         )}
-        {quote && !result && !busy && (
+        {quote && !result && !busy && stage.phase === "waiting" && (
+          <section className="panel quote">
+            <h2>Checking paused</h2>
+            <p>
+              {quote.source} may still finish. Resume to check this run without
+              submitting another one.
+            </p>
+            <div className="between">
+              <button className="subtle" onClick={revise}>
+                {index ? "Previous step" : "Edit task"}
+              </button>
+              <button className="primary" onClick={flow.resume}>
+                Resume status
+              </button>
+            </div>
+          </section>
+        )}
+        {quote && !result && !busy && stage.phase !== "waiting" && (
           <section className="panel quote">
             <span className="eyebrow">
-              <Zap size={16} /> Your plan
+              <Zap size={16} />{" "}
+              {stage.phase === "failed" ? "Step interrupted" : "Your plan"}
             </span>
             <h2>{quote.title}</h2>
             <p>{quote.reason}</p>
+            {stage.phase === "failed" && index > 0 && (
+              <p>
+                Earlier results are still available. Choose a different record
+                in the previous step or find a new tool for this one.
+              </p>
+            )}
+            <Origin quote={quote} />
+            {quote.remaining && (
+              <p>
+                <b>After you choose a result</b> · {quote.remaining}
+              </p>
+            )}
             <div className="proposal">
               <div className="between">
                 <strong>
@@ -300,10 +324,14 @@ export default function Home() {
             </div>
             <Evidence quote={quote} />
             <div className="between">
-              <button className="subtle" onClick={() => edit()}>
-                Edit task
+              <button className="subtle" onClick={revise}>
+                {index ? "Previous step" : "Edit task"}
               </button>
-              {quote.token ? (
+              {stage.phase === "failed" ? (
+                <button className="primary" onClick={flow.replan}>
+                  Replan step
+                </button>
+              ) : quote.token ? (
                 <button className="primary" onClick={submit}>
                   Run for $0 <ArrowRight size={18} />
                 </button>
@@ -312,7 +340,7 @@ export default function Home() {
                   className="subtle"
                   onClick={() => {
                     setBudget(0);
-                    edit();
+                    revise();
                   }}
                 >
                   Switch to free only
@@ -321,59 +349,80 @@ export default function Home() {
             </div>
           </section>
         )}
-        {error && (
+        {(error || (!busy && stage?.problem)) && (
           <p role="alert" className="error">
             <CircleAlert size={18} />
-            {error}
+            {error || stage?.problem}
           </p>
         )}
-        {quote && result && (
-          <>
-            <div className="between resulthead">
-              <div>
-                <span className="eyebrow">
-                  <Check size={14} />
-                  {quote.source} · {result.rows.length} results
-                </span>
-                <h2>{quote.title}</h2>
-              </div>
-              <button className="subtle" onClick={() => edit()}>
-                Edit task
-              </button>
-            </div>
-            <Evidence quote={quote} result={result} />
-            {result.notice && <p className="notice">{result.notice}</p>}
-            {result.sourceJSON && (
-              <button
-                className="plain json"
-                onClick={() => {
-                  const a = document.createElement("a");
-                  const url = URL.createObjectURL(
-                    new Blob([result.sourceJSON!], {
-                      type: "application/json",
-                    }),
-                  );
-                  a.href = url;
-                  a.download = "tool-result.json";
-                  a.click();
-                  setTimeout(() => URL.revokeObjectURL(url), 1000);
-                }}
+        {steps.map(
+          ({ quote, result }, i) =>
+            result && (
+              <section
+                key={quote.id || i}
+                hidden={i !== index || !!busy}
+                data-step={i + 1}
               >
-                Download source JSON
-              </button>
-            )}
-            {result.rows.length > 0 ? (
-              <Desk result={result} onView={updateView} />
-            ) : (
-              <section className="panel">
-                <h2>No matches found</h2>
-                <p>Try different inputs or another public source.</p>
+                <div className="between resulthead">
+                  <div>
+                    <span className="eyebrow">
+                      <Check size={14} />
+                      {quote.source} · {result.rows.length} results
+                    </span>
+                    <h2>{quote.title}</h2>
+                  </div>
+                  <button className="subtle" onClick={() => edit()}>
+                    Edit task
+                  </button>
+                </div>
+                <Origin quote={quote} />
+                <Evidence quote={quote} result={result} />
+                {result.notice && <p className="notice">{result.notice}</p>}
+                {result.sourceJSON && (
+                  <button
+                    className="plain json"
+                    onClick={() => {
+                      const a = document.createElement("a");
+                      const url = URL.createObjectURL(
+                        new Blob([result.sourceJSON!], {
+                          type: "application/json",
+                        }),
+                      );
+                      a.href = url;
+                      a.download = "tool-result.json";
+                      a.click();
+                      setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    }}
+                  >
+                    Download source JSON
+                  </button>
+                )}
+                {result.rows.length > 0 ? (
+                  <Desk
+                    result={result}
+                    onView={(view) => flow.updateView(quote.id, view)}
+                    continuation={(selected) => (
+                      <Handoff
+                        quote={quote}
+                        rows={result.rows}
+                        selected={selected}
+                        next={flow.next}
+                        child={steps[i + 1]}
+                        busy={!!busy}
+                      />
+                    )}
+                  />
+                ) : (
+                  <section className="panel">
+                    <h2>No matches found</h2>
+                    <p>Try different inputs or another public source.</p>
+                  </section>
+                )}
+                <button className="subtle reset" onClick={() => edit(true)}>
+                  Start another task <ArrowRight size={16} />
+                </button>
               </section>
-            )}
-            <button className="subtle reset" onClick={() => edit(true)}>
-              Start another task <ArrowRight size={16} />
-            </button>
-          </>
+            ),
         )}
       </main>
       <footer>
@@ -409,8 +458,9 @@ export default function Home() {
         <p>
           OpenUI designs controls using the returned fields. Ask for another
           view using the same results. Local controls and exports work without
-          extra calls. This preview keeps results until you leave or change the
-          task.
+          extra calls. Use one result to discover the next tool, up to three
+          steps. The local server caches runs for an hour. This tab can restore
+          original results on refresh. Local edits and filters reset.
         </p>
       </dialog>
     </>

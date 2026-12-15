@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 export default {
   devIndicators: false,
   poweredByHeader: false,
+  // Session files belong to the local runtime only.
+  outputFileTracingExcludes: { "/*": ["./.burn-runs/**/*"] },
   turbopack: { root: process.cwd() },
   async headers() {
     return [

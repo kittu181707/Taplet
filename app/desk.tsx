@@ -7,6 +7,7 @@ import {
   useTriggerAction,
 } from "@openuidev/react-lang";
 import {
+  useId,
   useState,
   useMemo,
   useRef,
@@ -51,6 +52,7 @@ const duration = (s: number) =>
     .map((n, i) => (i === 0 ? String(n) : String(n).padStart(2, "0")))
     .join(":");
 function useDeskState(result: Result) {
+  const shortlistId = useId();
   const [limit, setLimit] = useState(result.minutes);
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState("");
@@ -167,6 +169,7 @@ function useDeskState(result: Result) {
       ]
     : [];
   return {
+    shortlistId,
     rows,
     visible,
     selected,
@@ -686,10 +689,19 @@ const Shortlist = defineComponent({
   description: "Order and export the selected records.",
   props: z.object({}),
   component: function Shortlist() {
-    const { selected, move, toggle, pick, limit, visible, message } = useDesk();
+    const {
+      shortlistId,
+      selected,
+      move,
+      toggle,
+      pick,
+      limit,
+      visible,
+      message,
+    } = useDesk();
     const trigger = useTriggerAction();
     return (
-      <aside id="shortlist">
+      <aside id={shortlistId}>
         <div className="between">
           <h3>Shortlist ({selected.length})</h3>
           <button
@@ -968,17 +980,20 @@ function Redesign({
   );
 }
 export function Desk({
+  continuation,
   result,
   onView,
 }: {
   result: Result;
   onView: (view: View) => void;
+  continuation: (selection: Row[]) => React.ReactNode;
 }) {
   const state = useDeskState(result);
   return (
     <Context.Provider value={state}>
+      {continuation(state.selected)}
       <Redesign result={result} onView={onView} />
-      <a className="jump" href="#shortlist">
+      <a className="jump" href={"#" + state.shortlistId}>
         View shortlist ({state.selected.length}) <ArrowDown size={15} />
       </a>
       <Renderer

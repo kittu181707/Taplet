@@ -34,6 +34,8 @@ const ticket = {
   attempts: ["test"],
   schema: fingerprint(spec.parse(detail)),
   id: "example",
+  step: 1,
+  operation: "example",
   title: "example",
   minutes: 20,
   discovery: "test",

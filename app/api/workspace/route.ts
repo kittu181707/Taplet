@@ -1,12 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { plan, execute, verify } from "@/server/engine";
-import { compose, present, readView } from "@/server/views";
+import { plan, verify } from "@/server/engine";
+import { runs, continueFrom, PollInterrupted } from "@/server/runs";
+import { compose, readView } from "@/server/views";
 import { Problem } from "@/server/contracts";
 
 export const runtime = "nodejs";
+const budget = z
+  .union([z.literal(0), z.literal(0.01), z.literal(0.05)])
+  .default(0);
 const body = z.discriminatedUnion("action", [
+  z
+    .object({
+      action: z.literal("next"),
+      parent: z.uuid(),
+      row: z.string().regex(/^\d{1,3}$/),
+      goal: z.string().trim().min(3).max(500),
+      budget,
+    })
+    .strict(),
+  z.object({ action: z.literal("status"), id: z.uuid() }).strict(),
+  z.object({ action: z.literal("restore"), id: z.uuid() }).strict(),
   z
     .object({
       action: z.literal("view"),
@@ -19,9 +34,7 @@ const body = z.discriminatedUnion("action", [
     .object({
       action: z.literal("plan"),
       goal: z.string().trim().min(3).max(500),
-      budget: z
-        .union([z.literal(0), z.literal(0.01), z.literal(0.05)])
-        .default(0),
+      budget,
     })
     .strict(),
   z
@@ -64,16 +77,23 @@ export async function POST(request: NextRequest) {
         );
       return reply(view);
     }
-    if (data.action === "approve") {
-      const ticket = verify(data.token, session);
+    if (data.action === "next")
       return reply(
-        await present(
-          await execute(ticket),
-          ticket.goal,
-          ticket.minutes,
+        await continueFrom(
           session,
+          data.parent,
+          data.row,
+          data.goal,
+          data.budget,
         ),
       );
+    if (data.action === "status")
+      return reply(await runs.run(session, data.id));
+    if (data.action === "restore")
+      return reply((await runs.completed(session, data.id)).result);
+    if (data.action === "approve") {
+      const ticket = verify(data.token, session);
+      return reply(await runs.run(session, ticket.id, ticket));
     }
     const response = reply(await plan(data.goal, session, data.budget));
     response.cookies.set("burn-session", session, {
@@ -84,6 +104,8 @@ export async function POST(request: NextRequest) {
     });
     return response;
   } catch (error) {
+    if (error instanceof PollInterrupted)
+      return reply({ error: error.message, retryable: true }, 503);
     if (error instanceof Problem) return reply({ error: error.message }, 422);
     return reply(
       { error: "The connection or response was interrupted. Please retry." },

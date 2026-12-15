@@ -3,6 +3,7 @@ import "@fontsource-variable/manrope";
 import "@fontsource-variable/dm-sans";
 import "./style.css";
 import "./workspace.css";
+import "./flow.css";
 
 export const metadata: Metadata = {
   title: "Burn the Subscription",

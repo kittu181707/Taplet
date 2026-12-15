@@ -175,7 +175,7 @@ Keep a compact editable goal at the top, the generated workspace in the center a
 
 ## 06 / Build sequence
 
-Work on one chunk at a time. End each with a working demonstration, the recorded evidence below and a decision to continue or repair. Chunks 1 through 3 passed on 15 December 2026. Chunk 4 is next.
+Work on one chunk at a time. End each with a working demonstration, the recorded evidence below and a decision to continue or repair. Chunks 1 through 4 passed on 15 December 2026. Chunk 5 is next.
 
 ### 1. Prove one real job end to end
 
@@ -219,9 +219,11 @@ Work on one chunk at a time. End each with a working demonstration, the recorded
 
 **Show** — Turn one selected result into a new, source-linked view. Repeat with missing captions or a failed second step.
 
-- [ ] The downstream input comes from a validated selected item. Only affected steps are reconsidered after a change.
-- [ ] Failure of step two leaves step one editable and exportable. The user can stop upcoming work.
-- [ ] Refresh, duplicate click, asynchronous completion and a 200 blocked response have explicit automated tests. Synthetic failures are confined to tests.
+- [x] The downstream input comes from a validated selected item. Only affected steps are reconsidered after a change.
+- [x] Failure of step two leaves step one editable and exportable. The user can stop upcoming work.
+- [x] Refresh, duplicate click, asynchronous completion and a 200 blocked response have explicit automated tests. Synthetic failures are confined to tests.
+
+**Verified locally on 15 December 2026** — A live browser run discovered product categories and then category details. The second result's slug became the inspected path parameter. OpenUI generated separate layouts for 10 categories and 5 detail records. Both Monid calls reported $0. Reloading restored both workspaces. A second live browser check connected a selected video ID to a comments lookup. OpenUI generated a ranking for 10 videos, then a chart and comparison table for 10 comments. Both calls reported $0. Automated tests cover a three-step chain, interrupted polling, duplicate requests, blocked outcomes, changing a selection and exporting earlier edits. Local recovery restores original results for up to one hour. Durable versions belong to Chunk 5.
 
 ### 5. Save, reopen and rerun safely
 

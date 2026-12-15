@@ -53,6 +53,8 @@ export const values = z
   })
   .strict();
 export const intent = z.object({
+  operation: z.string().trim().min(3).max(500).nullish(),
+  remaining: z.string().trim().min(3).max(500).nullish(),
   title: z.string().min(1).max(90),
   discovery: z.string().min(2).max(120),
   alternative: z.string().min(2).max(120),
