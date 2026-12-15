@@ -175,7 +175,7 @@ Keep a compact editable goal at the top, the generated workspace in the center a
 
 ## 06 / Build sequence
 
-Work on one chunk at a time. End each with a working demonstration, the recorded evidence below and a decision to continue or repair. Chunk 1 passed on 15 December 2026. Chunk 2 is next.
+Work on one chunk at a time. End each with a working demonstration, the recorded evidence below and a decision to continue or repair. Chunks 1 and 2 passed on 15 December 2026. Chunk 3 is next.
 
 ### 1. Prove one real job end to end
 
@@ -195,9 +195,11 @@ Work on one chunk at a time. End each with a working demonstration, the recorded
 
 **Show** — Give the same engine an unseen request, an ambiguous one and a task requiring a paid tool while the budget is zero.
 
-- [ ] A poor top match is rejected with an observable reason. Two distinct schemas produce valid requests or a precise missing-input prompt.
-- [ ] A changed budget changes eligibility. No paid tool is executed at this stage.
-- [ ] Inspect the code and traces for task keywords, canned results or endpoint-specific routing. None drive execution.
+- [x] A poor top match is rejected with an observable reason. Two distinct schemas produce valid requests or a precise missing-input prompt.
+- [x] A changed budget changes eligibility. No paid tool is executed at this stage.
+- [x] Inspect the code and traces for task keywords, canned results or endpoint-specific routing. None drive execution.
+
+**Evidence, 15 December.** The live planner discovered product taxonomy, Census indicators and model metadata via query parameters. It used a path parameter to resolve a retailer from a public domain and asked for the missing date on a flight schedule request. A Maps request with a $0.01 discovery limit produced an estimate with no execution token. A controlled test supplied an irrelevant first match and confirmed reformulation and deduplication. The engine and its prompts contain no provider-specific routing. Generic input and output support remains limited to the formats in the README.
 
 ### 3. Make the interface fit the job
 

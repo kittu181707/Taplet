@@ -1,7 +1,8 @@
 export type Row = {
   id: string;
   title: string;
-  url: string;
+  url?: string;
+  fields?: Record<string, string | number | boolean>;
   byline: string;
   seconds?: number;
   views?: number;
@@ -9,11 +10,17 @@ export type Row = {
   comments?: number;
 };
 
+export type ToolInput = Partial<
+  Record<"body" | "pathParams" | "queryParams", Record<string, unknown>>
+>;
 export type Quote = {
   token: string;
   title: string;
   minutes: number | null;
-  search: string;
+  input: ToolInput;
+  price: number;
+  rejected: string[];
+  attempts: string[];
   discovery: string;
   provider: string;
   endpoint: string;
@@ -30,6 +37,8 @@ export type Result = {
   adapted: boolean;
   cost: number | null;
   fetchedAt: number;
+  notice?: string;
+  sourceJSON?: string;
 };
 
 export function seconds(rows: Row[]) {
@@ -52,25 +61,22 @@ export function csv(rows: Row[]) {
     const safe = /^\s*[=+@-]/.test(raw) ? "'" + raw : raw;
     return '"' + safe.replaceAll('"', '""') + '"';
   }
-  const header = [
-    "Title",
-    "Source",
-    "Link",
-    "Seconds",
-    "Views",
-    "Likes",
-    "Comments",
+  const fields = [
+    ...new Set(rows.flatMap((row) => Object.keys(row.fields ?? {}))),
   ];
+  const columns = ["seconds", "views", "likes", "comments"] as const;
+  const metrics = columns.filter((key) =>
+    rows.some((row) => row[key] !== undefined),
+  );
+  const header = ["Title", "Source", "Link", ...metrics, ...fields];
   return [
     header,
     ...rows.map((r) => [
       r.title,
       r.byline,
       r.url,
-      r.seconds,
-      r.views,
-      r.likes,
-      r.comments,
+      ...metrics.map((k) => r[k]),
+      ...fields.map((k) => r.fields?.[k]),
     ]),
   ]
     .map((cells) => cells.map(field).join(","))

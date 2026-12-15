@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { candidates, sign, verify, execute } from "../server/engine";
 import { bind, normalize } from "../server/contracts";
+import { fingerprint, detail as spec } from "../server/schema";
 import { fit, csv } from "../lib/workspace";
 
 process.env.MONID_API_KEY = "unit-test-only";
@@ -29,7 +30,11 @@ const program =
   "root = Workspace([Filters(), TimeBudget(), Results(), Shortlist()])";
 const ticket = {
   ...target,
-  search: "example",
+  input: { body: { query: "example" } },
+  price: 0,
+  rejected: [],
+  attempts: ["test"],
+  schema: fingerprint(spec.parse(detail)),
   id: "example",
   title: "example",
   minutes: 20,
@@ -50,15 +55,20 @@ const output = {
 };
 const rows = normalize(output);
 
-test("only inspect free public query searches from read-only discovery", async () => {
+test("only inspect eligible public tools from read-only discovery", async () => {
   const items = [
-    { ...card, displayDescription: "Search profiles" },
-    { ...card, price: { ...price, type: "PER_UNIT" } },
+    {
+      ...card,
+      endpoint: "/restricted",
+      displayName: "Search profiles",
+      displayDescription: "Search profiles",
+    },
+    { ...card, endpoint: "/metered", price: { ...price, type: "PER_UNIT" } },
     card,
   ];
-  const result = await candidates("search", "abc", async (path, body) => {
+  const result = await candidates("search", 0, async (path, body) => {
     if (path === "discover/endpoints") {
-      assert.deepEqual(body, { q: "search", readonly: true, limit: 15 });
+      assert.deepEqual(body, { q: "search", readonly: true, limit: 25 });
       return { items };
     }
     assert.equal(path, "inspect");

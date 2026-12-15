@@ -48,7 +48,7 @@ function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
       </summary>
       <dl>
         <dt>Monid search</dt>
-        <dd>{quote.discovery}</dd>
+        <dd>{quote.attempts.join(" → ")}</dd>
         <dt>Discovery</dt>
         <dd>
           {quote.considered} candidates · {quote.inspected} inspected
@@ -59,9 +59,21 @@ function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
           {quote.endpoint}
         </dd>
         <dt>Tool input</dt>
-        <dd>{quote.search}</dd>
-        <dt>Cost ceiling</dt>
-        <dd>$0.00 per call</dd>
+        <dd>
+          <code>{JSON.stringify(quote.input)}</code>
+        </dd>
+        {quote.rejected.length > 0 && (
+          <>
+            <dt>Other matches</dt>
+            <dd>
+              {quote.rejected.map((r, i) => (
+                <div key={i}>{r}</div>
+              ))}
+            </dd>
+          </>
+        )}
+        <dt>Monid price</dt>
+        <dd>{quote.price === 0 ? "$0.00" : "$" + quote.price} per call</dd>
         {result && (
           <>
             <dt>Monid charge</dt>
@@ -87,6 +99,7 @@ export default function Home() {
   const [goal, setGoal] = useState("");
   const [quote, setQuote] = useState<Quote>();
   const [result, setResult] = useState<Result>();
+  const [budget, setBudget] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
@@ -115,10 +128,11 @@ export default function Home() {
         body: JSON.stringify(
           quote
             ? { action: "approve", token: quote.token }
-            : { action: "plan", goal },
+            : { action: "plan", goal, budget },
         ),
       });
       const data = await res.json();
+      if (controller.signal.aborted || active.current !== controller) return;
       if (!res.ok) {
         setError(data.error);
         return;
@@ -185,9 +199,21 @@ export default function Home() {
                 }}
               />
               <div className="between">
-                <span className="free">
-                  <ShieldCheck size={17} /> Free tools only
-                </span>
+                <label className="free">
+                  <ShieldCheck size={17} />
+                  <select
+                    aria-label="Discovery price limit"
+                    value={budget}
+                    onChange={(e) => {
+                      setBudget(Number(e.target.value));
+                      setError("");
+                    }}
+                  >
+                    <option value={0}>Free tools only</option>
+                    <option value={0.01}>Preview ≤ $0.01</option>
+                    <option value={0.05}>Preview ≤ $0.05</option>
+                  </select>
+                </label>
                 <button className="primary" disabled={goal.trim().length < 3}>
                   Build my app <ArrowRight size={19} />
                 </button>
@@ -212,14 +238,15 @@ export default function Home() {
               ))}
             </div>
             <p className="hint">
-              Public searches only · Avoid personal or sensitive information.
+              Public data only · Paid tools are preview-only. Keep sensitive
+              details out.
             </p>
           </>
         )}
         {busy && (
           <section className="panel loading" role="status">
             <LoaderCircle className="spin" size={36} />
-            <h2>{quote ? "Running your search" : "Building your plan"}</h2>
+            <h2>{quote ? "Running your tool" : "Building your plan"}</h2>
             <p>
               {quote
                 ? "Checking the price and getting live results from Monid."
@@ -242,20 +269,51 @@ export default function Home() {
                 <strong>
                   <Search size={16} /> {quote.source}
                 </strong>
-                <b>$0.00</b>
+                <b>{quote.price === 0 ? "$0.00" : "$" + quote.price}</b>
               </div>
               <p>
-                Send “{quote.search}” to {quote.provider} via Monid.
+                {quote.token ? "Send to" : "Proposed inputs for"}{" "}
+                {quote.provider} via Monid
               </p>
+              <div className="inputs">
+                {Object.entries(quote.input).flatMap(([section, params]) =>
+                  Object.entries(params).map(([key, v]) => (
+                    <div key={section + key}>
+                      <small>
+                        {section} · {key}
+                      </small>
+                      <b>{typeof v === "string" ? v : JSON.stringify(v)}</b>
+                    </div>
+                  )),
+                )}
+              </div>
+              {Object.keys(quote.input).length === 0 && (
+                <small>No parameters required.</small>
+              )}
+              {!quote.token && (
+                <p>Price preview only. Paid execution is disabled.</p>
+              )}
             </div>
             <Evidence quote={quote} />
             <div className="between">
               <button className="subtle" onClick={() => edit()}>
                 Edit task
               </button>
-              <button className="primary" onClick={submit}>
-                Run for $0 <ArrowRight size={18} />
-              </button>
+              {quote.token ? (
+                <button className="primary" onClick={submit}>
+                  Run for $0 <ArrowRight size={18} />
+                </button>
+              ) : (
+                <button
+                  className="subtle"
+                  onClick={() => {
+                    setBudget(0);
+                    edit();
+                  }}
+                >
+                  Switch to free only
+                </button>
+              )}
             </div>
           </section>
         )}
@@ -280,12 +338,32 @@ export default function Home() {
               </button>
             </div>
             <Evidence quote={quote} result={result} />
+            {result.notice && <p className="notice">{result.notice}</p>}
+            {result.sourceJSON && (
+              <button
+                className="plain json"
+                onClick={() => {
+                  const a = document.createElement("a");
+                  const url = URL.createObjectURL(
+                    new Blob([result.sourceJSON!], {
+                      type: "application/json",
+                    }),
+                  );
+                  a.href = url;
+                  a.download = "tool-result.json";
+                  a.click();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                }}
+              >
+                Download source JSON
+              </button>
+            )}
             {result.rows.length > 0 ? (
               <Desk result={result} minutes={quote.minutes} />
             ) : (
               <section className="panel">
                 <h2>No matches found</h2>
-                <p>Try fewer search terms or another public source.</p>
+                <p>Try different inputs or another public source.</p>
               </section>
             )}
             <button className="subtle reset" onClick={() => edit(true)}>
@@ -310,7 +388,7 @@ export default function Home() {
             <X size={20} />
           </button>
         </div>
-        <h3>1. Describe a public search</h3>
+        <h3>1. Describe your task</h3>
         <p>
           Try a video queue, a list of posts or a comparison. OpenUI Gateway
           processes your task using a free model. Requests may be used for
@@ -319,7 +397,9 @@ export default function Home() {
         <h3>2. Review your tool</h3>
         <p>
           Monid finds available tools. This preview supports free, read-only
-          public searches. Review the exact search terms before approving a run.
+          operations on public data. Review each input before approving a run.
+          Raise the discovery limit to preview fixed-price options. Paid runs
+          stay disabled.
         </p>
         <h3>3. Work in your app</h3>
         <p>

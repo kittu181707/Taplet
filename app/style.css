@@ -714,3 +714,97 @@ td:nth-child(2) {
     transition: none !important;
   }
 }
+.free select {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  max-width: 145px;
+}
+.inputs > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px 16px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  margin-top: 7px;
+}
+.inputs > div b {
+  max-width: 100%;
+  white-space: pre-wrap;
+}
+.filters select {
+  max-width: 48%;
+}
+.entry > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.record {
+  font-size: 13px;
+  max-width: 100%;
+  margin-top: 6px;
+}
+.record summary,
+.json {
+  color: #9b350f;
+  font-size: 13px;
+  justify-content: flex-start;
+}
+.record summary:before {
+  content: "+";
+}
+.record[open] summary:before {
+  content: "−";
+}
+.record dl {
+  display: block;
+  margin: 8px 0 0;
+  background: #f8f6ef;
+  border-radius: 8px;
+  padding: 7px 11px;
+}
+.record dl div {
+  margin: 6px 0;
+}
+.record dt,
+.record dd,
+.fieldTitle,
+.scroll td,
+.scroll th {
+  overflow-wrap: anywhere;
+}
+.record dt {
+  font-weight: 600;
+}
+.record dd {
+  white-space: pre-wrap;
+}
+.scroll th,
+.scroll td {
+  min-width: 106px;
+  max-width: 240px;
+}
+.scroll th:first-child,
+.scroll td:first-child {
+  min-width: 44px;
+}
+.json {
+  margin: -10px 0 18px;
+}
+.notice {
+  margin: 0 0 24px;
+}
+@media (max-width: 420px) {
+  .free select {
+    max-width: 120px;
+  }
+  .free {
+    gap: 1px;
+  }
+  form .between {
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+}

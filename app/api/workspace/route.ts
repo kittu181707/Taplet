@@ -10,10 +10,13 @@ const body = z.discriminatedUnion("action", [
     .object({
       action: z.literal("plan"),
       goal: z.string().trim().min(3).max(500),
+      budget: z
+        .union([z.literal(0), z.literal(0.01), z.literal(0.05)])
+        .default(0),
     })
     .strict(),
   z
-    .object({ action: z.literal("approve"), token: z.string().max(6000) })
+    .object({ action: z.literal("approve"), token: z.string().max(26000) })
     .strict(),
 ]);
 function reply(data: unknown, status = 200) {
@@ -33,7 +36,7 @@ export async function POST(request: NextRequest) {
   )
     return reply({ error: "Local preview only." }, 403);
   const length = Number(request.headers.get("content-length"));
-  if (!length || length > 9000)
+  if (!length || length > 28000)
     return reply({ error: "Please shorten the request." }, 400);
   const data = body.safeParse(await request.json().catch(() => null)).data;
   if (!data)
@@ -45,7 +48,7 @@ export async function POST(request: NextRequest) {
   try {
     if (data.action === "approve")
       return reply(await execute(verify(data.token, session)));
-    const response = reply(await plan(data.goal, session));
+    const response = reply(await plan(data.goal, session, data.budget));
     response.cookies.set("burn-session", session, {
       httpOnly: true,
       sameSite: "strict",

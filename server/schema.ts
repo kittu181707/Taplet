@@ -1,0 +1,233 @@
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import Ajv2020 from "ajv/dist/2020";
+import Ajv from "ajv";
+import addFormats from "ajv-formats";
+import type { ToolInput } from "@/lib/workspace";
+import { Problem } from "./contracts";
+
+const id = z.string().trim().min(1).max(200);
+export const target = z.object({ provider: id, endpoint: id });
+export const price = z.object({
+  type: z.literal("PER_CALL"),
+  amount: z.object({
+    currency: z.literal("USD"),
+    value: z.number().nonnegative().finite(),
+  }),
+});
+export const card = target.extend({
+  metrics: z
+    .object({
+      status: z.string().optional(),
+      runTimeMs: z.object({ p50: z.number().optional() }).nullish(),
+    })
+    .nullish()
+    .catch(undefined),
+  displayName: id,
+  displayDescription: z.string().default(""),
+  price: z.unknown(),
+  score: z.number().optional(),
+});
+const record = z.record(z.string(), z.unknown());
+export const sections = ["pathParams", "queryParams", "body"] as const;
+const inputSchema = z
+  .object({
+    pathParams: record.optional(),
+    queryParams: record.optional(),
+    body: record.optional(),
+    bodyType: z.literal("json").optional(),
+  })
+  .strict();
+export const detail = target.extend({
+  input: inputSchema,
+  price,
+  summary: z.string().default(""),
+  description: z.string().default(""),
+});
+export type Detail = z.infer<typeof detail>;
+export const values = z
+  .object({
+    pathParams: record.optional(),
+    queryParams: record.optional(),
+    body: record.optional(),
+  })
+  .strict();
+export const intent = z.object({
+  title: z.string().min(1).max(90),
+  discovery: z.string().min(2).max(120),
+  alternative: z.string().min(2).max(120),
+  minutes: z.number().int().min(1).max(720).nullable(),
+  clarification: z.string().max(300).nullish(),
+});
+export const choice = z.object({
+  index: z.number().int(),
+  reason: z.string().min(1).max(400),
+  input: values.nullish(),
+  program: z.string().max(300).nullish(),
+  missing: z.string().max(300).nullish(),
+});
+
+export function fingerprint(d: Detail) {
+  return createHash("sha256").update(JSON.stringify(d.input)).digest("hex");
+}
+
+// Read-only discovery also returns tools that read a workspace's own data.
+// Exclude private scopes, identifiers, credentials and execution capabilities.
+export function publicScope(label: string, description = "") {
+  const restricted =
+    /\b(?:inbox(?:es)?|messages?|people|person|private|password|secret[s]?|credentials?|recordings?|sessions?|uploads?|bookings?|ssh|shell|execute|command)\b|run code|payment card|your (?:own |existing )?(?:files|account|machines|workspace|calls|watches|numbers|assets|history|documents|orders|data|hosted|trips)/i;
+  return (
+    !restricted.test(label + " " + description) &&
+    !/\b(?:your|owned|profiles?|contacts?|emails?|phone|accounts?|guest|user|individual)\b/i.test(
+      label,
+    )
+  );
+}
+const unsafeKey =
+  /^(__proto__|prototype|constructor)$|password|authorization|api[_-]?key|credential|access[_-]?token|cookie|secret|webhook/i;
+export function checkData(value: unknown, depth = 0): void {
+  if (depth > 8) throw new Problem("The proposed input is too deeply nested.");
+  if (typeof value === "string") {
+    if (
+      value.length > 1800 ||
+      /(?:Bearer\s+\S{8}|\b\w+_live_\w{9}|\bsk-\w{10}|[\w.+-]+@[\w.-]+\.\w+|\b(?:file|ftp|data|javascript):|http:\/\/)/i.test(
+        value,
+      )
+    )
+      throw new Problem(
+        "Use only public information and HTTPS links. Remove credentials or personal details.",
+      );
+    for (const match of value.matchAll(/https:\/\/[^\s]+/gi)) {
+      const u = URL.parse(match[0]);
+      if (
+        !u ||
+        u.username ||
+        u.password ||
+        u.port ||
+        !u.hostname.includes(".") ||
+        /(?:\.local|\.internal|\.localhost|\.\d+|\.)$/i.test(u.hostname) ||
+        [...u.searchParams.keys()].some(
+          (k) => unsafeKey.test(k) || /token|signature/i.test(k),
+        )
+      )
+        throw new Problem(
+          "Only public HTTPS links without credentials are supported.",
+        );
+    }
+  }
+  if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      if (unsafeKey.test(key))
+        throw new Problem("This tool requires a restricted input.");
+      checkData(item, depth + 1);
+    }
+  }
+}
+
+export function validateInput(d: Detail, input: ToolInput) {
+  checkData(input);
+  if (JSON.stringify(input).length > 2800)
+    throw new Problem("Please shorten the proposed inputs.");
+  for (const section of sections) {
+    const definition = d.input[section];
+    const data = input[section] ?? {};
+    if (!definition) {
+      if (input[section] !== undefined)
+        throw new Problem(
+          "Unexpected input section " + section + ". Refine the request.",
+        );
+      continue;
+    }
+    const properties = definition.properties;
+    if (
+      definition.type !== "object" ||
+      !properties ||
+      typeof properties !== "object" ||
+      Array.isArray(properties)
+    )
+      throw new Problem("This tool has no verifiable input specification.");
+    for (const key of Object.keys(data)) {
+      if (!Object.hasOwn(properties, key))
+        throw new Problem(
+          "Unexpected field " + section + "." + key + ". Refine the request.",
+        );
+      if (
+        section === "pathParams" &&
+        (!["number", "string"].includes(typeof data[key]) ||
+          /[\\/?#%]|\.\./.test(String(data[key])))
+      )
+        throw new Problem(
+          "Provide a simple public identifier for " + key + ".",
+        );
+    }
+    // No remote schema loading, format coercion, defaults, or unknown properties.
+    try {
+      const schema = JSON.stringify(definition);
+      if (
+        schema.length > 32000 ||
+        /"\$(?:ref|dynamicRef|async)"\s*:/.test(schema)
+      )
+        throw Error();
+      const Validator = String(definition.$schema).includes("draft-07")
+        ? Ajv
+        : Ajv2020;
+      const ajv = addFormats(
+        new Validator({
+          strictSchema: true,
+          strictTypes: false,
+          ownProperties: true,
+          validateFormats: true,
+        }),
+      );
+      const valid = ajv.compile(definition);
+      if (!valid(data)) {
+        const error = valid.errors?.[0];
+        const key = error?.params?.missingProperty;
+        if (key)
+          throw new Problem(
+            "Add the required field “" + key + "” to your task and try again.",
+          );
+        throw new Problem(
+          "Check " +
+            section +
+            (error?.instancePath || "") +
+            " in your task. It " +
+            (error?.message || "does not match the required format") +
+            ".",
+        );
+      }
+    } catch (error) {
+      if (error instanceof Problem) throw error;
+      throw new Problem("This tool uses an unsupported input schema.");
+    }
+  }
+}
+
+// Preserve the complete schema for validation. Send only compact hints to the model.
+export function describe(input: Detail["input"]) {
+  return Object.fromEntries(
+    sections.flatMap((key) => {
+      const schema = input[key];
+      if (!schema) return [];
+      const props = Object.entries(schema.properties ?? {}).map(([name, x]) => {
+        const { description, examples, ...rest } = (x ?? {}) as Record<
+          string,
+          unknown
+        >;
+        return [
+          name,
+          { ...rest, description: String(description ?? "").slice(0, 145) },
+        ];
+      });
+      return [
+        [
+          key,
+          {
+            required: schema.required ?? [],
+            properties: Object.fromEntries(props),
+          },
+        ],
+      ];
+    }),
+  );
+}

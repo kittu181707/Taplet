@@ -2,7 +2,7 @@
 
 Describe an occasional job, review a free tool and get a small workspace to finish it. Adjust the controls, choose the records to keep and export a CSV.
 
-**Milestone 1** covers one approved, read-only public search at a time. Try a video queue with a time limit, a discussion shortlist or a comparison of video metrics. The starter buttons fill the same editable goal field used for custom requests. There is no example data in the app.
+**Milestone 2** supports open-ended discovery for one public read-only operation at a time. The planner looks up the capability and validates its specific inputs at runtime. You can enter a new goal directly. The starter buttons only populate the same goal field. No example data or provider routes are embedded in the app.
 
 ## Local preview
 
@@ -23,13 +23,17 @@ Open [the local app](http://127.0.0.1:3000). The workspace API requires a same-o
 
 ## What happens on a run
 
-1. OpenUI Gateway processes the public goal into a discovery phrase, search terms and optional time limit. Select free models may use submitted data for training. Do not enter sensitive information.
-2. The server asks Monid for read-only candidates, filters for free public content searches and inspects their input requirements. This first adapter accepts a JSON body with a single required query string. Unsupported goals can return no matches.
-3. The model chooses an inspected option and writes a constrained OpenUI Lang program. A server-signed, session-bound quote expires in five minutes. The run requires an explicit click.
-4. The server verifies the quote, inspects the tool again and sends a fixed zero-dollar ceiling and an idempotency key. It checks the returned status and reads actual rows. A missing charge is shown as unreported.
-5. The OpenUI React renderer composes the components against the live artifact. A limited fallback view handles invalid programs. Selection, sorting, time adjustments, reordering and export all happen locally. Editing the goal or refreshing clears the previous result.
+1. OpenUI Gateway turns the goal into a capability query and an alternative phrasing. It may ask for missing details. Free model requests can be used for training. Keep sensitive data out.
+2. The server queries Monid for read-only operations, screens for restricted scopes, availability and fixed USD pricing, then inspects up to five candidates per phrase. The model selects from inspected schemas and proposes the exact input and an OpenUI layout. If necessary the server tries one reformulation and one repair per shortlist.
+3. The server checks JSON body, path and query input against the inspected JSON Schema. It shows proposed values and sample rejection reasons. The discovery limit defaults to $0. Increasing the limit lets you preview fixed-price operations up to $0.01 or $0.05 per call. Paid previews receive no approval token.
+4. Only a signed free quote can run. Approval is session-bound and expires after five minutes. The server inspects the tool again, compares its schema fingerprint, validates inputs and enforces a zero-dollar ceiling and an idempotency key. An unreported charge stays labeled as unreported.
+5. OpenUI renders a list or comparison with controls for the observed fields. Sort, filter, inspect records, reorder, export a selection to CSV or download the source JSON with credential-like fields removed. Editing the task or refreshing clears the result.
 
-Only synchronous completed searches with usable HTTPS source links are supported. Time-fitting is greedy in the current row order. Unknown durations are excluded from timed queues. The free search path still consumes model quota. Saved apps, paid operations, uploads, background jobs and public hosting are future milestones.
+## Current limits
+
+This local preview accepts one synchronous read-only tool with inspectable object inputs. File uploads, private workspaces, external writes, variable prices, multi-step calls and delayed jobs are outside this milestone. JSON Schema references and unsupported dialects are rejected. Model selection and scope screening can miss a match. Review the source and exact parameters before approving.
+
+The renderer uses a compact preview of up to 100 rows and 18 additional fields per record. Nested outputs with several collections use a heuristic to select the main one. Check the JSON for the other fields. Results larger than 3 MB require a narrower request. Time-fitting follows row order and skips unknown durations. Both planning and testing use inference quota. Saved apps, paid operations, uploads, background jobs and public hosting are future milestones.
 
 ## Verify
 
@@ -45,6 +49,10 @@ The default tests use synthetic contracts and make no external requests. The opt
 npm.cmd run test:live
 npm.cmd run test:live -- "Find discussions"
 npm.cmd run test:live -- "Compare videos"
+npm.cmd run test:live -- "goal=Explore US Census variables about broadband"
+$env:PREVIEW_PRICE = "0.01"
+npm.cmd run test:live -- "goal=Find Google Maps coffee shops in Hyderabad"
+Remove-Item Env:PREVIEW_PRICE
 ```
 
 See the [build plan](docs/BUILD-PLAN.md) for the architecture and future milestone checks.

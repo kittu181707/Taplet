@@ -39,8 +39,12 @@ function useDeskState(result: Result, initial: number | null) {
   const fields = metrics.filter((m) =>
     result.rows.some((r) => r[m] !== undefined),
   );
+  const attributes = [
+    ...new Set(result.rows.flatMap((r) => Object.keys(r.fields ?? {}))),
+  ].filter((key) => result.rows.some((row) => row.fields?.[key] !== undefined));
   const visible = result.rows.filter((r) =>
-    (r.title + " " + r.byline)
+    [r.title, r.byline, ...Object.values(r.fields ?? {})]
+      .join(" ")
       .toLowerCase()
       .includes(filter.trim().toLowerCase()),
   );
@@ -49,6 +53,16 @@ function useDeskState(result: Result, initial: number | null) {
   for (const key of fields)
     if (sort === key)
       visible.sort((a, b) => (b[key] ?? -Infinity) - (a[key] ?? -Infinity));
+  if (sort.startsWith("attr:")) {
+    const key = sort.slice(5);
+    visible.sort((a, b) =>
+      String(a.fields?.[key] ?? "").localeCompare(
+        String(b.fields?.[key] ?? ""),
+        undefined,
+        { numeric: true },
+      ),
+    );
+  }
   function toggle(row: Row) {
     setMessage("");
     setSelected((current) =>
@@ -94,6 +108,7 @@ function useDeskState(result: Result, initial: number | null) {
     download,
     message,
     fields,
+    attributes,
     pick: (rows: Row[]) => {
       setSelected(rows);
       setMessage("");
@@ -132,10 +147,29 @@ function SelectRow({ row }: { row: Row }) {
   );
 }
 function Source({ row }: { row: Row }) {
+  if (!row.url) return <b className="fieldTitle">{row.title}</b>;
   return (
     <a href={row.url} target="_blank" rel="noopener noreferrer">
       {row.title} <ArrowUpRight size={14} />
     </a>
+  );
+}
+
+function RecordFields({ row }: { row: Row }) {
+  const entries = Object.entries(row.fields ?? {});
+  if (!entries.length) return null;
+  return (
+    <details className="record">
+      <summary>{entries.length} more fields</summary>
+      <dl>
+        {entries.map(([key, value]) => (
+          <div key={key}>
+            <dt>{key}</dt>
+            <dd>{String(value)}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 
@@ -144,7 +178,15 @@ const Filters = defineComponent({
   description: "Find and sort rows by available fields.",
   props: z.object({}),
   component: function Filters() {
-    const { filter, setFilter, sort, setSort, fields, hasDuration } = useDesk();
+    const {
+      filter,
+      setFilter,
+      sort,
+      setSort,
+      fields,
+      attributes,
+      hasDuration,
+    } = useDesk();
     return (
       <div className="filters">
         <input
@@ -164,6 +206,11 @@ const Filters = defineComponent({
           {fields.map((m) => (
             <option key={m} value={m}>
               Most {m}
+            </option>
+          ))}
+          {attributes.map((k) => (
+            <option key={k} value={"attr:" + k}>
+              Sort by {k}
             </option>
           ))}
         </select>
@@ -204,7 +251,8 @@ const TimeBudget = defineComponent({
 });
 const Results = defineComponent({
   name: "Results",
-  description: "List source links, descriptions and duration with selection toggles.",
+  description:
+    "List source links, descriptions and duration with selection toggles.",
   props: z.object({}),
   component: function Results() {
     const { visible, fields } = useDesk();
@@ -222,8 +270,11 @@ const Results = defineComponent({
                   ...fields
                     .filter((k) => row[k] !== undefined)
                     .map((k) => number(row[k]) + " " + k),
-                ].join(" · ")}
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </small>
+              <RecordFields row={row} />
             </div>
             {row.seconds && (
               <span className="duration">{duration(row.seconds)}</span>
@@ -239,7 +290,8 @@ const Compare = defineComponent({
   description: "Compare observed metrics across records in a table.",
   props: z.object({}),
   component: function Compare() {
-    const { visible, fields } = useDesk();
+    const { visible, fields, attributes } = useDesk();
+    const columns = attributes.slice(0, Math.max(0, 5 - fields.length));
     if (!visible.length) return <p>No matches for this filter.</p>;
     return (
       <div className="scroll">
@@ -250,6 +302,9 @@ const Compare = defineComponent({
               <th>Result</th>
               {fields.map((key) => (
                 <th key={key}>{key}</th>
+              ))}
+              {columns.map((k) => (
+                <th key={k}>{k}</th>
               ))}
             </tr>
           </thead>
@@ -262,9 +317,13 @@ const Compare = defineComponent({
                 <td>
                   <Source row={r} />
                   <small>{r.byline}</small>
+                  <RecordFields row={r} />
                 </td>
                 {fields.map((k) => (
                   <td key={k}>{number(r[k])}</td>
+                ))}
+                {columns.map((k) => (
+                  <td key={k}>{String(r.fields?.[k] ?? "—")}</td>
                 ))}
               </tr>
             ))}
@@ -300,11 +359,17 @@ const Shortlist = defineComponent({
         {selected.map((r, i) => (
           <div className="queued" key={r.id}>
             <div>
-              <a href={r.url} target="_blank" rel="noopener noreferrer">
+              {r.url ? (
+                <a href={r.url} target="_blank" rel="noopener noreferrer">
+                  <span>
+                    {i + 1}. {r.title}
+                  </span>
+                </a>
+              ) : (
                 <span>
                   {i + 1}. {r.title}
                 </span>
-              </a>
+              )}
             </div>
             <button
               aria-label={"Move item " + (i + 1) + " up"}

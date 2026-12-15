@@ -1,72 +1,6 @@
-import { z } from "zod";
 import type { Row } from "@/lib/workspace";
 
 export class Problem extends Error {}
-const text = z.string().trim().min(1);
-export const target = z.object({ provider: text, endpoint: text });
-export const card = target.extend({
-  displayName: text,
-  displayDescription: z.string().default(""),
-  price: z.unknown(),
-});
-export const free = z.object({
-  type: z.literal("PER_CALL"),
-  amount: z.object({ value: z.literal(0), currency: z.literal("USD") }),
-});
-export const input = z
-  .object({
-    bodyType: z.literal("json"),
-    body: z.object({
-      type: z.literal("object"),
-      properties: z.object({
-        query: z.object({
-          type: z.literal("string"),
-          maxLength: z.number().int().positive(),
-          minLength: z.number().int().optional(),
-        }),
-      }),
-      required: z.tuple([z.literal("query")]),
-    }),
-  })
-  .strict();
-
-export const detail = target.extend({
-  input,
-  price: free,
-  summary: z.string().default(""),
-});
-export const intent = z.object({
-  title: text.max(70),
-  discovery: text.max(120),
-  search: text.max(180),
-  minutes: z.number().int().min(1).max(720).nullable(),
-});
-export const choice = z.object({
-  index: z.number().int(),
-  reason: text.max(240),
-  program: z.string().max(300),
-});
-
-// Limit this local milestone to public content searches. Discovery still supplies
-// the exact provider, endpoint, inputs and price on every request.
-export function publicSearch(c: z.infer<typeof card>) {
-  return (
-    free.safeParse(c.price).success &&
-    /\bsearch\b/i.test(c.displayName) &&
-    /\b(video[s]?|posts?|articles?|books?|podcasts?|news|tutorials?)\b/i.test(
-      c.displayDescription,
-    ) &&
-    !/people|contacts?|profiles?|users?|linkedin|email|private/i.test(
-      c.displayName + " " + c.displayDescription,
-    )
-  );
-}
-
-export function canUse(d: z.infer<typeof detail>, search: string) {
-  const q = d.input.body.properties.query;
-  return search.length >= (q.minLength ?? 1) && search.length <= q.maxLength;
-}
-
 function link(raw: unknown) {
   if (typeof raw !== "string" || raw.length > 1500) return;
   try {
@@ -86,47 +20,162 @@ function label(value: unknown) {
   return typeof value === "string" ? value.trim().slice(0, 250) : "";
 }
 
-export function normalize(output: unknown): Row[] {
-  if (!output || typeof output !== "object")
-    throw new Problem("No readable result came back. Try a different source.");
-  const arrays: unknown[][] = Array.isArray(output)
-    ? [output]
-    : Object.values(output).filter(Array.isArray);
-  if (!arrays.length)
-    throw new Problem("This result format needs a different viewer.");
-  const seen = new Set<string>();
+type Cell = string | number | boolean;
+const hidden =
+  /^(__proto__|prototype|constructor)$|password|api[_-]?key|authorization|cookie|credential|secret|(?:access|auth|session|refresh)[_-]?token|^token$/i;
+export function sourceText(output: unknown) {
+  return JSON.stringify(output, (key, value) =>
+    hidden.test(key) ? undefined : value,
+  );
+}
+function flatten(
+  value: unknown,
+  fields: Record<string, Cell>,
+  name = "",
+  depth = 0,
+) {
+  if (depth > 4 || Object.keys(fields).length >= 35) return;
+  if (
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean"
+  ) {
+    if (value !== "" && !hidden.test(name)) fields[name || "value"] = value;
+  } else if (value && typeof value === "object") {
+    for (const [key, x] of Object.entries(value).slice(0, 35)) {
+      if (hidden.test(key)) continue;
+      if (Array.isArray(x) && x.length > 8) continue;
+      flatten(x, fields, name ? name + "." + key : key, depth + 1);
+    }
+  }
+}
+
+// Pick the main collection in a nested envelope, or one scalar/object.
+// Preserve the original JSON separately for fields outside the compact projection.
+function collection(output: unknown) {
+  let best: unknown[] | undefined;
+  let score = -1;
+  function walk(v: unknown, depth: number) {
+    if (!v || typeof v !== "object" || depth > 4) return;
+    if (Array.isArray(v)) {
+      const candidate =
+        (v[0] && typeof v[0] === "object" ? 100 : 0) +
+        Math.min(v.length, 30) -
+        depth;
+      if (candidate > score || !best) {
+        score = candidate;
+        best = v;
+      }
+      if (v.length === 1) walk(v[0], depth + 1);
+    } else
+      for (const [key, x] of Object.entries(v).slice(0, 35))
+        if (!hidden.test(key)) walk(x, depth + 1);
+  }
+  if (Array.isArray(output)) return output;
+  walk(output, 0);
+  if (best && score >= 90) return best;
+  if (
+    best?.length === 0 &&
+    output &&
+    typeof output === "object" &&
+    Object.keys(output).every(
+      (k) =>
+        Array.isArray((output as Record<string, unknown>)[k]) ||
+        /^(query|limit|offset|total|count|page|status)$/i.test(k),
+    )
+  )
+    return best;
+  if (
+    best &&
+    output &&
+    typeof output === "object" &&
+    Object.keys(output).length === 1
+  )
+    return best;
+  return [output];
+}
+
+export function project(output: unknown) {
+  if (output === null || output === undefined || output === "")
+    throw new Problem("The tool returned no readable data.");
+  const items = collection(output);
   const rows: Row[] = [];
-  for (const value of arrays.flat().slice(0, 50)) {
-    if (!value || typeof value !== "object") continue;
-    const item = value as Record<string, unknown>;
-    const nested = (x: unknown, k: string) =>
-      x && typeof x === "object"
-        ? label((x as Record<string, unknown>)[k])
-        : "";
-    const url = link(item.url);
-    const title = label(item.title) || label(item.text);
-    if (!url || !title || seen.has(url)) continue;
-    seen.add(url);
+  const seen = new Set<string>();
+  let compact = false;
+  for (const item of items.slice(0, 100)) {
+    const f: Record<string, Cell> = Object.create(null);
+    flatten(item, f);
+    const keys = Object.keys(f);
+    if (!keys.length) continue;
+    const url = link(f.url ?? f.link ?? f.href);
+    const titleKey =
+      [
+        "title",
+        "name",
+        "label",
+        "model_name",
+        "text",
+        "description",
+        "value",
+      ].find((k) => label(f[k])) ??
+      keys.find((k) => typeof f[k] === "string" && k !== "url") ??
+      keys[0];
+    if (!url && keys.every((k) => ["url", "title"].includes(k)) && f.url)
+      continue;
+    const title =
+      label(f[titleKey]) ||
+      titleKey + " · " + String(f[titleKey]).slice(0, 100);
+    const byline =
+      label(f["channel.name"]) ||
+      label(f.subreddit) ||
+      label(f["author.displayName"]) ||
+      (url ? new URL(url).hostname : "");
+    if (url && seen.has(url)) continue;
+    if (url) seen.add(url);
+    const fields: Record<string, Cell> = {};
+    for (const key of keys) {
+      if (
+        ["views", "likes", "comments", "durationSeconds"].includes(key) &&
+        count(f[key]) !== undefined
+      )
+        continue;
+      if (
+        (key === titleKey && title === f[key]) ||
+        f[key] === byline ||
+        f[key] === url
+      )
+        continue;
+      if (Object.keys(fields).length >= 18) {
+        compact = true;
+        break;
+      }
+      if (String(f[key]).length > 2000) compact = true;
+      fields[key] = typeof f[key] === "string" ? f[key].slice(0, 2000) : f[key];
+    }
     rows.push({
       id: String(rows.length + 1),
       title,
       url,
-      byline:
-        nested(item.channel, "name") ||
-        label(item.subreddit) ||
-        nested(item.author, "displayName") ||
-        new URL(url).hostname,
-      seconds: count(item.durationSeconds) || undefined,
-      views: count(item.views),
-      likes: count(item.likes),
-      comments: count(item.comments),
+      byline,
+      fields,
+      seconds: count(f.durationSeconds) || undefined,
+      views: count(f.views),
+      likes: count(f.likes),
+      comments: count(f.comments),
     });
   }
-  if (!rows.length && arrays.some((a) => a.length))
-    throw new Problem(
-      "The source returned records without usable titles or links.",
-    );
-  return rows;
+  if (items.length && !rows.length)
+    throw new Problem("The tool returned no displayable records.");
+  const notice =
+    compact || items.length > rows.length
+      ? "Compact preview of " +
+        rows.length +
+        " records. Download the source JSON for the complete response."
+      : undefined;
+  return { rows, notice };
+}
+export function normalize(output: unknown) {
+  return project(output).rows;
 }
 
 // Accept only a small grammar. Never run tool actions, arbitrary text or URLs from a model.
