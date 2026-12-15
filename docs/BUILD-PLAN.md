@@ -175,7 +175,7 @@ Keep a compact editable goal at the top, the generated workspace in the center a
 
 ## 06 / Build sequence
 
-Work on one chunk at a time. End each with a working demonstration, the recorded evidence below and a decision to continue or repair. The initial API probes are prerequisites. None of these product chunks is marked complete.
+Work on one chunk at a time. End each with a working demonstration, the recorded evidence below and a decision to continue or repair. Chunk 1 passed on 15 December 2026. Chunk 2 is next.
 
 ### 1. Prove one real job end to end
 
@@ -183,9 +183,11 @@ Work on one chunk at a time. End each with a working demonstration, the recorded
 
 **Show** — Enter the 20-minute tutorial request, change the constraint, select real rows and download a usable list.
 
-- [ ] A live trace shows model-selected discovery, inspection, approval, a completed zero-cost run and a rendered OpenUI action.
-- [ ] Change the topic and obtain different real results without editing code. Counts and links match the raw artifact.
-- [ ] Changing the limit and exporting creates no network calls. A missing result produces a truthful empty state.
+- [x] A live trace shows model-selected discovery, inspection, approval, a completed zero-cost run and a rendered OpenUI action.
+- [x] Change the topic and obtain different real results without editing code. Counts and links match the raw artifact.
+- [x] Changing the limit and exporting creates no network calls. A missing result produces a truthful empty state.
+
+**Evidence, 15 December.** The Excel and watercolor searches both returned ten videos with a timed queue. A Reddit discussion search returned seven posts without a time control. A video metrics request rendered a comparison table. Local editing and CSV export required no additional workspace API requests. The empty state used a simulated response in an isolated browser test. See the README for repeatable checks.
 
 ### 2. Make tool choice general
 
