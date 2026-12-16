@@ -9,6 +9,7 @@ import {
 import {
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useState,
   useMemo,
   useRef,
@@ -1025,10 +1026,42 @@ function Redesign({
   const current = result.program.includes("Bars(")
     ? "Bars"
     : modes.find((m) => result.program.includes(m.name + "("))?.name;
+  const segments = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const group = segments.current!;
+    function place() {
+      const active = group.querySelector<HTMLButtonElement>(
+        'button[aria-pressed="true"]',
+      );
+      if (!active || !active.offsetWidth) {
+        group.removeAttribute("data-ready");
+        return;
+      }
+      const {
+        offsetLeft: x,
+        offsetTop: y,
+        offsetWidth: w,
+        offsetHeight: h,
+      } = active;
+      for (const [name, value] of Object.entries({ x, y, w, h }))
+        group.style.setProperty("--pill-" + name, value + "px");
+      group.dataset.ready = "";
+    }
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(group);
+    for (const button of group.children) observer.observe(button);
+    return () => observer.disconnect();
+  }, [current]);
   return (
     <section className="workbench" aria-label="Change workspace">
       <div className="between">
-        <div className="modes" role="group" aria-label="Local views">
+        <div
+          ref={segments}
+          className="modes"
+          role="group"
+          aria-label="Local views"
+        >
           {modes
             .filter((m) => ruleset[m.name].keys.length >= ruleset[m.name].min)
             .map(({ name, title, Icon }) => (

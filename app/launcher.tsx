@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Flame } from "./scene";
 import { AppIcon } from "./art";
 
 export function Brand({
@@ -23,32 +24,7 @@ export function Brand({
       }}
     >
       <span className="flame" aria-hidden="true">
-        <svg viewBox="0 0 48 52" fill="none">
-          <defs>
-            <linearGradient id="fire" x1=".6" x2=".34" y1="0" y2="1">
-              <stop stopColor="#ffba25" />
-              <stop offset=".28" stopColor="#ff6833" />
-              <stop offset=".56" stopColor="#ff4b1d" />
-              <stop offset=".86" stopColor="#f53711" />
-              <stop offset="1" stopColor="#db2d11" />
-            </linearGradient>
-            <linearGradient id="core" x1=".5" y1="0" x2=".6" y2="1">
-              <stop stopColor="#ffffcf" />
-              <stop offset=".52" stopColor="#fff8ec" />
-              <stop offset="1" stopColor="#ffc231" stopOpacity=".47" />
-            </linearGradient>
-          </defs>
-          <path
-            className="fire"
-            d="M19 2C29 5 37 13 36 23Q40 20 40 15C51 30 43 50 24 50C6 50 -2 33 8 17Q9 24 13 25C10 15 23 14 19 2Z"
-            fill="url(#fire)"
-          />
-          <path
-            className="core"
-            d="M24 48C10 44 15 34 21 29Q26 24 24 18C39 30 35 43 24 48Z"
-            fill="url(#core)"
-          />
-        </svg>
+        <Flame />
         {flare > 0 && (
           <i
             key={flare}
@@ -149,7 +125,25 @@ export function Dock({
             if (e.currentTarget.matches(":focus-visible"))
               preview(item.preview);
           }}
-          onClick={() => {
+          onClick={(e) => {
+            const tile = e.currentTarget.querySelector(".tile");
+            if (
+              tile &&
+              !matchMedia("(prefers-reduced-motion: reduce)").matches
+            ) {
+              tile
+                .getAnimations()
+                .find((a) => a.id === "launch")
+                ?.cancel();
+              tile.animate(
+                ["0%", "-52%", "0%", "-19%", "0%", "-5%", "0%"].map((y, i) => ({
+                  translate: "0 " + y,
+                  offset: [0, 0.28, 0.53, 0.69, 0.84, 0.92, 1][i],
+                  easing: i % 2 ? "ease-in" : "ease-out",
+                })),
+                { duration: 730, id: "launch" },
+              );
+            }
             if (!picked) saveDraft(goal);
             preview("");
             choose(item.goal === goal ? draft : item.goal);

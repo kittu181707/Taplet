@@ -4,7 +4,6 @@ import {
   Bookmark,
   ArrowRight,
   FileDown,
-  Check,
   ChevronDown,
   CircleHelp,
   CircleAlert,
@@ -18,6 +17,7 @@ import {
 import { dollars } from "@/lib/workspace";
 import type { Quote, Result } from "@/lib/workspace";
 import { Activity } from "./art";
+import { AppWindow } from "./window";
 import { Desk } from "./desk";
 import { Library, type Panel } from "./library";
 import { useFlow } from "./use-flow";
@@ -25,6 +25,7 @@ import { GuidedSearch } from "./guided";
 import { Progress, Origin, Handoff } from "./chain";
 
 import { useDictation } from "./use-dictation";
+import { Landscape } from "./scene";
 import { Brand, Dock } from "./launcher";
 
 function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
@@ -186,18 +187,8 @@ export default function Home() {
         <Progress steps={steps} index={index} visit={visit} />
         {!quote && !busy && !flow.guide && (
           <>
+            <Landscape />
             <div className="hero" data-listening={voice.active}>
-              <Dock
-                goal={goal}
-                ready={flow.ready}
-                preview={setPreview}
-                choose={(text) => {
-                  voice.reset();
-                  setError("");
-                  setGoal(text);
-                }}
-              />
-
               <h1>
                 One task. <span>One app.</span>
               </h1>
@@ -291,6 +282,16 @@ export default function Home() {
               </div>
               {alert}
             </div>
+            <Dock
+              goal={goal}
+              ready={flow.ready}
+              preview={setPreview}
+              choose={(text) => {
+                voice.reset();
+                setError("");
+                setGoal(text);
+              }}
+            />
           </>
         )}
         {flow.guide && (
@@ -455,76 +456,73 @@ export default function Home() {
                 hidden={i !== index || !!busy || !!flow.guide}
                 data-step={i + 1}
               >
-                <div className="between resulthead">
-                  <div>
-                    <span className="eyebrow">
-                      <Check size={14} />
-                      {quote.source} · {result.rows.length} results
-                    </span>
-                    <h2>{quote.title}</h2>
-                  </div>
-                  <button className="subtle" onClick={() => edit()}>
-                    Edit task
-                  </button>
-                </div>
-                <Origin quote={quote} />
-                {steps.some((s) => s.quote.price > 0 && s.phase === "done") && (
-                  <div className="bill" role="status">
-                    <b>
-                      {result.cost === null
-                        ? "Charge unconfirmed"
-                        : "Charged " + dollars(result.cost)}
-                    </b>
-                    <span>
-                      Approved {dollars(quote.price)} · Step {quote.step}
-                    </span>
-                    {steps.length > 1 && (
+                <AppWindow
+                  title={quote.title}
+                  source={quote.source}
+                  count={result.rows.length}
+                  edit={() => edit()}
+                >
+                  <Origin quote={quote} />
+                  {steps.some(
+                    (s) => s.quote.price > 0 && s.phase === "done",
+                  ) && (
+                    <div className="bill" role="status">
+                      <b>
+                        {result.cost === null
+                          ? "Charge unconfirmed"
+                          : "Charged " + dollars(result.cost)}
+                      </b>
                       <span>
-                        {steps.some(
-                          (s) =>
-                            s.result?.cost === null ||
-                            s.phase === "waiting" ||
-                            (s.phase === "failed" && s.quote.price > 0),
-                        )
-                          ? "Total pending"
-                          : "Task total " +
-                            dollars(
-                              steps.reduce(
-                                (sum, s) => sum + (s.result?.cost ?? 0),
-                                0,
-                              ),
-                            )}
+                        Approved {dollars(quote.price)} · Step {quote.step}
                       </span>
-                    )}
-                  </div>
-                )}
-                {result.notice && <p className="notice">{result.notice}</p>}
-                {result.rows.length > 0 ? (
-                  <Desk
-                    prioritizeNext={!!quote.remaining || !!steps[i + 1]}
-                    capture={(fn) => {
-                      if (fn) flow.desks.current.set(quote.id, fn);
-                      else flow.desks.current.delete(quote.id);
-                    }}
-                    result={result}
-                    onView={(view) => flow.updateView(quote.id, view)}
-                    continuation={(selected) => (
-                      <Handoff
-                        quote={quote}
-                        rows={result.rows}
-                        selected={selected}
-                        next={flow.next}
-                        child={steps[i + 1]}
-                        busy={!!busy}
-                      />
-                    )}
-                  />
-                ) : (
-                  <section className="panel">
-                    <h2>No matches found</h2>
-                    <p>Try different inputs or another public source.</p>
-                  </section>
-                )}
+                      {steps.length > 1 && (
+                        <span>
+                          {steps.some(
+                            (s) =>
+                              s.result?.cost === null ||
+                              s.phase === "waiting" ||
+                              (s.phase === "failed" && s.quote.price > 0),
+                          )
+                            ? "Total pending"
+                            : "Task total " +
+                              dollars(
+                                steps.reduce(
+                                  (sum, s) => sum + (s.result?.cost ?? 0),
+                                  0,
+                                ),
+                              )}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {result.notice && <p className="notice">{result.notice}</p>}
+                  {result.rows.length > 0 ? (
+                    <Desk
+                      prioritizeNext={!!quote.remaining || !!steps[i + 1]}
+                      capture={(fn) => {
+                        if (fn) flow.desks.current.set(quote.id, fn);
+                        else flow.desks.current.delete(quote.id);
+                      }}
+                      result={result}
+                      onView={(view) => flow.updateView(quote.id, view)}
+                      continuation={(selected) => (
+                        <Handoff
+                          quote={quote}
+                          rows={result.rows}
+                          selected={selected}
+                          next={flow.next}
+                          child={steps[i + 1]}
+                          busy={!!busy}
+                        />
+                      )}
+                    />
+                  ) : (
+                    <section className="panel">
+                      <h2>No matches found</h2>
+                      <p>Try different inputs or another public source.</p>
+                    </section>
+                  )}
+                </AppWindow>
                 <div className="run-info">
                   <Evidence quote={quote} result={result} />
 

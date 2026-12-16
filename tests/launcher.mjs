@@ -42,6 +42,28 @@ try {
       "rgb(0, 0, 0)",
     );
     assert.equal(await page.locator(".dock .tile svg").count(), 7);
+    const dock = page.locator(".dock");
+    assert.ok(
+      await dock.evaluate(
+        (el) => Math.abs(innerHeight - el.getBoundingClientRect().bottom) < 32,
+      ),
+    );
+    await page.locator(".landscape[data-ready]").waitFor();
+    const frames = () =>
+      page.locator(".landscape, .flame canvas").evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const ctx = node.getContext("2d");
+          const data = ctx.getImageData(0, 0, node.width, node.height).data;
+          let sum = 0;
+          for (let i = 0; i < data.length; i += 100)
+            sum += data[i] + data[i + 1] + data[i + 2];
+          return sum;
+        }),
+      );
+    const snapshot = await frames();
+    assert.equal(snapshot.length, 2);
+    await page.waitForTimeout(240);
+    (await frames()).forEach((sum, i) => assert.notEqual(sum, snapshot[i]));
     const before = await bounds();
     assert.equal(before[2], 0);
     await press(brand);
@@ -72,6 +94,12 @@ try {
     const choices = new Set();
     for (let i = 0; i < (await icons.count()); i++) {
       await press(icons.nth(i));
+      assert.ok(
+        await icons
+          .nth(i)
+          .locator(".tile")
+          .evaluate((el) => el.getAnimations().some((a) => a.id === "launch")),
+      );
       choices.add(await input.inputValue());
       assert.equal(await icons.nth(i).getAttribute("aria-pressed"), "true");
     }
@@ -79,6 +107,19 @@ try {
     await press(icons.last());
     assert.equal(await input.inputValue(), "My own request");
     assert.deepEqual(await bounds(), before);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.waitForTimeout(900);
+    const still = await frames();
+    await press(icons.first());
+    await page.waitForTimeout(120);
+    assert.deepEqual(await frames(), still);
+    assert.equal(
+      await icons
+        .first()
+        .locator(".tile")
+        .evaluate((el) => el.getAnimations().length),
+      0,
+    );
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
     await page.close();

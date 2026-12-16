@@ -101,6 +101,20 @@ try {
   assert.equal(await cell.inputValue(), "Record 1");
   await cell.fill("Revision");
   await cell.press("Enter");
+  const control = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await control("Minimize window");
+  await page.locator(".window-content[inert]").waitFor({ state: "attached" });
+  await control("Restore window");
+  await control("Zoom window");
+  await page.locator('.app-window[data-mode="zoomed"]').waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator('.app-window[data-mode="open"]').waitFor();
+  await control("Close window");
+  await control("Reopen Short public task");
+  assert.equal(await cell.inputValue(), "Revision");
+  assert.equal(await page.locator(".queued").count(), 2);
+  await mobile();
   await mode("List");
   const follow = page.getByLabel("Describe a different view");
   await follow.fill("unavailable view");
