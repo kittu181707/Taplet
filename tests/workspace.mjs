@@ -104,8 +104,10 @@ try {
   const control = (name) =>
     page.getByRole("button", { name, exact: true }).click();
   await control("Minimize window");
-  await page.locator(".window-content[inert]").waitFor({ state: "attached" });
-  await control("Restore window");
+  await page.locator(".hero").waitFor();
+  assert.equal(await page.locator(".app-window:visible").count(), 0);
+  await control("Restore Short public task");
+  await page.locator(".app-window:visible").waitFor();
   await control("Zoom window");
   await page.locator('.app-window[data-mode="zoomed"]').waitFor();
   await page.keyboard.press("Escape");

@@ -26,6 +26,7 @@ import { Progress, Origin, Handoff } from "./chain";
 
 import { useDictation } from "./use-dictation";
 import { Landscape } from "./scene";
+import { useDesktop } from "./desktop";
 import { Brand, Dock } from "./launcher";
 
 function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
@@ -93,7 +94,28 @@ function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
 }
 
 export default function Home() {
-  const flow = useFlow();
+  const desktop = useDesktop();
+  return (
+    <>
+      <Landscape />
+      {desktop.sessions.map(({ id, initialGoal }) => (
+        <Session key={id} id={id} initialGoal={initialGoal} desktop={desktop} />
+      ))}
+    </>
+  );
+}
+
+function Session({
+  id,
+  initialGoal,
+  desktop,
+}: {
+  id: number;
+  initialGoal: string;
+  desktop: ReturnType<typeof useDesktop>;
+}) {
+  const front = desktop.front.id === id;
+  const flow = useFlow(initialGoal, id === 0, front);
   const [preview, setPreview] = useState("");
   const [panel, setPanel] = useState<Panel>(null);
   const {
@@ -126,7 +148,7 @@ export default function Home() {
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [goal, voice.partial, voice.active, quote, busy, flow.guide]);
+  }, [goal, voice.partial, voice.active, quote, busy, flow.guide, front]);
   function edit(clear = false) {
     setPreview("");
     flow.reset(clear);
@@ -135,6 +157,40 @@ export default function Home() {
   function revise() {
     if (index > 0) visit(index - 1);
     else edit();
+  }
+  const current =
+    quote || flow.guide
+      ? {
+          id,
+          title: quote?.title || goal,
+          view: result?.program || "",
+        }
+      : undefined;
+  const apps = desktop.parked.map((p) => p.app);
+  if (current) apps.push(current);
+  apps.sort((a, b) => a.id - b.id);
+  function switchApp(target?: number, starter?: string) {
+    voice.reset();
+    setPreview("");
+    if (target === id) {
+      const root = document.querySelector(
+        "[data-front] [data-step]:not([hidden])",
+      );
+      root?.querySelector<HTMLButtonElement>(".reopen")?.click();
+      root
+        ?.querySelector<HTMLElement>(".app-window")
+        ?.focus({ preventScroll: true });
+      document
+        .querySelector("[data-front]")
+        ?.scrollTo({
+          top: 0,
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "instant"
+            : "smooth",
+        });
+      return;
+    }
+    void desktop.change(current, goal, target, starter);
   }
   const running = busy === "approve" || busy === "status";
   const message = error || (!busy && stage?.problem);
@@ -145,49 +201,55 @@ export default function Home() {
     </p>
   );
   return (
-    <>
-      <header>
-        <Brand
-          disabled={!!busy || !flow.ready}
-          home={() => {
-            voice.reset();
-            if (quote || flow.guide) {
-              setPreview("");
-              flow.reset(true);
-            }
-          }}
-        />
-        <div className="header-actions">
-          <button
-            className="help"
+    <div
+      className="session"
+      hidden={!front}
+      data-front={front ? "" : undefined}
+    >
+      {front && (
+        <header>
+          <Brand
             disabled={!!busy || !flow.ready}
-            onClick={() => {
+            home={() => {
               voice.reset();
-              setPanel("list");
+              if (result) switchApp();
+              else if (quote || flow.guide) {
+                setPreview("");
+                flow.reset(true);
+              }
             }}
-          >
-            <Bookmark size={16} />
-            Saved apps
-          </button>
-          <button
-            aria-label="How it works"
-            className="help about"
-            title="How it works"
-            onClick={() => {
-              voice.reset();
-              help.current?.showModal();
-            }}
-          >
-            <CircleHelp size={17} />
-          </button>
-        </div>
-      </header>
+          />
+          <div className="header-actions">
+            <button
+              className="help"
+              disabled={!!busy || !flow.ready}
+              onClick={() => {
+                voice.reset();
+                setPanel("list");
+              }}
+            >
+              <Bookmark size={16} />
+              Saved apps
+            </button>
+            <button
+              aria-label="How it works"
+              className="help about"
+              title="How it works"
+              onClick={() => {
+                voice.reset();
+                help.current?.showModal();
+              }}
+            >
+              <CircleHelp size={17} />
+            </button>
+          </div>
+        </header>
+      )}
       <main className={result ? "wide" : "home"}>
         <Library flow={flow} panel={panel} setPanel={setPanel} />
         <Progress steps={steps} index={index} visit={visit} />
         {!quote && !busy && !flow.guide && (
           <>
-            <Landscape />
             <div className="hero" data-listening={voice.active}>
               <h1>
                 One task. <span>One app.</span>
@@ -282,16 +344,6 @@ export default function Home() {
               </div>
               {alert}
             </div>
-            <Dock
-              goal={goal}
-              ready={flow.ready}
-              preview={setPreview}
-              choose={(text) => {
-                voice.reset();
-                setError("");
-                setGoal(text);
-              }}
-            />
           </>
         )}
         {flow.guide && (
@@ -461,6 +513,7 @@ export default function Home() {
                   source={quote.source}
                   count={result.rows.length}
                   edit={() => edit()}
+                  minimize={() => switchApp()}
                 >
                   <Origin quote={quote} />
                   {steps.some(
@@ -546,7 +599,10 @@ export default function Home() {
                     </button>
                   )}
                 </div>
-                <button className="subtle reset" onClick={() => edit(true)}>
+                <button
+                  className="subtle reset"
+                  onClick={() => switchApp(undefined, "")}
+                >
                   Start another task <ArrowRight size={16} />
                 </button>
               </section>
@@ -593,6 +649,22 @@ export default function Home() {
           or run again for fresh data.
         </p>
       </dialog>
-    </>
+      {front && (
+        <Dock
+          apps={apps}
+          active={id}
+          open={switchApp}
+          goal={current ? "" : goal}
+          ready={flow.ready && !busy}
+          preview={setPreview}
+          choose={(text) => {
+            if (current) return switchApp(undefined, text);
+            voice.reset();
+            setError("");
+            setGoal(text);
+          }}
+        />
+      )}
+    </div>
   );
 }

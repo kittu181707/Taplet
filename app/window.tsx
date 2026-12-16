@@ -1,28 +1,23 @@
 "use client";
 
 import { useState, useRef, useId, useEffect, type ReactNode } from "react";
-import {
-  Maximize2,
-  Minimize2,
-  Minus,
-  Plus,
-  X,
-  PanelsTopLeft,
-} from "lucide-react";
+import { Maximize2, Minimize2, Minus, X, PanelsTopLeft } from "lucide-react";
 
-type Mode = "open" | "closed" | "minimized" | "zoomed";
+type Mode = "open" | "closed" | "zoomed";
 
 export function AppWindow({
   title,
   source,
   count,
   edit,
+  minimize,
   children,
 }: {
   title: string;
   source: string;
   count: number;
   edit: () => void;
+  minimize: () => void;
   children: ReactNode;
 }) {
   const [mode, setMode] = useState<Mode>("open");
@@ -31,9 +26,7 @@ export function AppWindow({
   const reopen = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const closed = mode === "closed";
-  const minimized = mode === "minimized";
   const zoomed = mode === "zoomed";
-  const collapsed = closed || minimized;
   const toggleZoom = () => setMode(zoomed ? "open" : "zoomed");
 
   useEffect(() => {
@@ -72,7 +65,13 @@ export function AppWindow({
           <PanelsTopLeft size={17} /> Reopen {title}
         </button>
       )}
-      <div className="app-window" ref={frame} data-mode={mode} hidden={closed}>
+      <div
+        className="app-window"
+        tabIndex={-1}
+        ref={frame}
+        data-mode={mode}
+        hidden={closed}
+      >
         <div className="resulthead">
           <div className="lights">
             <button
@@ -87,13 +86,11 @@ export function AppWindow({
               <X />
             </button>
             <button
-              aria-label={minimized ? "Restore window" : "Minimize window"}
-              title={minimized ? "Restore window" : "Minimize window"}
-              aria-expanded={!collapsed}
-              aria-controls={id}
-              onClick={() => setMode(minimized ? "open" : "minimized")}
+              aria-label="Minimize window"
+              title="Minimize into Dock"
+              onClick={minimize}
             >
-              {minimized ? <Plus /> : <Minus />}
+              <Minus />
             </button>
             <button
               aria-label={zoomed ? "Exit zoom" : "Zoom window"}
@@ -115,7 +112,7 @@ export function AppWindow({
           </button>
         </div>
         {/* Retain the renderer, including unsaved edits, across window actions. */}
-        <div id={id} className="window-content" inert={collapsed}>
+        <div id={id} className="window-content" inert={closed}>
           <div>
             <div className="window-inset">{children}</div>
           </div>

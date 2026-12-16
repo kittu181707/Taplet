@@ -1,6 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useLayoutEffect, useRef } from "react";
+import type { DockApp } from "./desktop";
+import {
+  List,
+  ChartColumn,
+  CalendarDays,
+  Columns3,
+  PencilLine,
+  PanelsTopLeft,
+} from "lucide-react";
 import { Flame } from "./scene";
 import { AppIcon } from "./art";
 
@@ -90,23 +99,104 @@ const starters = [
   },
 ] as const;
 
+function bounce(button: HTMLButtonElement) {
+  const tile = button.querySelector(".tile");
+  if (tile && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    tile
+      .getAnimations()
+      .find((a) => a.id === "launch")
+      ?.cancel();
+    tile.animate(
+      ["0%", "-52%", "0%", "-19%", "0%", "-5%", "0%"].map((y, i) => ({
+        translate: "0 " + y,
+        offset: [0, 0.28, 0.53, 0.69, 0.84, 0.92, 1][i],
+        easing: i % 2 ? "ease-in" : "ease-out",
+      })),
+      { duration: 730, id: "launch" },
+    );
+  }
+}
+
+function TaskIcon({ app }: { app: DockApp }) {
+  const View = app.view.includes("Bars(")
+    ? ChartColumn
+    : app.view.includes("Editor(")
+      ? PencilLine
+      : app.view.includes("Timeline(")
+        ? CalendarDays
+        : app.view.includes("Compare(")
+          ? Columns3
+          : app.view.includes("Results(")
+            ? List
+            : PanelsTopLeft;
+  const hue = (210 + app.id * 137.5) % 360;
+  return (
+    <span
+      className="tile task-tile"
+      aria-hidden="true"
+      style={{
+        background:
+          "linear-gradient(150deg,hsl(" +
+          hue +
+          " 98% 71%),hsl(" +
+          (hue + 22) +
+          " 85% 44%))",
+      }}
+    >
+      <View />
+      <b>{Array.from(app.title.trim())[0]?.toUpperCase()}</b>
+    </span>
+  );
+}
+
 export function Dock({
+  apps,
+  active,
+  open,
   goal,
   ready,
   preview,
   choose,
 }: {
+  apps: DockApp[];
+  active: number;
+  open: (id: number) => void;
   goal: string;
   ready: boolean;
   preview: (text: string) => void;
   choose: (text: string) => void;
 }) {
   const [draft, saveDraft] = useState("");
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const rail = bar.current;
+    if (!rail) return;
+    function size() {
+      if (!rail) return;
+      const last = rail.querySelector<HTMLElement>("button:last-child")!;
+      const overflow = last.offsetLeft + last.offsetWidth > rail.clientWidth;
+      rail.toggleAttribute("data-overflow", overflow);
+      if (!overflow) return;
+      const activeButton = rail.querySelector<HTMLElement>(
+        '[data-app="' + active + '"]',
+      );
+      rail.scrollLeft = activeButton
+        ? activeButton.offsetLeft - rail.clientWidth / 2
+        : rail.scrollWidth;
+    }
+    size();
+    const observer = new ResizeObserver(size);
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, [active, apps.length]);
   const picked = starters.some((x) => x.goal === goal);
   return (
     <div
       role="group"
-      aria-label="Task ideas"
+      ref={bar}
+      aria-label={apps.length ? "Dock" : "Task ideas"}
+      data-running={apps.length || undefined}
+      style={{ "--count": apps.length + 8.2 } as React.CSSProperties}
       className="dock"
       onPointerLeave={() => preview("")}
       onBlur={() => preview("")}
@@ -126,24 +216,7 @@ export function Dock({
               preview(item.preview);
           }}
           onClick={(e) => {
-            const tile = e.currentTarget.querySelector(".tile");
-            if (
-              tile &&
-              !matchMedia("(prefers-reduced-motion: reduce)").matches
-            ) {
-              tile
-                .getAnimations()
-                .find((a) => a.id === "launch")
-                ?.cancel();
-              tile.animate(
-                ["0%", "-52%", "0%", "-19%", "0%", "-5%", "0%"].map((y, i) => ({
-                  translate: "0 " + y,
-                  offset: [0, 0.28, 0.53, 0.69, 0.84, 0.92, 1][i],
-                  easing: i % 2 ? "ease-in" : "ease-out",
-                })),
-                { duration: 730, id: "launch" },
-              );
-            }
+            bounce(e.currentTarget);
             if (!picked) saveDraft(goal);
             preview("");
             choose(item.goal === goal ? draft : item.goal);
@@ -152,6 +225,26 @@ export function Dock({
           <AppIcon icon={item.icon} />
           <span className="dock-label" aria-hidden="true">
             {item.name}
+          </span>
+        </button>
+      ))}
+      {apps.length > 0 && <i aria-hidden="true" className="dock-divider" />}
+      {apps.map((app) => (
+        <button
+          key={app.id}
+          data-app={app.id}
+          aria-pressed={active === app.id}
+          aria-label={(active === app.id ? "Show " : "Restore ") + app.title}
+          type="button"
+          disabled={!ready}
+          onClick={(e) => {
+            bounce(e.currentTarget);
+            open(app.id);
+          }}
+        >
+          <TaskIcon app={app} />
+          <span aria-hidden="true" className="dock-label">
+            {app.title}
           </span>
         </button>
       ))}

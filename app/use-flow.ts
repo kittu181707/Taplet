@@ -56,13 +56,17 @@ export async function post<T>(body: object, signal?: AbortSignal): Promise<T> {
   return data;
 }
 
-export function useFlow() {
+export function useFlow(
+  initialGoal: string,
+  boot: boolean,
+  foreground: boolean,
+) {
   const [steps, setSteps] = useState<Stage[]>([]);
   const [index, setIndex] = useState(0);
   const [savedApp, setSavedApp] = useState<VersionRef>();
   const [generation, setGeneration] = useState(0);
   const desks = useRef(new Map<string, () => DeskState>());
-  const [goal, setGoal] = useState("");
+  const [goal, setGoal] = useState(initialGoal);
   const [budget, setBudget] = useState<Catalog>("all");
   const [guide, setGuide] = useState<{
     action: "plan" | "next";
@@ -72,13 +76,14 @@ export function useFlow() {
   }>();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(!boot);
   const active = useRef<AbortController | null>(null);
   const stage = steps[index];
   const quote = stage?.quote;
   const result = stage?.result;
 
   useEffect(() => {
+    if (!boot) return;
     const controller = new AbortController();
     active.current = controller;
     const { signal } = controller;
@@ -155,10 +160,10 @@ export function useFlow() {
     }
     void restore();
     return () => active.current?.abort();
-  }, []);
+  }, [boot]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !foreground) return;
     try {
       if (!steps.length) {
         sessionStorage.removeItem(key);
@@ -181,7 +186,7 @@ export function useFlow() {
     } catch {
       /* Storage may be unavailable. In-memory workspaces still work. */
     }
-  }, [goal, budget, index, steps, ready, savedApp]);
+  }, [goal, budget, index, steps, ready, savedApp, foreground]);
 
   function stop() {
     setGuide(undefined);
@@ -193,6 +198,7 @@ export function useFlow() {
   function visit(i: number) {
     stop();
     setIndex(i);
+    document.querySelector("[data-front]")?.scrollTo(0, 0);
     window.scrollTo(0, 0);
   }
   function reset(clear = false) {
@@ -231,6 +237,7 @@ export function useFlow() {
     active.current = controller;
     setBusy(action);
     setError("");
+    document.querySelector("[data-front]")?.scrollTo(0, 0);
     window.scrollTo(0, 0);
     try {
       if (action === "plan" || action === "next") {

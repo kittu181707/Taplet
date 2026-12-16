@@ -275,7 +275,7 @@
   --tile-size: clamp(56px, min(6.2vw, 9.2svh), 88px);
   font-size: var(--tile-size);
   position: fixed;
-  z-index: 2;
+  z-index: 8;
   bottom: max(14px, 2svh, env(safe-area-inset-bottom));
   left: 50%;
   translate: -50% 0;
@@ -283,7 +283,7 @@
   align-items: center;
   justify-content: center;
   margin: auto;
-  width: fit-content;
+  width: max-content;
   padding: 0.14em 0.19em;
   gap: 0.077em;
   border-radius: 0.36em;
@@ -612,14 +612,6 @@
   }
 }
 
-body:has(.hero) {
-  position: relative;
-}
-@media (max-height: 540px) {
-  .dock {
-    position: absolute;
-  }
-}
 .landscape {
   position: fixed;
   inset: 0;
@@ -635,5 +627,216 @@ body:has(.hero) {
 @keyframes dawn {
   from {
     opacity: 0;
+  }
+}
+
+.session[data-front] {
+  display: contents;
+}
+body {
+  isolation: isolate;
+  --dock-room: calc(clamp(87px, 13svh, 113px) + env(safe-area-inset-bottom));
+}
+body:has([data-front] .hero) {
+  position: relative;
+}
+@media (max-height: 540px) {
+  [data-front]:has(.hero) .dock {
+    position: absolute;
+  }
+}
+.session[data-front]:has(.wide) {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--dock-room));
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.session[data-front]:has(.wide)[data-flying] {
+  height: 100dvh;
+  padding-bottom: var(--dock-room);
+}
+.session[data-front]:not(:has(.wide, .hero)) footer {
+  padding-bottom: var(--dock-room);
+}
+.session[data-front]:not(:has(.hero, footer)) main {
+  padding-bottom: var(--dock-room);
+}
+html:has(.dock) {
+  scroll-padding-bottom: 116px;
+}
+[data-front] .desk aside {
+  max-height: calc(100svh - 20px - var(--dock-room));
+}
+@media (max-width: 810px) {
+  [data-front] .desk aside {
+    max-height: none;
+  }
+}
+.dock[data-running] {
+  --tile-size: clamp(36px, min(88vw / var(--count), 7.3svh), 64px);
+  animation: none;
+  max-width: 96vw;
+  justify-content: safe center;
+}
+.dock button {
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.dock-divider {
+  flex: none;
+  width: 1px;
+  background: #ffffff47;
+  height: 0.97em;
+  margin-inline: 0.13em;
+}
+.dock .task-tile {
+  display: grid;
+  place-items: center;
+}
+.task-tile svg {
+  width: 64%;
+  height: 64%;
+  stroke-width: 2.1;
+  filter: drop-shadow(0 0.02em 0.04em #0004);
+}
+.task-tile b {
+  position: absolute;
+  right: -4%;
+  bottom: -4%;
+  background: #fff;
+  color: #151517;
+  font-weight: 750;
+  font-size: 0.28em;
+  line-height: 1.38;
+  width: 1.38em;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #0005;
+}
+.dock [data-app]::after {
+  opacity: 0.72;
+  scale: 1;
+}
+.dock [data-app][aria-pressed="true"]::after {
+  opacity: 1;
+}
+.dock [data-app] .dock-label {
+  max-width: min(230px, 50vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dock[data-running] button:after {
+  bottom: max(-0.13em, -7px);
+}
+.dock[data-overflow] {
+  overflow-x: auto;
+  justify-content: flex-start;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.dock[data-overflow] button {
+  touch-action: pan-x;
+  --lift: 0%;
+  --zoom: 1;
+  --dx: 0%;
+}
+.dock[data-overflow] .dock-label {
+  display: none;
+}
+.app-window:focus {
+  outline: none;
+}
+[data-front] .app-window {
+  scroll-margin-top: 12px;
+}
+@media (max-width: 810px) {
+  .dock[data-running] {
+    padding-block: 0.19em;
+  }
+  .dock[data-running] button::after {
+    bottom: -0.15em;
+  }
+}
+
+.wallpaper {
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0;
+  overflow: clip;
+  perspective: 1100px;
+  transition: opacity 0.52s;
+}
+body:not(:has([data-front] .hero)) .wallpaper {
+  opacity: 0.36;
+}
+.wallpaper .landscape {
+  position: absolute;
+  z-index: auto;
+}
+.card-face {
+  position: absolute;
+  width: min(25.5vw, 50vh);
+  height: auto;
+  left: -0.5%;
+  top: 24%;
+  will-change: transform;
+  animation: dawn 1s var(--ease) backwards;
+}
+.card-face:nth-child(3) {
+  left: auto;
+  right: -2.5%;
+  top: 32%;
+}
+.card-face:nth-child(4) {
+  width: min(16vw, 24vh);
+  left: 16%;
+  top: 69%;
+  opacity: 0.64;
+  filter: blur(1.6px);
+}
+.card-face:nth-child(5) {
+  width: min(14vw, 22vh);
+  left: auto;
+  right: 19%;
+  top: 9%;
+  opacity: 0.5;
+  filter: blur(2.5px);
+}
+@media (max-width: 870px) {
+  .card-face {
+    width: 37vw;
+    left: 0%;
+    top: 15%;
+  }
+  .card-face:nth-child(3) {
+    top: 61%;
+    right: -7%;
+    width: 43vw;
+  }
+  .card-face:nth-child(4) {
+    left: 8%;
+    top: 72%;
+    width: 24vw;
+  }
+  .card-face:nth-child(5) {
+    top: 13%;
+    right: 11%;
+    width: 18vw;
+  }
+}
+@media (max-height: 540px) {
+  .card-face {
+    width: 22vw;
+    left: -6%;
+  }
+  .card-face:nth-child(3) {
+    right: -8%;
+    width: 22vw;
+  }
+  .card-face:nth-child(n + 4) {
+    display: none;
   }
 }

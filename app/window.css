@@ -37,7 +37,7 @@
 }
 .app-window[data-mode="zoomed"] .desk aside {
   top: 98px;
-  max-height: calc(100svh - 120px);
+  max-height: calc(100svh - 120px - var(--dock-room));
 }
 .app-window .resulthead {
   display: grid;
@@ -52,9 +52,6 @@
   box-shadow:
     inset 0 1px #ffffff0e,
     inset 0 -1px #0007;
-}
-.app-window[data-mode="minimized"] .resulthead {
-  border-radius: inherit;
 }
 .window-title {
   text-align: center;
@@ -122,8 +119,7 @@
   transition: opacity 0.15s;
 }
 .lights:hover svg,
-.lights:focus-within svg,
-[data-mode="minimized"] .lights svg {
+.lights:focus-within svg {
   opacity: 1;
 }
 .lights button:active:before {
@@ -132,27 +128,6 @@
 .reopen {
   margin-inline: auto;
   overflow-wrap: anywhere;
-}
-.window-content {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition:
-    grid-template-rows 0.42s var(--ease),
-    opacity 0.29s;
-}
-.window-content[inert] {
-  grid-template-rows: 0fr;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    grid-template-rows 0.4s var(--ease),
-    opacity 0.25s,
-    visibility 0.4s;
-}
-.window-content > div {
-  min-width: 0;
-  min-height: 0;
-  overflow: clip;
 }
 .window-inset {
   padding: var(--edge);

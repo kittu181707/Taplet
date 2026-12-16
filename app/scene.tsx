@@ -101,68 +101,6 @@ export function Flame() {
   return <canvas ref={ref} width="80" height="96" />;
 }
 
-const terrainWidth = 1728,
-  terrainHeight = 730;
-
-// Project successive depth slices into a cached relief map. The slope of
-// each ridge determines how much of the low backlight reaches the rock.
-function* mountain(layer: number) {
-  const surface = document.createElement("canvas");
-  const w = (surface.width = terrainWidth),
-    h = (surface.height = terrainHeight);
-  const ctx = surface.getContext("2d")!;
-  const image = ctx.createImageData(w, h);
-  const row = new Float32Array(w);
-  const top = new Int32Array(w).fill(h);
-  for (let z = 0; z < 165; z++) {
-    if (z % 4 === 0) yield;
-    const distance = 1 + z / 480;
-    let last = 0;
-    for (let i = 0; i < w; i++) {
-      const x = (i / w - 0.5) * distance;
-      const side = abs(x);
-      let u = x * 9 + layer * 24 + 11,
-        v = z * 0.017 + layer * 6;
-      let rough = 0,
-        weight = 1;
-      for (let octave = 0; octave < 6; octave++) {
-        const peak = 1 - abs(noise(u, v) * 2 - 1);
-        rough += peak * peak * weight;
-        weight *= 0.51;
-        const next = 1.85 * u + v;
-        v = 1.85 * v - u;
-        u = next;
-      }
-      const base = 280 + layer * 59 - side * side * (625 + 80 * layer);
-      const ridge = (rough - 0.6) * (25 + side * 116) - (z - 96) ** 2 * 0.021;
-      const y = 110 + base - ridge / distance;
-      const slope = last - y,
-        depth = row[i] - y;
-      last = row[i] = y;
-      const edge = max(0, floor(y));
-      if (edge >= top[i]) continue;
-      const incidence = clamp(
-        (slope * Math.sign(x) * 0.93 - 0.12 * depth) /
-          Math.hypot(1, slope, depth),
-      );
-      const light = incidence ** 2 * (1 + side) * 0.78;
-      const haze = (1 - layer / 4) ** 2.8 * (1 - 1.22 * side);
-      for (let j = edge; j < top[i]; j++) {
-        const p = (j * w + i) * 4;
-        const fleck = grain[(p / 4) & 65535];
-        const shine = light * (0.65 + fleck * 0.5) * clamp((600 - j) / 250);
-        image.data[p] = 4 + shine * 148 + haze * 126;
-        image.data[p + 1] = 5 + shine * 68 + haze * 47;
-        image.data[p + 2] = 8 + shine * 42 + haze * 25;
-        image.data[p + 3] = 255;
-      }
-      top[i] = edge;
-    }
-  }
-  ctx.putImageData(image, 0, 0);
-  return surface;
-}
-
 export function Landscape() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -170,7 +108,9 @@ export function Landscape() {
     if (!context) return;
     const ctx = context;
     const canvas = ctx.canvas;
-    const layers: HTMLCanvasElement[] = [];
+    const cards = Array.from(
+      canvas.parentElement!.querySelectorAll("canvas.card-face"),
+    ).map((face, i) => makeCard(face as HTMLCanvasElement, i));
     let x = 0,
       y = 0,
       targetX = 0,
@@ -180,49 +120,37 @@ export function Landscape() {
       targetX = e.clientX / innerWidth - 0.5;
       targetY = e.clientY / innerHeight - 0.5;
     }
+    let previous = 0;
     function draw(time: number) {
+      if (
+        time !== elapsed &&
+        !document.querySelector("[data-front] .hero") &&
+        time - previous < 0.1
+      )
+        return;
+      previous = time;
       const w = canvas.width,
         h = canvas.height;
       elapsed = time;
-      if (layers.length < 4) return;
+      for (const card of cards) card(time, x, y);
       x += (targetX - x) * 0.06;
       y += (targetY - y) * 0.06;
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, w, h);
       ctx.save();
-      ctx.translate(w * (0.5 + 0.07 * sin(time * 0.27)), h * 0.728);
-      ctx.scale(w, h * (0.39 + 0.02 * cos(time * 0.66)));
-      const sky = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      sky.addColorStop(0, "#fff6bf");
-      sky.addColorStop(0.084, "#ffb972");
-      sky.addColorStop(0.19, "#de501b");
-      sky.addColorStop(0.4, "#60200e");
-      sky.addColorStop(0.68, "#160906");
-      sky.addColorStop(1, "#000");
-      ctx.fillStyle = sky;
+      ctx.translate(w * 0.5, h * 1.14);
+      ctx.scale(w * 0.92, h * (0.63 + 0.03 * cos(time * 0.66)));
+      const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      glow.addColorStop(0, "#fa5518");
+      glow.addColorStop(0.24, "#8a2207");
+      glow.addColorStop(0.48, "#360e05");
+      glow.addColorStop(0.78, "#0e0402");
+      glow.addColorStop(1, "#000");
+      ctx.fillStyle = glow;
       ctx.fillRect(-1, -1, 2, 2);
       ctx.restore();
-
-      layers.forEach((layer, i) => {
-        const shift = (i + 1) ** 2;
-        const dx = (sin(time * 0.21) * 0.0016 - x * 0.003) * shift;
-        const dy = (cos(time * 0.27) * 0.00065 - y * 0.0016) * shift;
-        const spread = max(1.12, min(1.94, h / w));
-        ctx.drawImage(
-          layer,
-          w * ((1 - spread) / 2 + dx),
-          h * (0.314 + dy),
-          w * spread,
-          h * 0.801,
-        );
-      });
-      const shade = ctx.createLinearGradient(0, h * 0.62, 0, h);
-      shade.addColorStop(0, "#0000");
-      shade.addColorStop(1, "#000e");
-      ctx.fillStyle = shade;
-      ctx.fillRect(0, 0, w, h);
       ctx.globalCompositeOperation = "lighter";
-      for (let i = 0; i < 112; i++) {
+      for (let i = 0; i < 230; i++) {
         const z = 0.45 + grain[i] * 1.8;
         const age = (grain[i + 117] + (time * 0.076) / z) % 1;
         const px =
@@ -233,7 +161,7 @@ export function Landscape() {
               age * 0.17 -
               x * 0.056) /
               z);
-        const py = h * (0.86 - (age * 0.49) / z + y * 0.017);
+        const py = h * (1.04 - (age * 0.51) / z + y * 0.017);
         const size = (max(0.86, w / 1280) * (0.5 + grain[i + 338])) / z;
         ctx.globalAlpha =
           sin(age * Math.PI) ** 2 * (0.55 + 0.37 * cos(i * 32 + time * 3));
@@ -256,8 +184,8 @@ export function Landscape() {
     function resize() {
       const scale = min(
         devicePixelRatio,
-        1920 / canvas.clientWidth,
-        1250 / canvas.clientHeight,
+        1440 / canvas.clientWidth,
+        990 / canvas.clientHeight,
       );
       canvas.width = Math.round(canvas.clientWidth * scale);
       canvas.height = Math.round(canvas.clientHeight * scale);
@@ -266,35 +194,218 @@ export function Landscape() {
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
-    let frame = 0;
-    // Yield between depth slices so the first interaction stays responsive.
-    let terrain = mountain(0);
-    function build() {
-      const start = performance.now();
-      do {
-        const next = terrain.next();
-        if (next.done) {
-          layers.push(next.value);
-          if (layers.length === 4) {
-            draw(elapsed);
-            canvas.dataset.ready = "";
-            return;
-          }
-          terrain = mountain(layers.length);
-        }
-      } while (performance.now() - start < 7);
-      frame = requestAnimationFrame(build);
-    }
-    frame = requestAnimationFrame(build);
+    canvas.dataset.ready = "";
     window.addEventListener("pointermove", lean);
     const stop = animate(draw);
     return () => {
       delete canvas.dataset.ready;
       stop();
-      cancelAnimationFrame(frame);
+
       observer.disconnect();
       window.removeEventListener("pointermove", lean);
     };
   }, []);
-  return <canvas className="landscape" aria-hidden="true" ref={ref} />;
+  return (
+    <div className="wallpaper" aria-hidden="true">
+      <canvas className="landscape" ref={ref} />
+      {[0, 1, 2, 3].map((i) => (
+        <canvas key={i} width={760} height={510} className="card-face" />
+      ))}
+    </div>
+  );
+}
+
+// Emboss a physical card once. The moving burn line clips this texture in
+// card coordinates before it is projected into the scene.
+function printCard(index: number) {
+  const sheet = document.createElement("canvas");
+  sheet.width = 760;
+  sheet.height = 510;
+  const pen = sheet.getContext("2d")!;
+  const silver = index === 0 || index === 3;
+  const metal = pen.createLinearGradient(75, 65, 534, 490);
+  metal.addColorStop(0, silver ? "#9f8c78" : "#54565e");
+  metal.addColorStop(0.29, silver ? "#504438" : "#282930");
+  metal.addColorStop(0.72, "#111114");
+  metal.addColorStop(1, "#2f1b17");
+  pen.beginPath();
+  pen.roundRect(48, 46, 664, 418, 35);
+  pen.clip();
+  pen.fillStyle = metal;
+  pen.fillRect(0, 0, 760, 510);
+  pen.lineWidth = 5;
+  pen.strokeStyle = "#ffeddb99";
+  pen.stroke();
+  for (let n = 0; n < 4800; n++) {
+    pen.fillStyle = n % 2 ? "#ffffff0a" : "#00000012";
+    pen.fillRect(
+      grain[n] * 760,
+      grain[5000 + n] * 510,
+      grain[n + 10000] * 122,
+      1,
+    );
+  }
+  pen.strokeStyle = "#ffefdc1a";
+  pen.lineWidth = 1;
+  for (let i = 0; i < 68; i++) {
+    pen.beginPath();
+    pen.moveTo(190 + 4 * i, 490);
+    pen.bezierCurveTo(640 + 5 * i, 200, 180 + 7 * i, 310, 820, 22 + i * 3);
+    pen.stroke();
+  }
+  pen.fillStyle = "#fff8ec";
+  pen.shadowColor = "#000a";
+  pen.shadowOffsetY = 2;
+  pen.font = "600 26px system-ui";
+  pen.fillText(index % 2 ? "AUTO RENEW" : "MONTHLY", 99, 121);
+  pen.font = "600 42px system-ui";
+  pen.fillText("↻", 602, 124);
+  pen.font = "bold 32px monospace";
+  pen.fillText("••••   ••••   ••••", 101, 344);
+  pen.font = "500 24px monospace";
+  pen.fillText("SUBSCRIPTION", 102, 413);
+  pen.shadowOffsetY = 0;
+  const gold = pen.createLinearGradient(115, 192, 172, 262);
+  gold.addColorStop(0, "#e7b57c");
+  gold.addColorStop(0.38, "#fff1c0");
+  gold.addColorStop(1, "#b9875a");
+  pen.fillStyle = gold;
+  pen.beginPath();
+  pen.roundRect(102, 190, 93, 70, 12);
+  pen.fill();
+  pen.lineWidth = 2;
+  pen.strokeStyle = "#754b2bcc";
+  pen.stroke();
+  pen.beginPath();
+  pen.roundRect(130, 203, 36, 43, 8);
+  for (const y of [209, 225, 241]) {
+    pen.moveTo(102, y);
+    pen.lineTo(130, y);
+    pen.moveTo(166, y);
+    pen.lineTo(195, y);
+  }
+  pen.moveTo(148, 190);
+  pen.lineTo(148, 203);
+  pen.moveTo(148, 246);
+  pen.lineTo(148, 260);
+  pen.stroke();
+  return sheet;
+}
+
+function makeCard(face: HTMLCanvasElement, index: number) {
+  const paper = printCard(index);
+  const ctx = face.getContext("2d")!;
+  const scale = index < 2 ? 0.75 : 0.38;
+  face.width = Math.round(760 * scale);
+  face.height = Math.round(510 * scale);
+  ctx.scale(scale, scale);
+  let last = -1;
+  // Reuse a light sprite for each coal instead of building gradients per frame.
+  const flare = document.createElement("canvas");
+  flare.width = flare.height = 116;
+  const glow = flare.getContext("2d")!;
+  const light = glow.createRadialGradient(58, 58, 0, 58, 58, 58);
+  light.addColorStop(0, "#ff540559");
+  light.addColorStop(1, "#ff490000");
+  glow.fillStyle = light;
+  glow.fillRect(0, 0, 116, 116);
+  const sign = index % 2 === 0 ? 1 : -1;
+  const close = index < 2;
+  const phase = index * 1.97;
+  const edge = new Float32Array(760);
+  for (let u = 0; u < 760; u++) {
+    edge[u] =
+      185 -
+      (u - 380) * sign * 0.44 +
+      noise(u * 0.021, phase) * 79 +
+      noise(u * 0.11, phase + 1) * 27 +
+      noise(u * 0.43, phase) * 11;
+  }
+  return (time: number, x: number, y: number) => {
+    const t = time * 0.52 + phase;
+    const lift = sin(t) * 5 - y * 9,
+      move = cos(t * 0.81) * 5 - x * 11;
+    face.style.transform =
+      "translate3d(" +
+      move +
+      "%," +
+      lift +
+      "%,0) rotateZ(" +
+      (sign * (close ? -22 : 32) + sin(t * 0.53) * 7) +
+      "deg) rotateY(" +
+      (sign * 23 + sin(t * 0.75) * 13 - x * 16) +
+      "deg) rotateX(" +
+      (cos(t) * 14 - 9 + y * 15) +
+      "deg)";
+    const tick = floor(time * (close ? 13 : 6) + index * 0.5);
+    if (last === tick) return;
+    last = tick;
+    ctx.clearRect(0, 0, 760, 510);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let i = 0; i < 760; i += 3) {
+      const v =
+        edge[i] + 31 * sin(t * 0.58) + noise(i * 0.035, time * 1.52) * 15;
+      ctx.lineTo(i, v);
+    }
+    ctx.lineTo(760, 0);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(paper, 0, 0);
+    ctx.globalCompositeOperation = "source-atop";
+    const sheen = ctx.createLinearGradient(0, 0, 760, 160);
+    const center = 0.5 + 0.34 * sin(t * 0.67);
+    sheen.addColorStop(center - 0.16, "#ffffff00");
+    sheen.addColorStop(center, "#ffe7c727");
+    sheen.addColorStop(center + 0.16, "#ffffff00");
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, 760, 510);
+    ctx.restore();
+    // A blackened lip, incandescent filaments and a pool of reflected light.
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(48, 46, 664, 418, 35);
+    ctx.clip();
+    ctx.beginPath();
+    for (let i = 0; i < 760; i += 3) {
+      ctx.lineTo(
+        i,
+        edge[i] + 31 * sin(t * 0.58) + noise(i * 0.035, time * 1.52) * 15,
+      );
+    }
+    ctx.lineJoin = "round";
+    for (const [width, color] of [
+      [50, "#17070490"],
+      [26, "#170904"],
+      [15, "#8d1804"],
+      [8, "#fa3605"],
+      [3, "#ffbb57"],
+    ] as const) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.globalCompositeOperation = "lighter";
+    for (let n = 0; n < 86; n++) {
+      const u = 65 + floor(grain[n + index * 300] * 628);
+      const age = (grain[n + 610] + time * 0.57) % 1;
+      const v =
+        edge[u] + 31 * sin(t * 0.58) + noise(u * 0.035, time * 1.52) * 15;
+      if (v < 48 || v > 460) continue;
+      const radius = (1 - age) * 1.65;
+      ctx.fillStyle = "#ff8223";
+      ctx.fillRect(
+        u + age * 34 * sin(n + t),
+        v - age * 99,
+        radius * 1.75,
+        radius * 4,
+      );
+      if (n % 3 === 0) {
+        ctx.drawImage(flare, u - 58, v - 58);
+      }
+    }
+    ctx.globalCompositeOperation = "source-over";
+  };
 }
