@@ -76,3 +76,19 @@ export function resultSurface(files: Asset[]) {
     "])"
   );
 }
+
+// Display file duration in seconds. Convert only at the provider boundary,
+// without rounding fractional minutes into extra billable microdollars.
+export function measurementScale(f: Control) {
+  return f.kind === "number" && /(estimated|expected|input|source)/i.test(f.key)
+    ? durationScale(f.key)
+    : undefined;
+}
+export function durationInput(f: Control, seconds: number) {
+  const scale = measurementScale(f);
+  return scale ? seconds * scale : seconds;
+}
+export function inputLabel(f: Control) {
+  if (measurementScale(f)) return "Duration (seconds)";
+  return f.file ? caption(f.key).replace(/ urls?$/i, "") : caption(f.key);
+}

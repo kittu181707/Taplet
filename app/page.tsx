@@ -1,6 +1,6 @@
 "use client";
 import { StudioResults } from "./studio";
-import { isTemporary } from "@/lib/studio";
+import { isTemporary, measurementScale, inputLabel } from "@/lib/studio";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   Bookmark,
@@ -172,12 +172,16 @@ function Session({
     if (index > 0) visit(index - 1);
     else edit();
   }
-  const icon = resolveIcon(quote?.title || goal, quote?.icon ?? result?.icon);
+  const currentTitle =
+    quote?.title ||
+    flow.guide?.tools?.options.find((o) => o.studio)?.name ||
+    goal;
+  const icon = resolveIcon(currentTitle, quote?.icon ?? result?.icon);
   const current =
     quote || flow.guide
       ? {
           id,
-          title: quote?.title || goal,
+          title: currentTitle,
           icon,
         }
       : undefined;
@@ -473,22 +477,33 @@ function Session({
                 )}
                 <div className="inputs">
                   {Object.entries(quote.input).flatMap(([section, params]) =>
-                    Object.entries(params).map(([key, v]) => (
-                      <div key={section + key}>
-                        <small title={section}>
-                          {key
-                            .replace(/([a-z])([A-Z])/g, "$1 $2")
-                            .replace(/[._-]/g, " ")}
-                        </small>
-                        <b>
-                          {isTemporary(v)
-                            ? "Temporary upload"
-                            : typeof v === "string"
-                              ? v
-                              : JSON.stringify(v)}
-                        </b>
-                      </div>
-                    )),
+                    Object.entries(params).map(([key, v]) => {
+                      const field = quote.studio?.fields.find(
+                        (f) => f.key === key && f.section === section,
+                      );
+                      const scale = field && measurementScale(field);
+                      return (
+                        <div key={section + key}>
+                          <small title={section}>
+                            {field
+                              ? inputLabel(field)
+                              : key
+                                  .replace(/([a-z])([A-Z])/g, "$1 $2")
+                                  .replace(/[._-]/g, " ")}
+                          </small>
+                          <b>
+                            {scale && typeof v === "number"
+                              ? Number((v / scale).toFixed(6))
+                              : isTemporary(v) ||
+                                  (Array.isArray(v) && v.some(isTemporary))
+                                ? "Temporary upload"
+                                : typeof v === "string"
+                                  ? v
+                                  : JSON.stringify(v)}
+                          </b>
+                        </div>
+                      );
+                    }),
                   )}
                 </div>
                 {Object.keys(quote.input).length === 0 && (

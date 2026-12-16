@@ -29,6 +29,9 @@ import {
 } from "lucide-react";
 import {
   caption,
+  inputLabel,
+  measurementScale,
+  durationInput,
   kinds,
   resultSurface,
   durationScale,
@@ -80,9 +83,7 @@ function Field({ field, children }: { field: Control; children: ReactNode }) {
   return (
     <div className="studio-field">
       <strong>
-        {field.file
-          ? caption(field.key).replace(/ urls?$/i, "")
-          : caption(field.key)}
+        {inputLabel(field)}
         {!field.optional && <span aria-label="required"> *</span>}
       </strong>
       {children}
@@ -230,8 +231,8 @@ const Quantity = defineComponent({
   component: ({ props }) => {
     const { field: f, value, set } = useBinding(props.index);
     const attrs = {
-      min: f.min,
-      max: f.max,
+      min: f.min === undefined ? undefined : f.min / (measurementScale(f) ?? 1),
+      max: f.max === undefined ? undefined : f.max / (measurementScale(f) ?? 1),
       step: f.kind === "integer" ? 1 : "any",
       onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(e.target.value),
     };
@@ -248,8 +249,14 @@ const Quantity = defineComponent({
           )}
           <input
             type="number"
-            aria-label={caption(f.key)}
-            placeholder={f.optional ? "Auto" : "Value"}
+            aria-label={inputLabel(f)}
+            placeholder={
+              measurementScale(f)
+                ? "Detected on upload"
+                : f.optional
+                  ? "Auto"
+                  : "Value"
+            }
             value={value}
             {...attrs}
           />
@@ -348,6 +355,9 @@ export function StudioForm({
         (isTemporary(v) || (Array.isArray(v) && v.some(isTemporary)))
       )
         return "";
+      const scale = measurementScale(f);
+      if (scale && typeof v === "number")
+        return String(Number((v / scale).toFixed(6)));
       if (v == null) return f.initial ?? "";
       if (f.many && Array.isArray(v)) return v.join("\n");
       return typeof v === "string" ? v : JSON.stringify(v);
@@ -419,7 +429,7 @@ export function StudioForm({
           return String(
             f.kind === "integer"
               ? Math.ceil(seconds * scale)
-              : Math.ceil(seconds * scale * 1e6) / 1e6,
+              : Number(seconds.toFixed(6)),
           );
         }),
       );
@@ -448,7 +458,8 @@ export function StudioForm({
         } catch {
           throw Error("Check " + caption(f.key) + ".");
         }
-        (data[f.section] ??= {})[f.key] = value;
+        (data[f.section] ??= {})[f.key] =
+          typeof value === "number" ? durationInput(f, value) : value;
       }
       for (const [i, f] of fields.entries()) {
         if (!files[i]) continue;

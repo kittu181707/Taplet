@@ -206,6 +206,12 @@ function selectRate(d: Spec, input: ToolInput) {
   return matches[0].price;
 }
 function rateLabel(p: z.infer<typeof price> | z.infer<typeof unit>) {
+  if (
+    p.type === "PER_UNIT" &&
+    p.unit === "second" &&
+    (p.per === 60 || p.per === 3600)
+  )
+    return dollars(p.amount.value) + (p.per === 60 ? " / minute" : " / hour");
   return (
     dollars(p.amount.value) +
     (p.type === "PER_CALL"

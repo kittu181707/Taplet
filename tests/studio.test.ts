@@ -211,3 +211,25 @@ test("estimated duration stays in the review only for schemas with no duration p
     body: { source_video_url: input.body!.source_video_url },
   });
 });
+test("five seconds priced in minutes do not pick up an extra microdollar", async () => {
+  const { durationInput } = await import("../lib/studio");
+  const { info, input, plan } = service();
+  Object.assign(info.input.body, {
+    required: ["source_video_url", "expected_duration_minutes"],
+    properties: {
+      source_video_url: { type: "string", format: "uri" },
+      expected_duration_minutes: { type: "number" },
+    },
+  });
+  delete input.body!.duration_seconds;
+  input.body!.expected_duration_minutes = durationInput(
+    {
+      kind: "number",
+      section: "body",
+      key: "expected_duration_minutes",
+      optional: false,
+    },
+    5,
+  );
+  assert.equal((await plan()).price, 0.01);
+});
