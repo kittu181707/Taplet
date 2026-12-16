@@ -7,10 +7,10 @@ export const starters = [
     goal: "Find books about the history of design and sort them by publication year.",
   },
   {
-    name: "Find discussions",
+    name: "Translate text",
     icon: "discussion",
-    preview: "Find Reddit posts about standing desks",
-    goal: "Make a shortlist of Reddit discussions about standing desks.",
+    preview: "Translate a note into Hindi",
+    goal: "Compare tools that translate English text into Hindi.",
   },
   {
     name: "Check the weather",
@@ -31,15 +31,15 @@ export const starters = [
     goal: "Compare views and likes on YouTube videos about baking sourdough.",
   },
   {
-    name: "Find tutorials",
+    name: "Create narration",
     icon: "tutorial",
-    preview: "Find portrait lighting tutorials",
-    goal: "Find beginner video tutorials on framing and lighting a portrait.",
+    preview: "Turn a paragraph into narration",
+    goal: "Find a tool that makes a spoken narration from a short paragraph.",
   },
   {
-    name: "Explore podcasts",
+    name: "Clean a recording",
     icon: "podcasts",
-    preview: "Find podcasts about design",
-    goal: "Find podcast episodes about designing everyday objects.",
+    preview: "Remove noise from a recording",
+    goal: "Remove background noise from my voice recording.",
   },
 ] as const;

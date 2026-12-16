@@ -27,7 +27,12 @@ export type Control = {
   expanded?: boolean;
   measurement?: boolean;
 };
+export const layouts = ["canvas", "grid", "focus"] as const;
+export type Layout = (typeof layouts)[number];
 export type Studio = {
+  remaining?: string;
+  layout?: Layout;
+  lead?: number[];
   readOnly?: boolean;
   icon?: import("./dock-icon").IconDesign;
   key?: string;
@@ -51,10 +56,22 @@ export function caption(key: string) {
     .replace(/[_-]+/g, " ")
     .replace(/^./, (c) => c.toUpperCase());
 }
+export function aspect(value: string) {
+  const m = /^(\d{1,5})\s*[:×x/]\s*(\d{1,5})$/i.exec(value);
+  if (!m || !+m[1] || !+m[2]) return;
+  return +m[1] / +m[2];
+}
 export function controlName(f: Control) {
   if (f.file) return "Attachment";
   if (f.entries?.length) return "Group";
   if (f.item) return "Collection";
+  if (
+    f.choices?.length &&
+    f.choices.length <= 12 &&
+    f.choices.filter(aspect).length >= 2 &&
+    f.choices.every((v) => v.length <= 14)
+  )
+    return "Frames";
   if (f.choices?.length || f.kind === "boolean") return "Choices";
   if (f.kind === "number" || f.kind === "integer") return "Quantity";
   if (f.format === "date" || f.format === "time") return "Calendar";
@@ -67,14 +84,84 @@ export function controlName(f: Control) {
     return "Composer";
   return "Entry";
 }
-// The OpenUI program only contains component identifiers and field indexes.
-// Provider strings, file links and user input stay in typed React bindings.
-export function surface(fields: Control[]) {
-  return (
-    "root = Controls([" +
-    fields.map((f, i) => controlName(f) + '("' + i + '")').join(", ") +
-    "])"
+// An inferred layout can emphasize controls, never hide a required one or
+// change the index that binds each value to its provider parameter.
+export function composition(
+  fields: Control[],
+  requested?: Layout,
+  lead: number[] = [],
+) {
+  const chosen = [
+    ...new Set(
+      lead.filter((n) => Number.isInteger(n) && n >= 0 && n < fields.length),
+    ),
+  ].slice(0, 3);
+  const isEditor = (f: Control) => !!f.file || controlName(f) === "Composer";
+  // Keep large editors and uploads out of narrow parameter columns even if
+  // the planner proposed a compact form. Keep its order within each group.
+  const order = [
+    ...chosen,
+    ...fields.flatMap((_, i) => (chosen.includes(i) ? [] : [i])),
+  ];
+  const important = (i: number) =>
+    !fields[i].optional ||
+    fields[i].featured ||
+    chosen.includes(i) ||
+    durationScale(fields[i].key);
+  const editors = order.filter(
+    (i) => isEditor(fields[i]) && (important(i) || i === order[0]),
   );
+  const hero = editors.length
+    ? editors
+    : chosen.length
+      ? chosen
+      : order.slice(0, 1);
+  const side: number[] = [],
+    extra: number[] = [];
+  for (const i of order) {
+    if (hero.includes(i)) continue;
+    if (important(i)) side.push(i);
+    else extra.push(i);
+  }
+  // For a lone source/editor, surface a small set of direct adjustments.
+  // Never invent a default or implicitly enable a paid option.
+  if (editors.length === 1 && !side.length) {
+    const useful = extra.filter((i) =>
+      ["Choices", "Frames", "Quantity", "Swatches", "Calendar"].includes(
+        controlName(fields[i]),
+      ),
+    );
+    const frame = useful.find((i) => controlName(fields[i]) === "Frames");
+    if (frame !== undefined) side.push(frame);
+    for (const i of useful) {
+      if (side.length >= 2) break;
+      if (i !== frame) side.push(i);
+    }
+    for (const i of side) extra.splice(extra.indexOf(i), 1);
+  }
+  const layout =
+    editors.length && side.length
+      ? "canvas"
+      : requested && layouts.includes(requested)
+        ? requested
+        : hero.length + side.length >= 3
+          ? "grid"
+          : "focus";
+  return { layout, hero, side, extra, lead: chosen.length ? chosen : hero };
+}
+
+// Only a bounded layout enum and valid field indexes enter the OpenUI
+// program. Provider descriptions, links and inputs stay in React bindings.
+export function surface(fields: Control[], layout?: Layout, lead?: number[]) {
+  const plan = composition(fields, layout, lead);
+  const nodes = fields
+    .map((f, i) => controlName(f) + '("' + i + '")')
+    .join(", ");
+  const args =
+    layout || lead?.length
+      ? ', "' + plan.layout + '", "' + plan.lead.join(",") + '"'
+      : "";
+  return "root = Controls([" + nodes + "]" + args + ")";
 }
 export function decodeControl(f: Control, text: string): unknown {
   if (f.many)

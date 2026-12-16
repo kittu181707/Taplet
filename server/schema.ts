@@ -113,8 +113,9 @@ export const unsafeKey =
 export function checkData(value: unknown, depth = 0): void {
   if (depth > 8) throw new Problem("The proposed input is too deeply nested.");
   if (typeof value === "string") {
+    if (value.length > 32000)
+      throw new Problem("Use at most 32,000 characters per input.");
     if (
-      value.length > 1800 ||
       /(?:Bearer\s+\S{8}|\b\w+_live_\w{9}|\bsk-\w{10}|[\w.+-]+@[\w.-]+\.\w+|\b(?:file|ftp|data|javascript):|http:\/\/)/i.test(
         value,
       )
@@ -151,7 +152,7 @@ export function checkData(value: unknown, depth = 0): void {
 
 export function validateInput(d: Pick<Detail, "input">, input: ToolInput) {
   checkData(input);
-  if (JSON.stringify(input).length > 2800)
+  if (Buffer.byteLength(JSON.stringify(input)) > 64000)
     throw new Problem("Please shorten the proposed inputs.");
   for (const section of sections) {
     const definition = d.input[section];

@@ -32,11 +32,20 @@ import {
   Link2,
   X,
   SlidersHorizontal,
+  RotateCcw,
+  Search,
+  ArrowDown,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
   RefreshCw,
 } from "lucide-react";
 import {
   caption,
   controlName,
+  composition,
+  layouts,
+  aspect,
   decodeControl,
   encodeControl,
   inputLabel,
@@ -52,6 +61,7 @@ import {
 } from "@/lib/studio";
 import type { ToolInput, Quote, Result } from "@/lib/workspace";
 import { AudioDeck, Picture } from "./media";
+import { stageFile, uploadLimit } from "@/lib/upload";
 import { post } from "./use-flow";
 
 type FileItem = { file: File; src: string };
@@ -65,7 +75,11 @@ type Binding = {
 };
 const form = createContext<Binding[]>([]);
 const output = createContext<Asset[]>([]);
-const sourceImage = createContext<string | undefined>(undefined);
+type Handoff = (asset: Asset, index: number) => ReactNode;
+const handoff = createContext<Handoff | undefined>(undefined);
+const originalMedia = createContext<{ kind?: Control["file"]; url: string }>({
+  url: "",
+});
 // OpenUI registers components by schema identity. Give each control its own schema.
 const position = () => z.object({ index: z.string() });
 function useBinding(i: string) {
@@ -105,6 +119,31 @@ function Field({ field, children }: { field: Control; children: ReactNode }) {
     </Tag>
   );
 }
+function UploadArtwork({
+  kind,
+  icon: Icon,
+}: {
+  kind: Control["file"];
+  icon: typeof AudioLines;
+}) {
+  if (kind === "audio")
+    return (
+      <span className="ribbon" aria-hidden>
+        {Array.from({ length: 23 }, (_, i) => (
+          <i key={i} style={{ "--band": i } as React.CSSProperties} />
+        ))}
+      </span>
+    );
+  return (
+    <span className="fan" aria-hidden>
+      <i />
+      <i />
+      <i>
+        <Icon size={27} strokeWidth={1.65} />
+      </i>
+    </span>
+  );
+}
 function FileControl({
   field: f,
   value,
@@ -116,11 +155,11 @@ function FileControl({
   const [link, toggle] = useState(!!value);
   const [over, hover] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const limit = Math.min(4e6, f.maxBytes ?? 4e6);
+  const limit = Math.min(uploadLimit, f.maxBytes ?? uploadLimit);
   const accept =
     f.accept?.join(",") ??
     (f.file === "document"
-      ? ".pdf,.txt,.csv"
+      ? ".pdf,.txt,.csv,.md,.docx,.pptx,.xlsx"
       : f.file === "file"
         ? undefined
         : f.file + "/*");
@@ -140,7 +179,7 @@ function FileControl({
   }
   return (
     <Field field={f}>
-      <div className="file-box" data-over={over}>
+      <div className="file-box" data-kind={f.file} data-over={over}>
         <input
           hidden
           ref={input}
@@ -226,13 +265,7 @@ function FileControl({
             }}
             onClick={() => input.current?.click()}
           >
-            <span className="fan" aria-hidden>
-              <i />
-              <i />
-              <i>
-                <Icon size={27} strokeWidth={1.65} />
-              </i>
-            </span>
+            <UploadArtwork kind={f.file} icon={Icon} />
             <span>
               <b>
                 {over
@@ -260,6 +293,38 @@ function FileControl({
             {link ? "Choose a file instead" : "Use an HTTPS link"}
           </button>
         )}
+      </div>
+    </Field>
+  );
+}
+function FrameControl({ field: f, value, set }: Binding) {
+  return (
+    <Field field={f}>
+      <div className="studio-frames" role="group" aria-label={caption(f.key)}>
+        {f.choices?.map((option) => {
+          const ratio = aspect(option);
+          const w = ratio ? Math.max(4, Math.min(1, ratio) * 27) : 23;
+          const h = ratio ? Math.max(4, Math.min(1, 1 / ratio) * 27) : 23;
+          return (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={value === option}
+              onClick={() => set(f.optional && value === option ? "" : option)}
+            >
+              <span aria-hidden>
+                <i
+                  style={{
+                    width: w,
+                    height: h,
+                    borderStyle: ratio ? "solid" : "dashed",
+                  }}
+                />
+              </span>
+              {caption(option)}
+            </button>
+          );
+        })}
       </div>
     </Field>
   );
@@ -329,7 +394,18 @@ function QuantityControl({ field: f, value, set }: Binding) {
     );
   return (
     <Field field={f}>
-      <div className="studio-quantity">
+      <div
+        className="studio-quantity"
+        style={
+          range
+            ? ({
+                "--level":
+                  Math.max(0, Math.min(100, (100 * (n - min)) / (max - min))) +
+                  "%",
+              } as React.CSSProperties)
+            : undefined
+        }
+      >
         {range ? (
           <input
             type="range"
@@ -400,6 +476,9 @@ function EntryControl({ field: f, value, set }: Binding) {
           <textarea rows={4} {...attrs} />
           <div>
             <small>
+              <span className="word-count">
+                {value.match(/\S+/g)?.length ?? 0} words ·{" "}
+              </span>
               {Array.from(value).length}
               {f.maxLength ? " / " + f.maxLength : " characters"}
             </small>
@@ -510,6 +589,7 @@ function Structured(binding: Binding) {
 const widgets: Record<string, React.ComponentType<Binding>> = {
   Attachment: FileControl,
   Choices: ChoicesControl,
+  Frames: FrameControl,
   Quantity: QuantityControl,
   Composer: EntryControl,
   Entry: EntryControl,
@@ -529,21 +609,33 @@ const controls = Object.entries(widgets).map(([name, Widget]) =>
 
 const Controls = defineComponent({
   name: "Controls",
-  description: "Ordered input surface",
-  props: z.object({ children: z.array(z.any()) }),
+  description:
+    "Canvas with an input and settings rail, a compact parameter grid, or a focused vertical editor",
+  props: z.object({
+    children: z.array(z.any()),
+    layout: z.enum(layouts).optional(),
+    lead: z.string().optional(),
+  }),
   component: ({ props }) => {
     const render = useRenderNode(),
       bindings = useContext(form);
-    const main = bindings.map(
-      ({ field: f }, i) =>
-        !i || !f.optional || f.featured || durationScale(f.key),
+    const { layout, hero, side, extra } = composition(
+      bindings.map((b) => b.field),
+      props.layout,
+      props.lead?.split(",").map(Number),
     );
-    const primary = props.children.filter((_, i) => main[i]);
-    const more = props.children.filter((_, i) => !main[i]);
+    const controlsFor = (indexes: number[]) =>
+      render(indexes.map((i) => props.children[i]));
+    const split = layout === "canvas" && !!side.length;
     return (
-      <div className="studio-controls">
-        {render(primary)}
-        {!!more.length && (
+      <div className="studio-controls" data-layout={layout} data-split={split}>
+        <div className="studio-main">
+          <div className="studio-lead">{controlsFor(hero)}</div>
+          {side.length > 0 && (
+            <div className="studio-rail">{controlsFor(side)}</div>
+          )}
+        </div>
+        {!!extra.length && (
           <details
             className="extras"
             onToggle={(e) => {
@@ -555,10 +647,10 @@ const Controls = defineComponent({
           >
             <summary>
               <SlidersHorizontal size={14} />
-              More options · {more.length}
+              More options · {extra.length}
               <ChevronDown size={14} />
             </summary>
-            <div className="optional-fields">{render(more)}</div>
+            <div className="optional-fields">{controlsFor(extra)}</div>
           </details>
         )}
       </div>
@@ -612,9 +704,15 @@ export function StudioForm({
   const invalidDuration = useRef(new Set<number>());
   const [error, fail] = useState("");
   const [uploading, start] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const transfer = useRef<AbortController | undefined>(undefined);
+  const totalBytes = Object.values(files)
+    .flat()
+    .reduce((sum, f) => sum + f.file.size, 0);
   useEffect(() => {
     const set = previews.current;
     return () => {
+      transfer.current?.abort();
       for (const u of set) URL.revokeObjectURL(u);
     };
   }, []);
@@ -625,7 +723,7 @@ export function StudioForm({
     set: (s: string) => change((prev) => prev.map((v, k) => (k === i ? s : v))),
     attach: (selected: File[]) => {
       fail("");
-      const limit = Math.min(4e6, field.maxBytes ?? 4e6);
+      const limit = Math.min(uploadLimit, field.maxBytes ?? uploadLimit);
       if (selected.length > (field.many ? (field.maxItems ?? Infinity) : 1)) {
         fail("Choose up to " + (field.many ? field.maxItems : 1) + " file(s).");
         return;
@@ -723,6 +821,9 @@ export function StudioForm({
       return;
     }
     fail("");
+    const controller = new AbortController();
+    transfer.current = controller;
+    setProgress(0);
     start(true);
     try {
       const data: ToolInput = {};
@@ -760,24 +861,38 @@ export function StudioForm({
             ? durationInput(f, value)
             : value;
       }
+      let sent = 0;
       for (const [i, f] of fields.entries()) {
         if (!files[i]) continue;
         const urls: string[] = [];
         for (const file of files[i]) {
-          const r = await fetch("/api/upload", {
-            method: "POST",
-            body: file.file,
-          });
-          const info = await r.json();
-          if (!r.ok || !info.url) throw Error(info.error || "Upload failed.");
-          urls.push(info.url);
+          const url = await stageFile(
+            file.file,
+            controller.signal,
+            (done, total) => {
+              const uploaded = Math.min(done, total);
+              setProgress(
+                Math.min(
+                  99,
+                  Math.floor(((sent + uploaded) * 100) / totalBytes),
+                ),
+              );
+            },
+          );
+          controller.signal.throwIfAborted();
+          sent += file.file.size;
+          urls.push(url);
         }
         (data[f.section] ??= {})[f.key] = f.many ? urls : urls[0];
       }
       onReview(data);
     } catch (e) {
-      fail(e instanceof Error ? e.message : "Check the fields and try again.");
+      if (!controller.signal.aborted)
+        fail(
+          e instanceof Error ? e.message : "Check the fields and try again.",
+        );
     } finally {
+      transfer.current = undefined;
       start(false);
     }
   }
@@ -792,12 +907,21 @@ export function StudioForm({
           />
         </form.Provider>
       </fieldset>
-      {Object.keys(files).length > 0 && (
-        <small>
-          Review uploads your file to Monid for one hour. Only upload files you
-          may share with {studio.provider}.
-        </small>
-      )}
+      {totalBytes > 0 &&
+        (uploading ? (
+          <div className="uploading">
+            <progress aria-label="Upload progress" value={progress} max={100} />
+            <small>{progress}%</small>
+            <button type="button" onClick={() => transfer.current?.abort()}>
+              Cancel upload
+            </button>
+          </div>
+        ) : (
+          <small>
+            Requesting a quote stores your file on Monid for one hour. Approve
+            to send it to {studio.provider}.
+          </small>
+        ))}
       {error && <p role="alert">{error}</p>}
       <button
         type="button"
@@ -808,7 +932,7 @@ export function StudioForm({
         {uploading ? (
           <>
             <LoaderCircle size={16} />
-            Preparing…
+            {totalBytes > 0 ? "Uploading…" : "Preparing…"}
           </>
         ) : (
           <>
@@ -820,27 +944,122 @@ export function StudioForm({
   );
 }
 
-function Player({ asset }: { asset: Asset }) {
-  const before = useContext(sourceImage);
+function Player({ asset, index }: { asset: Asset; index: number }) {
+  const original = useContext(originalMedia);
+  const before = original.kind === asset.kind ? original.url : undefined;
+  const next = useContext(handoff);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const [query, find] = useState("");
+  const [match, select] = useState(0);
+  const [failed, fail] = useState(false);
   const [copied, setCopied] = useState(false);
   const [text, edit] = useState(asset.text ?? "");
-  if (asset.kind === "text")
+  if (asset.kind === "text") {
+    const count = query ? text.split(query).length - 1 : 0;
+    const words = text.match(/\S+/g)?.length ?? 0;
+    function go(i: number) {
+      if (!count || !editor.current) return;
+      const target = (i + count) % count;
+      const offset = text.split(query, target + 1).join(query).length;
+      select(target);
+      editor.current.focus();
+      editor.current.setSelectionRange(offset, offset + query.length);
+    }
     return (
-      <div className="asset">
+      <div className="asset text-asset">
+        <div className="editor-tools">
+          <div className="text-find">
+            <Search size={14} />
+            <input
+              type="search"
+              aria-label="Find in result"
+              placeholder="Find text"
+              value={query}
+              onChange={(e) => {
+                find(e.target.value);
+                select(-1);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  go(
+                    e.shiftKey
+                      ? match < 0
+                        ? count - 1
+                        : match - 1
+                      : match + 1,
+                  );
+                }
+                if (e.key === "Escape") find("");
+              }}
+            />
+            {query && (
+              <small role="status">
+                {Math.max(0, match + 1)} / {count}
+              </small>
+            )}
+          </div>
+          {query && (
+            <>
+              <button
+                type="button"
+                aria-label="Previous match"
+                disabled={!count}
+                onClick={() => go(match < 0 ? count - 1 : match - 1)}
+              >
+                <ArrowUp size={15} />
+              </button>
+              <button
+                type="button"
+                aria-label="Next match"
+                disabled={!count}
+                onClick={() => go(match + 1)}
+              >
+                <ArrowDown size={15} />
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            aria-label="Restore original text"
+            title="Restore original text"
+            disabled={text === asset.text}
+            onClick={() => {
+              edit(asset.text ?? "");
+              select(-1);
+              find("");
+            }}
+          >
+            <RotateCcw size={15} />
+          </button>
+        </div>
         <textarea
+          ref={editor}
           aria-label="Editable result"
-          rows={9}
+          rows={Math.min(
+            14,
+            Math.max(5, text.split("\n").length, Math.ceil(text.length / 80)),
+          )}
           value={text}
-          onChange={(e) => edit(e.target.value)}
+          onChange={(e) => {
+            edit(e.target.value);
+            select(-1);
+          }}
         />
+        <small>
+          {words} {words === 1 ? "word" : "words"} · {Array.from(text).length}{" "}
+          characters
+        </small>
         <div className="file-row">
           <button
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(text);
+                fail(false);
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1500);
               } catch {
+                fail(true);
                 setCopied(false);
               }
             }}
@@ -864,8 +1083,15 @@ function Player({ asset }: { asset: Asset }) {
             Save text
           </button>
         </div>
+        {failed && (
+          <small role="alert">
+            Clipboard unavailable. Select the text to copy it manually.
+          </small>
+        )}
+        {next?.({ ...asset, text }, index)}
       </div>
     );
+  }
   if (!asset.url) return null;
   return (
     <div className="asset">
@@ -897,6 +1123,13 @@ function Player({ asset }: { asset: Asset }) {
           label="Result"
           original={before}
         />
+      ) : asset.kind === "audio" ? (
+        <AudioDeck
+          key={asset.url}
+          src={asset.url}
+          label="Result"
+          original={before}
+        />
       ) : (
         player(asset.kind, asset.url, "Result")
       )}
@@ -915,6 +1148,7 @@ function Player({ asset }: { asset: Asset }) {
         {asset.url.startsWith("data:") ? "Download" : "Open or download"}{" "}
         {asset.kind}
       </a>
+      {next?.(asset, index)}
     </div>
   );
 }
@@ -924,16 +1158,77 @@ const preview = (name: string) =>
     description: "Preview and save " + name,
     props: position(),
     component: ({ props }) => (
-      <Player asset={useContext(output)[Number(props.index)]} />
+      <Player
+        asset={useContext(output)[Number(props.index)]}
+        index={Number(props.index)}
+      />
     ),
   });
 const Results = defineComponent({
   name: "Outputs",
   description: "Provider results",
   props: z.object({ children: z.array(z.any()) }),
-  component: ({ props }) => (
-    <div className="outputs">{useRenderNode()(props.children)}</div>
-  ),
+  component: ({ props }) => {
+    const render = useRenderNode(),
+      assets = useContext(output);
+    const [active, pick] = useState(0);
+    const gallery =
+      assets.length > 1 && assets.every((a) => a.kind === "image");
+    const current = Math.min(active, assets.length - 1);
+    return (
+      <div className="outputs">
+        {gallery && (
+          <div
+            className="gallery-strip"
+            role="group"
+            aria-label="Generated images"
+          >
+            <button
+              type="button"
+              aria-label="Previous image"
+              disabled={current === 0}
+              onClick={() => pick(current - 1)}
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <div>
+              {assets.map((asset, i) => (
+                <button
+                  key={i}
+                  aria-label={"Image " + (i + 1)}
+                  aria-pressed={i === current}
+                  onClick={() => pick(i)}
+                >
+                  <img
+                    alt=""
+                    src={asset.url}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                  />
+                </button>
+              ))}
+            </div>
+            <small>
+              {current + 1} / {assets.length}
+            </small>
+            <button
+              type="button"
+              aria-label="Next image"
+              disabled={current === assets.length - 1}
+              onClick={() => pick(current + 1)}
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        )}
+        {gallery ? (
+          <div key={current}>{render(props.children[current])}</div>
+        ) : (
+          render(props.children)
+        )}
+      </div>
+    );
+  },
 });
 const players = createLibrary({
   components: [Results, ...Object.values(kinds).map(preview)],
@@ -942,9 +1237,11 @@ const players = createLibrary({
 export function StudioResults({
   quote,
   result,
+  renderHandoff,
 }: {
   quote: Quote;
   result: Result;
+  renderHandoff?: Handoff;
 }) {
   const [files, setFiles] = useState(result.assets!);
   const [status, set] = useState("");
@@ -975,7 +1272,11 @@ export function StudioResults({
   return (
     <div className="studio studio-results">
       {original &&
-        (original.file === "audio" || original.file === "video") &&
+        (original.file === "audio" ||
+          original.file === "video" ||
+          original.file === "image") &&
+        (original.file === "video" ||
+          !files.some((a) => a.kind === original.file)) &&
         src.startsWith("https://") && (
           <details>
             <summary>Compare with original</summary>
@@ -983,17 +1284,22 @@ export function StudioResults({
             <small>Temporary uploads expire after an hour.</small>
           </details>
         )}
-      <sourceImage.Provider
-        value={
-          original?.file === "image" && src.startsWith("https://")
-            ? src
-            : undefined
-        }
-      >
-        <output.Provider value={files}>
-          <Renderer library={players} response={program} isStreaming={false} />
-        </output.Provider>
-      </sourceImage.Provider>
+      <handoff.Provider value={renderHandoff}>
+        <originalMedia.Provider
+          value={{
+            kind: original?.file,
+            url: src.startsWith("https://") ? src : "",
+          }}
+        >
+          <output.Provider value={files}>
+            <Renderer
+              library={players}
+              response={program}
+              isStreaming={false}
+            />
+          </output.Provider>
+        </originalMedia.Provider>
+      </handoff.Provider>
       {result.receiptId && files.some((f) => f.url?.startsWith("https://")) && (
         <div className="file-row">
           <small>Download before the provider removes the file.</small>

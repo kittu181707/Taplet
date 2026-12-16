@@ -889,3 +889,439 @@
     max-height: calc(100svh - 502px);
   }
 }
+/* OpenUI compositions adapt to their container, including the saved-app sheet. */
+.studio fieldset {
+  container: instrument / inline-size;
+}
+.studio-main,
+.studio-lead,
+.studio-rail {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  align-content: start;
+}
+.studio-controls[data-layout="focus"] .studio-main {
+  gap: 18px;
+}
+.studio-controls[data-layout="focus"] .studio-lead .writing textarea {
+  min-height: 114px;
+}
+.studio-controls[data-layout="grid"] :is(.studio-lead, .studio-rail) {
+  display: contents;
+}
+.studio-controls[data-layout="grid"] .studio-main {
+  grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
+  align-items: start;
+}
+.studio-controls[data-layout="grid"]
+  .studio-main
+  > [class^="studio-"]
+  > .studio-field:is(
+    [data-control="Composer"],
+    [data-control="Group"],
+    [data-control="Attachment"],
+    [data-control="Collection"],
+    [data-control="Frames"]
+  ) {
+  grid-column: 1/-1;
+}
+.studio-controls .studio-field {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.studio-controls[data-layout="canvas"] .studio-lead .file-box {
+  background:
+    radial-gradient(ellipse at 50% -10%, var(--tint), transparent 82%),
+    #05050790;
+  isolation: isolate;
+  position: relative;
+}
+.studio-lead [data-kind="image"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(#fff2 0.8px, transparent 1px) 0 0 / 11px 11px;
+  mask-image: linear-gradient(black, transparent 82%);
+  pointer-events: none;
+}
+.studio-lead [data-kind="image"] .fan {
+  width: 59px;
+  height: 49px;
+}
+.studio-lead [data-kind="video"] .fan i:last-child {
+  border-top: 4px dashed #121212;
+  border-bottom: 4px dashed #121212;
+}
+.studio-lead [data-kind="audio"] .file-drop {
+  gap: 22px;
+  padding-inline: 14px;
+}
+.studio-lead [data-kind="audio"] .scrub {
+  height: 58px;
+}
+.studio-lead .writing textarea {
+  resize: vertical;
+  min-height: 130px;
+  font-size: 16px;
+  line-height: 1.5;
+  padding: 16px;
+}
+.studio-lead .writing > div {
+  border-top: 1px solid var(--line);
+  margin-inline: 12px;
+  padding: 7px 3px 0;
+}
+.studio-rail
+  > .studio-field[data-control="Choices"]:has(
+    .studio-pills button:nth-child(2):last-child
+  ) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.studio-rail .studio-pills:has(button:nth-child(2):last-child) {
+  min-width: 125px;
+}
+.studio .studio-quantity input[type="range"] {
+  appearance: none;
+  cursor: pointer;
+  background: linear-gradient(
+      to right,
+      var(--accent) var(--level),
+      #ffffff25 var(--level)
+    )
+    left center / 100% 4px no-repeat;
+  height: 30px;
+  min-width: 0;
+  width: 0;
+}
+.studio .studio-quantity input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: linear-gradient(white, #ddd);
+  box-shadow: 0 1px 4px #000a;
+  transition: transform 0.18s var(--ease);
+}
+.studio .studio-quantity input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.studio .studio-frames {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(67px, 100%), 1fr));
+  gap: 6px;
+}
+.studio .studio-frames button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: #ffffff06;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
+  min-height: 70px;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.22s var(--ease);
+}
+.studio-frames button > span {
+  display: grid;
+  place-items: center;
+  height: 28px;
+}
+.studio-frames i {
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  background: #ffffff08;
+  transition:
+    transform 0.35s var(--ease),
+    background 0.3s;
+}
+.studio .studio-frames button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--focus);
+}
+.studio-frames button[aria-pressed="true"] i {
+  background: var(--focus);
+}
+.studio-frames button:hover i {
+  transform: scale(1.08);
+}
+@media (min-width: 805px) {
+  .session .guided.instrument:has(.studio-controls[data-split="true"]) {
+    width: min(826px, 100%);
+    max-width: 826px;
+  }
+  .instrument .studio:has(.studio-controls[data-split="true"]) {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .instrument
+    .studio:has(.studio-controls[data-split="true"])
+    > :is(fieldset, p) {
+    grid-column: 1/-1;
+  }
+  .instrument .studio:has(.studio-controls[data-split="true"]) > .primary {
+    grid-column: 2;
+    min-width: 210px;
+    width: auto;
+  }
+}
+@container instrument (min-width:660px) {
+  .studio-controls[data-split="true"] .studio-main {
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
+  .studio-controls[data-split="true"] .studio-rail {
+    background: #06060b30;
+    border: 1px solid var(--line);
+    padding: 15px;
+    border-radius: 18px;
+  }
+  .studio-controls[data-split="true"] .studio-lead .file-drop {
+    min-height: 154px;
+    flex-direction: column;
+    gap: 16px;
+    justify-content: center;
+    position: relative;
+    text-align: center;
+  }
+  .studio-controls[data-split="true"] .studio-lead .file-drop > svg {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+  }
+  .studio-controls[data-split="true"] .studio-lead .writing textarea {
+    min-height: 168px;
+  }
+  .studio-controls[data-split="true"] .studio-lead .scrub {
+    height: 74px;
+  }
+  .studio-controls .optional-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .studio-controls
+    .optional-fields
+    > .studio-field:is(
+      [data-control="Group"],
+      [data-control="Attachment"],
+      [data-control="Collection"],
+      [data-control="Frames"],
+      [data-control="Composer"]
+    ) {
+    grid-column: 1/-1;
+  }
+}
+@container instrument (max-width:355px) {
+  .studio .file-box .file-drop {
+    gap: 24px;
+    padding: 11px 5px 11px 20px;
+  }
+  .studio .file-box[data-kind="audio"] .file-drop {
+    padding-inline: 5px;
+    gap: 12px;
+  }
+  .studio .file-drop > svg {
+    display: none;
+  }
+  .studio .file-drop .fan {
+    width: 38px;
+    height: 47px;
+  }
+  .studio .file-drop .ribbon {
+    width: 62px;
+  }
+  .studio .writing .word-count {
+    display: none;
+  }
+}
+.studio .ribbon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 100px;
+  height: 58px;
+  filter: drop-shadow(0 4px 18px var(--focus));
+  flex: none;
+}
+.ribbon i {
+  flex: 1;
+  height: calc(55% + 43% * cos(var(--band) * 0.71rad));
+  border-radius: 99px;
+  background: linear-gradient(
+    165deg,
+    white,
+    color-mix(in srgb, var(--accent) 65%, #7ed6ff) 40%,
+    var(--app-color)
+  );
+  box-shadow: inset 1px 0 #ffffff40;
+  transform: scaleY(0.76);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studio .ribbon i {
+    animation: band-intro 0.68s var(--ease) calc(var(--band) * 20ms) backwards;
+  }
+  .studio .file-drop:is(:hover, :focus-visible) .ribbon i,
+  .studio [data-over="true"] .ribbon i {
+    animation: band-dance 1s ease-in-out calc(var(--band) * -60ms) infinite
+      alternate;
+  }
+  .studio .peaks i {
+    animation: band-intro 0.5s var(--ease) backwards;
+  }
+  .studio .file-preview,
+  .studio .studio-group .group-row {
+    animation: unpack 0.37s var(--ease) backwards;
+  }
+}
+@keyframes band-intro {
+  from {
+    opacity: 0;
+    transform: scaleY(0.05);
+  }
+}
+@keyframes band-dance {
+  from {
+    transform: scaleY(0.35);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.studio .editor-tools,
+.text-find,
+.track-switch,
+.gallery-strip,
+.gallery-strip > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.text-find {
+  flex: 1;
+  color: var(--muted);
+}
+.text-find small,
+.gallery-strip small {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.studio .text-find input[type="search"] {
+  border: 0;
+  background: none;
+  flex: 1;
+  width: 0;
+  padding: 7px;
+  min-width: 0;
+  font-size: 13px;
+}
+.studio .editor-tools button,
+.studio .gallery-strip button {
+  height: 32px;
+  width: 32px;
+  flex: none;
+  background: #ffffff0d;
+  border-radius: 10px;
+}
+.studio .editor-tools button:disabled,
+.studio .gallery-strip button:disabled {
+  opacity: 0.4;
+}
+.studio .text-asset textarea {
+  line-height: 1.65;
+}
+.studio .text-asset .file-row {
+  justify-content: flex-end;
+}
+.studio .track-switch {
+  background: #09090b88;
+  border-radius: 13px;
+  padding: 4px;
+  justify-self: center;
+}
+.studio .track-switch button {
+  min-width: 95px;
+  min-height: 32px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  transition:
+    background 0.27s var(--ease),
+    color 0.27s;
+}
+.studio .track-switch button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #101013;
+  font-weight: 600;
+}
+.gallery-strip {
+  justify-content: center;
+  gap: 12px;
+}
+.gallery-strip > div {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  flex-shrink: 1;
+}
+.studio .gallery-strip > div button {
+  width: 46px;
+  height: 46px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  overflow: hidden;
+  padding: 2px;
+}
+.studio .gallery-strip button img {
+  border-radius: 8px;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.studio .gallery-strip button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.studio .uploading {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.studio .uploading progress {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.studio .uploading small {
+  font-variant-numeric: tabular-nums;
+}
+.studio .uploading button {
+  color: var(--accent);
+  font-size: 12px;
+  min-height: 36px;
+}
+.studio .uploading + .primary svg {
+  animation: upload-spin 1s linear infinite;
+}
+@keyframes upload-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

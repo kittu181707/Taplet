@@ -303,3 +303,36 @@ export function validateView(
     repaired: false,
   };
 }
+
+// Preserve one explicit total across the planning and presentation calls.
+// Leave ranges, mixed units and per-item filters to the planner.
+export function durationBudget(text: string, proposed: number | null) {
+  if (
+    !/\b(?:hours?|hrs?|minutes?|mins?|duration|time limit)\b|\d\s*[hm]\b/i.test(
+      text,
+    )
+  )
+    return null;
+  const amounts = [
+    ...text.matchAll(
+      /\b(\d+(?:\.\d+)?)\s*[- ]?\s*(minutes?|mins?|hours?|hrs?)\b/gi,
+    ),
+  ];
+  if (
+    amounts.length !== 1 ||
+    /\b(each|per item|per video)\b|\d\s*(?:[-–]|to)\s*\d/i.test(text)
+  )
+    return proposed;
+  if (
+    !proposed &&
+    !/\b(fit|total|watch|watchlist|listen|playback|playlist|budget)\b/i.test(
+      text,
+    )
+  )
+    return proposed;
+  const [, amount, unit] = amounts[0];
+  const minutes = Number(amount) * (/^h/i.test(unit) ? 60 : 1);
+  return Number.isInteger(minutes) && minutes > 0 && minutes <= 720
+    ? minutes
+    : proposed;
+}

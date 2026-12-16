@@ -58,3 +58,62 @@ test("only transient gateway failures retry on a second model", async (t) => {
   assert.deepEqual(await use(), { ok: true });
   assert.equal(calls.length, 2);
 });
+test("planner isolates quotas, ignores malformed plans and never routes execution", async (t) => {
+  const names = ["NEBIUS", "GEMINI", "GROQ", "THESYS"];
+  const hosts = [
+    "api.tokenfactory.nebius.com",
+    "generativelanguage.googleapis.com",
+    "api.groq.com",
+    "api.thesys.dev",
+  ];
+  const before = names.map((n) => process.env[n + "_API_KEY"]);
+  names.forEach((n) => (process.env[n + "_API_KEY"] = n + "-fixture"));
+  t.after(() =>
+    names.forEach((n, i) => {
+      if (before[i] === undefined) delete process.env[n + "_API_KEY"];
+      else process.env[n + "_API_KEY"] = before[i];
+    }),
+  );
+  const calls: { host: string; token: string | null; path: string }[] = [];
+  let over = true;
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const { host, pathname: path } = new URL(url);
+    calls.push({
+      host,
+      token: new Headers(init.headers).get("authorization"),
+      path,
+    });
+    if (host === hosts[0] && over)
+      return new Response(null, {
+        status: 429,
+        headers: { "retry-after": "90" },
+      });
+    if (host === hosts[1])
+      return Response.json({
+        choices: [{ message: { content: '{"unsafe":123}' } }],
+      });
+    return Response.json({
+      choices: [{ message: { content: JSON.stringify({ answer: host }) } }],
+    });
+  });
+  const now = Date.now();
+  t.mock.timers.enable({ apis: ["Date"], now });
+  const get = (q: string) =>
+    model("select a tool", { q }, z.object({ answer: z.string() }));
+  assert.equal((await get("a")).answer, hosts[2]);
+  over = false;
+  assert.equal((await get("b")).answer, hosts[2]);
+  t.mock.timers.tick(91000);
+  assert.equal((await get("c")).answer, hosts[0]);
+  assert.deepEqual(
+    calls.map((c) => c.host),
+    [hosts[0], hosts[1], hosts[2], hosts[1], hosts[2], hosts[0]],
+  );
+  for (const c of calls) {
+    assert.ok(c.path.endsWith("/chat/completions"));
+    assert.equal(
+      c.token,
+      "Bearer " + names[hosts.indexOf(c.host)] + "-fixture",
+    );
+  }
+});

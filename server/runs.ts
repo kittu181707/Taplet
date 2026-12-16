@@ -184,10 +184,19 @@ export async function continueFrom(
   selection?: Selection,
 ) {
   const parent = await runs.parent(session, id, rowId);
-  const library = saved
+  const library = await continuationLibrary(session, id, parent.step, saved);
+  return plan(request, session, budget, parent, library, selection);
+}
+export async function continuationLibrary(
+  session: string,
+  id: string,
+  step: number,
+  saved?: Pick<VersionRef, "appId" | "version">,
+) {
+  return saved
     ? await shared(directory, (db) => {
         const source = readVersion(db, session, saved.appId, saved.version);
-        if (source.steps[parent.step - 1]?.id !== id) throw unavailable();
+        if (source.steps[step - 1]?.id !== id) throw unavailable();
         return {
           appId: source.appId,
           from: source.version,
@@ -195,5 +204,4 @@ export async function continueFrom(
         };
       })
     : undefined;
-  return plan(request, session, budget, parent, library, selection);
 }

@@ -13,8 +13,8 @@ import {
 } from "@/server/library";
 import { z } from "zod";
 import { assets } from "@/server/assets";
-import { designGuide, presentation } from "@/server/presentation";
-import { findStudios } from "@/server/studio";
+import { presentation } from "@/server/presentation";
+import { catalogQuery, dataGuide, recommend } from "@/server/discovery";
 import {
   model,
   plan,
@@ -25,27 +25,18 @@ import {
 } from "@/server/engine";
 import { values } from "@/server/schema";
 import { GatewayUnavailable, RateLimited } from "@/server/gateway";
-import { runs, continueFrom, PollInterrupted } from "@/server/runs";
+import { handoffTicket } from "@/server/handoff";
+import {
+  continuationLibrary,
+  runs,
+  continueFrom,
+  PollInterrupted,
+} from "@/server/runs";
 import { compose, readView } from "@/server/views";
 import { funded, Unconfirmed } from "@/server/billing";
 import { Problem } from "@/server/contracts";
 import { deployed, trustedOrigin } from "@/server/access";
 
-function merge(
-  creative?: import("@/lib/workspace").Guide,
-  normal?: import("@/lib/workspace").Guide,
-) {
-  const options = [...(creative?.options ?? []), ...(normal?.options ?? [])];
-  return {
-    choose: true,
-    options: options.filter(
-      (o, i) =>
-        options.findIndex(
-          (v) => v.name === o.name && v.summary === o.summary,
-        ) === i,
-    ),
-  };
-}
 export const runtime = "nodejs";
 export const maxDuration = 300;
 const budget = z
@@ -82,6 +73,23 @@ const body = z.discriminatedUnion("action", [
     .strict(),
   saveRequest,
   reprice,
+  z
+    .object({
+      action: z.literal("handoff"),
+      parent: z.uuid(),
+      saved: reference.optional(),
+      budget,
+      goal: z.string().trim().min(3).max(500),
+      selection: selection.unwrap(),
+      transfer: z
+        .object({
+          index: z.number().int().min(0).max(19),
+          section: z.enum(["body", "queryParams"]),
+          field: z.string().min(1).max(90),
+        })
+        .strict(),
+    })
+    .strict(),
   z.object({ action: z.literal("list") }).strict(),
   z.object({ action: z.literal("open"), ref: reference }).strict(),
   z.object({ action: z.literal("delete"), ref: reference }).strict(),
@@ -119,7 +127,7 @@ const body = z.discriminatedUnion("action", [
     .object({
       action: z.literal("approve"),
       approvedPrice: z.number().nonnegative().optional(),
-      token: z.string().max(26000),
+      token: z.string().max(128000),
     })
     .strict(),
 ]);
@@ -164,14 +172,13 @@ export async function POST(request: NextRequest) {
       const parent = data.origin
         ? await runs.parent(session, data.origin.parent, data.origin.row)
         : undefined;
-      if (parent) return success(await guide(data.query, data.budget, parent));
-      const [normal, creative] = await Promise.all([
-        guide(data.query, data.budget).catch(() => undefined),
-        findStudios(data.query, data.budget, monid).catch(() => undefined),
-      ]);
-      if (!normal && !creative)
-        throw new Problem("Monid search is unavailable. Please retry.");
-      return success(merge(creative, normal));
+      if (parent)
+        return success(
+          dataGuide(data.query, await guide(data.query, data.budget, parent)),
+        );
+      return success(
+        await recommend(data.query, data.budget, monid, model, guide),
+      );
     }
     if (data.action === "list") return success(await listApps(session));
     if (data.action === "save") return success(await saveApp(session, data));
@@ -189,6 +196,30 @@ export async function POST(request: NextRequest) {
           "Couldn’t validate a new layout. Your current view is unchanged.",
         );
       return reply(view);
+    }
+    if (data.action === "handoff") {
+      const { ticket: parent, result } = await runs.completed(
+        session,
+        data.parent,
+      );
+      const library = await continuationLibrary(
+        session,
+        parent.id,
+        parent.step,
+        data.saved,
+      );
+      const ticket = await handoffTicket(
+        parent,
+        result.assets?.[data.transfer.index],
+        data.transfer,
+        data.selection,
+        data.goal,
+        data.budget,
+        monid,
+      );
+      return success(
+        await funded(await bindDraft(session, { ...ticket, library })),
+      );
     }
     if (data.action === "next") {
       const quote = await continueFrom(
@@ -242,16 +273,22 @@ export async function POST(request: NextRequest) {
       return success(await runs.run(session, ticket.id, ticket));
     }
     if (!data.selection) {
-      const search = data.goal.slice(0, 120);
-      const choices = await findStudios(search, data.budget, monid, true).catch(
-        () => undefined,
-      );
-      if (choices?.options.length) {
-        const tools = await designGuide(search, choices, model);
-        if (!tools.choose) return success({ tools, query: search });
-        const normal = await guide(search, data.budget).catch(() => undefined);
-        return success({ tools: merge(tools, normal), query: search });
-      }
+      const compare =
+        /\b(?:tools?|providers?|services?|alternatives?|options?)\b/i.test(
+          data.goal,
+        ) &&
+        /\b(?:show|compare|recommend|suggest|choose|options?|alternatives?|best|top)\b/i.test(
+          data.goal,
+        );
+      const tools = await recommend(
+        data.goal,
+        data.budget,
+        monid,
+        model,
+        compare ? guide : undefined,
+      ).catch(() => undefined);
+      if (tools?.options.length)
+        return success({ tools, query: catalogQuery(data.goal) });
     }
     return success(
       await funded(
@@ -269,10 +306,14 @@ export async function POST(request: NextRequest) {
     if (error instanceof GatewayUnavailable || error instanceof RateLimited) {
       // Preserve the task and show live candidates directly during model outages.
       if (data.action === "plan" && !data.selection) {
-        const query = data.goal.slice(0, 120);
+        const query = catalogQuery(data.goal);
         const tools = await guide(query, data.budget).catch(() => undefined);
         if (tools?.options.length)
-          return success({ guided: true, query, tools });
+          return success({
+            guided: true,
+            query,
+            tools: dataGuide(query, tools),
+          });
       }
       return reply({ error: error.message, guided: true }, 503);
     }

@@ -1,3 +1,4 @@
+import { durationBudget } from "../lib/layout";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { z } from "zod";
@@ -149,4 +150,14 @@ test("OpenUI can bind shortlist buttons only to meaningful sortable data", async
   assert.throws(() => validateView(program.replace("f3", "f4"), data, null));
   assert.throws(() => validateView(program.replace("f3", "f3,f6"), data, null));
   assert.match(fallback(data).program, /QuickPicks/);
+});
+test("explicit playback totals override inferred counts without treating ranges as budgets", () => {
+  assert.equal(durationBudget("watch within 35 minutes", 5), 35);
+  assert.equal(durationBudget("show comments on a video", 3), null);
+  assert.equal(durationBudget("Fit this into 2 hours", null), 120);
+  assert.equal(
+    durationBudget("compare values from 3 to 20 minutes", null),
+    null,
+  );
+  assert.equal(durationBudget("each video lasts 5 minutes", null), null);
 });

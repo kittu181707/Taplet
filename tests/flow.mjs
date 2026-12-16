@@ -151,7 +151,7 @@ try {
   await next();
   await approve();
   await page.locator('[data-step="3"] aside').waitFor();
-  assert.equal(await page.locator(".handoff:visible").count(), 0);
+  assert.equal(await page.locator(".handoff:visible").count(), 1);
   await page.reload();
   await page.locator('[data-step="3"] aside').waitFor();
   assert.match(

@@ -1,0 +1,141 @@
+.session .guided.picker {
+  width: min(650px, 100%);
+  padding: 22px;
+}
+.picker .tool-actions .subtle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.guided.picker h2 {
+  letter-spacing: -0.04em;
+  margin: 8px 0 14px;
+  font-size: 24px;
+}
+.guided.picker form {
+  margin: 0 0 16px;
+}
+.guided.picker form input {
+  font-size: 14px;
+}
+.guided.picker .match-card {
+  --accent: color-mix(in srgb, var(--match), white 63%);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid #ffffff1f;
+  background:
+    radial-gradient(
+      ellipse at 0 0,
+      color-mix(in srgb, var(--match) 15%, transparent),
+      transparent 74%
+    ),
+    #111114;
+  box-shadow:
+    inset 0 1px #ffffff0c,
+    0 4px 14px #0002;
+  padding: 16px 42px 16px 15px;
+  margin-top: 9px;
+  min-width: 0;
+  transition:
+    transform 0.28s var(--ease),
+    border-color 0.22s,
+    box-shadow 0.25s;
+}
+.guided.picker .match-card .app-mark {
+  font-size: 42px;
+  transition: transform 0.42s cubic-bezier(0.18, 0.89, 0.31, 1.42);
+}
+.guided.picker .match-card:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  border-color: color-mix(in srgb, var(--accent) 54%, transparent);
+  box-shadow:
+    inset 0 1px #ffffff12,
+    0 6px 18px #0003;
+}
+.guided.picker .match-card:is(:hover, :focus-visible) .app-mark {
+  transform: translateY(-3px) rotate(-7deg) scale(1.08);
+}
+.guided.picker .match-card:active {
+  transform: scale(0.985);
+}
+.guided.picker .match-card > svg {
+  color: var(--accent);
+  right: 14px;
+}
+.guided.picker .match-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.guided.picker .match-body strong {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+.guided.picker .match-source {
+  font-size: 11px;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+  font-weight: 590;
+}
+.guided.picker .match-source em {
+  font: inherit;
+  font-size: 10px;
+  background: color-mix(in srgb, var(--match) 23%, #161619);
+  padding: 3px 7px;
+  border-radius: 12px;
+}
+.guided.picker .match-source span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.guided.picker .match-card .match-body small {
+  margin-top: 0;
+  font-size: 12px;
+  font-weight: 440;
+}
+.guided.picker .match-rate {
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 630;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  max-width: 140px;
+  text-wrap: balance;
+}
+@media (max-width: 610px) {
+  .session .guided.picker {
+    padding: 16px;
+  }
+  .guided.picker .match-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 7px 12px;
+    padding: 14px 30px 14px 12px;
+  }
+  .guided.picker .match-card .app-mark {
+    font-size: 34px;
+    align-self: start;
+  }
+  .guided.picker .match-rate {
+    grid-column: 2;
+    text-align: left;
+    max-width: none;
+  }
+  .guided.picker .match-card > svg {
+    right: 9px;
+  }
+  .guided.picker .match-card .match-body small {
+    -webkit-line-clamp: 1;
+  }
+  .guided.picker form input {
+    font-size: 16px;
+  }
+}

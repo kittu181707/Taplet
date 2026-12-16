@@ -183,3 +183,172 @@
     flex: 1 1 130px;
   }
 }
+/* Horizontal transfer paths collapse to a compact, thumb-friendly stack. */
+.studio .asset-link {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+.studio .asset-link > summary {
+  justify-content: flex-start;
+  min-height: 41px;
+  color: var(--accent);
+  background: var(--tint);
+  border: 1px solid var(--focus);
+}
+.asset-link > summary svg:last-child {
+  margin-left: auto;
+  transition: transform 0.24s;
+}
+.asset-link[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.studio .asset-link .relay {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  animation: slide 0.25s var(--ease) both;
+}
+.asset-link .relay-search,
+.asset-link .relay-picked,
+.asset-link .relay-bind {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.studio .relay-search input {
+  flex: 1 1 192px;
+}
+.asset-link .relay-search button {
+  flex: 1 1 auto;
+  min-height: 40px;
+  white-space: nowrap;
+}
+.studio .relay-option {
+  width: 100%;
+  text-align: left;
+  border-radius: 13px;
+  min-height: 52px;
+  border: 1px solid var(--line);
+  background: #ffffff07;
+  padding: 11px 13px;
+  justify-content: flex-start;
+  gap: 9px;
+  transition:
+    transform 0.25s var(--ease),
+    background 0.2s;
+}
+.relay-option:hover {
+  background: var(--tint);
+  transform: translateY(-1px);
+}
+.asset-link .relay-picked span,
+.asset-link .relay-option span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.asset-link .relay-picked small,
+.asset-link .relay-option small {
+  font-weight: 450;
+}
+.asset-link .relay-option b {
+  font-size: 12px;
+  max-width: 42%;
+  overflow-wrap: anywhere;
+  color: var(--accent);
+  text-align: right;
+}
+.asset-link .relay-bind {
+  padding: 10px 13px;
+  background: #0003;
+  border-radius: 11px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.asset-link .relay-bind b {
+  color: var(--accent);
+}
+.asset-link .relay-bind select {
+  flex: 1 1 125px;
+}
+.asset-link [role="status"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.asset-link [role="alert"] {
+  display: block;
+}
+.asset-link .relay .studio {
+  margin: 0;
+}
+.asset-link .relay .primary {
+  width: 100%;
+  min-height: 40px;
+}
+
+.origin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.origin strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.origin code {
+  margin: 0;
+  white-space: normal;
+}
+.asset-link form.relay-search {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  margin: 0;
+  width: 100%;
+  border-radius: 0;
+}
+@media (min-width: 641px) {
+  .home:has(.quote) {
+    padding-block: 4px 18px;
+  }
+  .home:has(.quote) .progress {
+    margin-bottom: 14px;
+  }
+  .session .quote {
+    padding: 20px 22px;
+  }
+  .session .quote .proposal {
+    margin-top: 12px;
+    padding: 14px 16px;
+  }
+  .session .quote .proposal p {
+    margin-block: 5px;
+    line-height: 1.4;
+  }
+  .session .quote .origin {
+    margin: 12px auto;
+  }
+  .session .quote .funding {
+    margin-top: 10px;
+    padding-top: 6px;
+  }
+  .session .quote .evidence {
+    margin: 2px 0 6px;
+    padding-block: 10px;
+  }
+  .session .quote .proposal .inputs:not(:empty) {
+    margin-top: 9px;
+    padding-top: 6px;
+  }
+}

@@ -8,6 +8,7 @@ import {
 } from "@/lib/workspace";
 import type { Opened } from "@/lib/library";
 import type { VersionRef, DeskState } from "@/lib/workspace";
+import type { Transfer } from "@/lib/handoff";
 import type { View } from "@/lib/layout";
 
 export type Stage = {
@@ -323,6 +324,58 @@ export function useFlow(
       }
     }
   }
+  async function transferAsset(
+    parent: string,
+    task: string,
+    transfer: Transfer,
+    selection: Selection,
+  ) {
+    if (
+      active.current ||
+      !ready ||
+      !result ||
+      quote.id !== parent ||
+      steps.some((s) => s.phase === "waiting")
+    )
+      throw Error("Finish the active run before continuing.");
+    const controller = new AbortController();
+    active.current = controller;
+    setBusy("next");
+    setError("");
+    try {
+      const planned = await post<Quote>(
+        {
+          action: "handoff",
+          parent,
+          goal: task,
+          budget,
+          transfer,
+          selection,
+          saved: savedApp ? reference(savedApp) : undefined,
+        },
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      setSteps((prev) => [
+        ...prev.slice(0, index + 1),
+        { quote: planned, task, phase: "review" },
+      ]);
+      setIndex(index + 1);
+      window.scrollTo(0, 0);
+    } catch (e) {
+      if (!controller.signal.aborted)
+        throw Error(
+          e instanceof Rejected
+            ? e.message
+            : "Could not prepare this step. Please try again.",
+        );
+    } finally {
+      if (active.current === controller) {
+        active.current = null;
+        setBusy("");
+      }
+    }
+  }
   function submit() {
     if (!quote && goal.trim().length < 3) return;
     return request(quote ? "approve" : "plan");
@@ -374,8 +427,13 @@ export function useFlow(
     visit,
     reset,
     updateView,
+    transferAsset,
     submit,
     guide,
+    browse: () => {
+      setError("");
+      setGuide({ action: "plan", before: 0 });
+    },
     guided: (selection: Selection) =>
       guide &&
       request(guide.action, guide.row, guide.task, guide.before, selection),

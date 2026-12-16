@@ -4,6 +4,7 @@ import { iconSchema } from "@/lib/dock-icon";
 import { designPrompt } from "./icon-design";
 import { z } from "zod";
 import {
+  durationBudget,
   fallback,
   instructions,
   profile,
@@ -28,7 +29,7 @@ const direction = `You are composing an interactive OpenUI Lang application for 
 Return {"program":"root = Workspace([...])","minutes":null}. Inside the array use a comma-separated sequence of component calls. Each call is Name() or Name("f1,f2") with ONE quoted comma-separated string of field IDs using exactly the supplied min/max and allowed ids. No other syntax.
 Start with Filters(), then useful optional controls, then exactly ONE primary view from Results, Compare, Timeline, Editor. Finish with Shortlist(). Never repeat controls.
 Prefer one-click controls over instructions. If the goal involves choosing or ranking, include QuickPicks bound to the most decision-relevant eligible field. It replaces the shortlist with up to three matches from the visible rows. Prefer a meaningful measure or date. Use only controls that advance the task, avoid redundant rankings and keep the primary view compact.
-Use Compare with the requested columns for comparing alternatives. For visual rankings add Bars on the most relevant measure before the primary view. Use Facet for meaningful grouping. Favor Timeline when chronology matters. Use Editor when the person needs to correct or rename items. For reading or choosing, Results with up to three informative fields is best. Titles are always visible. Avoid identifiers, links and duplicate fields. Only use TimeBudget for an explicit overall duration limit. Bind it to seconds and put the user's limit in minutes. Do not invent a limit.
+Use Compare with the requested columns for comparing alternatives. For visual rankings add Bars on the most relevant measure before the primary view. Use Facet for meaningful grouping. Favor Timeline when chronology matters. Use Editor when the person needs to correct or rename items. For reading or choosing, Results with up to three informative fields is best. Titles are always visible. Avoid identifiers, links and duplicate fields. When an explicit total duration is specified and TimeBudget is available, you MUST include TimeBudget with the eligible seconds field before the main view and set minutes to the requested total. Otherwise leave it out. Do not invent a limit.
 The current request takes priority over the previous view. Reuse only the controls still useful for this decision.`;
 
 type Infer = typeof model;
@@ -41,6 +42,7 @@ export async function compose(
   needsIcon = !previous,
 ): Promise<View> {
   checkData(goal);
+  requiredMinutes = durationBudget(goal, requiredMinutes) ?? requiredMinutes;
   const context = {
     goal,
     requiredMinutes,
@@ -67,7 +69,7 @@ export async function compose(
         const result = validateView(
           draft.program,
           p,
-          draft.minutes ?? null,
+          durationBudget(goal, draft.minutes ?? null),
           requiredMinutes,
         );
         return {
@@ -90,7 +92,9 @@ export async function compose(
 // Scoped to presentation only. No user rows, provider tokens or run inputs
 // travel back to the model or grant permission to run a tool.
 function signature(encoded: string, session: string) {
-  const key = deployed() ? deploymentSecret() : process.env.THESYS_API_KEY;
+  const key = deployed()
+    ? deploymentSecret()
+    : process.env.THESYS_API_KEY || process.env.MONID_API_KEY;
   if (!key) throw new Problem("View generation is unavailable.");
   return createHmac("sha256", key)
     .update("presentation-v1/" + session + "/" + encoded)

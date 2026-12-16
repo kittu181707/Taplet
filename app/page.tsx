@@ -16,7 +16,8 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { dollars } from "@/lib/workspace";
+import { AssetHandoff } from "./asset-handoff";
+import { dollars, maxSteps } from "@/lib/workspace";
 import type { Quote, Result } from "@/lib/workspace";
 import { Activity, AppMark } from "./art";
 import { resolveIcon } from "@/lib/dock-icon";
@@ -285,7 +286,7 @@ function Session({
           <>
             <div className="hero" data-listening={voice.active}>
               <h1>
-                One task. <span>One app.</span>
+                One task. <span>No subscription.</span>
               </h1>
               <div className="composer">
                 <form
@@ -300,7 +301,7 @@ function Session({
                     placeholder={
                       voice.active
                         ? "Listening…"
-                        : preview || "Describe your task…"
+                        : preview || "What tool do you need today?"
                     }
                     onFocus={() => setPreview("")}
                     aria-label="Describe your task"
@@ -376,6 +377,12 @@ function Session({
                 </div>
               </div>
               {alert}
+              {error && goal.trim().length >= 3 && (
+                <button className="subtle" onClick={flow.browse}>
+                  <Search size={14} />
+                  Search Monid tools
+                </button>
+              )}
             </div>
           </>
         )}
@@ -460,7 +467,10 @@ function Session({
               <Origin quote={quote} />
               {quote.remaining && (
                 <p>
-                  <b>After you choose a result</b> · {quote.remaining}
+                  <b>
+                    {quote.studio ? "Next step" : "After you choose a result"}
+                  </b>{" "}
+                  · {quote.remaining}
                 </p>
               )}
               <div className="proposal">
@@ -478,7 +488,11 @@ function Session({
                         : quote.source}
                   </strong>
                   <b>
-                    {quote.studio?.metered ? "Est. " : ""}
+                    {quote.usageEstimate
+                      ? "Approve up to "
+                      : quote.studio?.metered
+                        ? "Est. "
+                        : ""}
                     {dollars(quote.price)}
                   </b>
                 </div>
@@ -486,6 +500,13 @@ function Session({
                   {quote.token ? "Send to" : "Proposed inputs for"}{" "}
                   {quote.provider} via Monid
                 </p>
+                {quote.usageEstimate && (
+                  <p>
+                    Estimated usage {dollars(quote.usageEstimate)}. Monid may
+                    require approval for a full billing unit before measuring
+                    this file.
+                  </p>
+                )}
                 {quote.basis && (
                   <p>
                     {quote.basis}
@@ -536,15 +557,9 @@ function Session({
                 )}
                 {quote.price > 0 && (
                   <div className="funding">
-                    {quote.funding?.available !== undefined && (
-                      <div className="between">
-                        <span>Project wallet available</span>
-                        <b>{dollars(quote.funding.available)}</b>
-                      </div>
-                    )}
                     <p>
                       {quote.funding?.unavailable ??
-                        "Shared Monid wallet · Approve each step separately."}
+                        "Paid from the shared Monid wallet. Each step needs approval."}
                     </p>
                   </div>
                 )}
@@ -554,17 +569,20 @@ function Session({
                 <button
                   className="subtle"
                   onClick={() =>
-                    quote.studio?.key ? setPanel("rerun") : revise()
+                    quote.studio?.key && !index ? setPanel("rerun") : revise()
                   }
                 >
-                  {quote.studio?.key
+                  {quote.studio?.key && !index
                     ? "Edit inputs"
                     : index
                       ? "Previous step"
                       : "Edit task"}
                 </button>
                 {stage.phase === "failed" ? (
-                  <button className="primary" onClick={flow.replan}>
+                  <button
+                    className="primary"
+                    onClick={quote.studio && index ? revise : flow.replan}
+                  >
                     {quote.studio ? "Find another tool" : "Replan step"}
                   </button>
                 ) : quote.token ? (
@@ -640,7 +658,28 @@ function Session({
                   )}
                   {result.notice && <p className="notice">{result.notice}</p>}
                   {result.assets?.length ? (
-                    <StudioResults result={result} quote={quote} />
+                    <StudioResults
+                      result={result}
+                      quote={quote}
+                      renderHandoff={(asset, position) => (
+                        <AssetHandoff
+                          key={position}
+                          asset={asset}
+                          position={position}
+                          parent={quote}
+                          original={result.assets?.[position]}
+                          child={steps[i + 1]}
+                          budget={flow.budget}
+                          transfer={flow.transferAsset}
+                          disabled={
+                            !front ||
+                            index !== i ||
+                            !!busy ||
+                            steps.some((s) => s.phase === "waiting")
+                          }
+                        />
+                      )}
+                    />
                   ) : result.rows.length > 0 ? (
                     <Desk
                       prioritizeNext={!!quote.remaining || !!steps[i + 1]}
@@ -721,9 +760,10 @@ function Session({
         </div>
         <h3>01 &nbsp; Describe a task</h3>
         <p>
-          Use public information only. OpenUI’s free model may use requests for
-          training. Voice input uses your browser’s speech service. Review the
-          transcript before sending.
+          Use public information only. Nebius plans your task, with Gemini, Groq
+          and Thesys as backups. Free services may use requests for training.
+          Voice input uses your browser’s speech service. Review the transcript
+          before sending.
         </p>
         <h3>02 &nbsp; Check the price</h3>
         <p>
@@ -734,8 +774,8 @@ function Session({
         <h3>03 &nbsp; Make it yours</h3>
         <p>
           OpenUI builds controls around your results. Switch views, edit and
-          export for free, or pass a record into the next tool for up to three
-          steps.
+          export for free, or send a record, file or text to another compatible
+          tool. Chain up to {maxSteps} steps with a separate approval for each.
         </p>
         <p>
           Results last an hour unless saved. Reopen a saved app to keep working,

@@ -1,8 +1,8 @@
-import { randomUUID } from "node:crypto";
+import { partSize, uploadLimit } from "@/lib/upload";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { trustedOrigin } from "@/server/access";
-import { studioTransport } from "@/server/engine";
+import { stage, receipt, verifiedParts, assemble } from "@/server/upload";
 import { guest } from "@/server/store";
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -28,27 +28,16 @@ const formats: Record<string, string> = {
   "application/pdf": "pdf",
   "text/plain": "txt",
   "text/csv": "csv",
+  "text/markdown": "md",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+    "docx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation":
+    "pptx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "audio/opus": "opus",
+  "audio/x-m4a": "m4a",
+  "image/avif": "avif",
 };
-const link = z
-  .string()
-  .url()
-  .refine((s) => {
-    const u = new URL(s);
-    return u.origin === "https://sfs.monid.ai" && !u.username && !u.password;
-  });
-async function storage(endpoint: string, body: object) {
-  const res = await studioTransport(
-    "run",
-    { provider: "sfs", endpoint, input: { body }, maxCost: 0 },
-    randomUUID(),
-  );
-  return z
-    .object({
-      status: z.literal("COMPLETED"),
-      output: z.record(z.string(), z.unknown()),
-    })
-    .parse(res).output;
-}
 export async function POST(req: NextRequest) {
   const reply = (body: object, status = 200) =>
     NextResponse.json(body, {
@@ -64,34 +53,63 @@ export async function POST(req: NextRequest) {
     return reply({ error: "Reopen the tool before uploading." }, 403);
   const type =
     req.headers.get("content-type")?.split(";")[0].toLowerCase() ?? "";
-  const extension = formats[type];
+  const bytes = Number(req.headers.get("content-length"));
+  if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > partSize)
+    return reply({ error: "Use the file picker to upload large files." }, 413);
+  const group = req.headers.get("x-upload-group");
+  const index = req.headers.get("x-upload-part");
+  const owner = cookie.split(".")[0];
+  if (group !== null || index !== null) {
+    if (!group || !z.uuid().safeParse(group).success || index === null)
+      return reply({ error: "Invalid upload." }, 400);
+    if (index === "finish") {
+      let parts;
+      try {
+        if (type !== "application/json" || bytes > 100000) throw Error();
+        parts = verifiedParts(owner, group, await req.json());
+      } catch {
+        return reply(
+          { error: "Upload expired or incomplete. Please reattach the file." },
+          400,
+        );
+      }
+      try {
+        const mime = parts[0].type;
+        return reply({
+          url: await stage(await assemble(parts), mime, formats[mime]),
+        });
+      } catch {
+        return reply(
+          { error: "Could not assemble the file. Try a hosted HTTPS link." },
+          502,
+        );
+      }
+    }
+    if (!/^\d+$/.test(index) || Number(index) >= uploadLimit / partSize)
+      return reply({ error: "Invalid upload part." }, 400);
+  }
+  const extension = Object.hasOwn(formats, type) ? formats[type] : undefined;
   if (!extension)
     return reply(
       { error: "Unsupported file type. Use a public HTTPS link instead." },
       415,
     );
-  const size = Number(req.headers.get("content-length"));
-  if (!Number.isSafeInteger(size) || size < 1 || size > 4000000)
-    return reply(
-      { error: "Choose a file up to 4 MB or paste a hosted HTTPS link." },
-      413,
-    );
   try {
-    const bytes = await req.arrayBuffer();
-    if (bytes.byteLength !== size) throw Error();
-    // The caller never supplies a storage path or a PUT destination.
-    const path = "inputs/" + randomUUID() + "." + extension;
-    const upload = await storage("/put", { path, sizeBytes: size, ttl: "1h" });
-    const response = await fetch(link.parse(upload.uploadUrl), {
-      method: "PUT",
-      redirect: "error",
-      headers: { "content-type": type },
-      body: bytes,
-      signal: AbortSignal.timeout(40000),
-    });
-    if (!response.ok) throw Error();
-    const file = await storage("/cat", { path, ttl: "1h", extension: true });
-    return reply({ url: link.parse(file.url) });
+    const data = await req.arrayBuffer();
+    if (data.byteLength !== bytes) throw Error();
+    const url = await stage(data, type, extension);
+    if (group)
+      return reply({
+        receipt: receipt(owner, {
+          group,
+          index: Number(index),
+          size: bytes,
+          url,
+          type,
+          expires: Date.now() + 1800000,
+        }),
+      });
+    return reply({ url });
   } catch {
     return reply(
       {

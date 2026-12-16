@@ -133,6 +133,11 @@ function selectRate(d: Spec, input: ToolInput) {
   return matches[0].price;
 }
 function rateLabel(p: z.infer<typeof price> | z.infer<typeof unit>) {
+  if (p.type === "PER_UNIT" && /^characters?$/i.test(p.unit)) {
+    const perThousand = (micros(p.amount.value)! * 1000) / p.per;
+    if (Number.isSafeInteger(perThousand))
+      return dollars(perThousand / 1e6) + " / 1,000 characters";
+  }
   if (
     p.type === "PER_UNIT" &&
     p.unit === "second" &&
@@ -182,13 +187,18 @@ function units(rate: z.infer<typeof unit>, input: ToolInput) {
         durations[0] / (name === "second" ? 1 : name === "minute" ? 60 : 3600)
       );
   }
-  if (name === "character") {
+  if (name === "character" || name === "byte") {
     const words = pairs.filter(
       ([k, v]) =>
         /^(text|prompt|content|input|script)$/i.test(k) &&
         typeof v === "string",
     );
-    if (words.length === 1) return Array.from(String(words[0][1])).length;
+    if (words.length === 1) {
+      const text = String(words[0][1]);
+      return name === "byte"
+        ? Buffer.byteLength(text, "utf8")
+        : Array.from(text).length;
+    }
   }
   const amount = pairs.find(
     ([k, v]) =>
@@ -220,8 +230,19 @@ export function quoteRate(d: Spec, input: ToolInput) {
   const cost = Math.ceil((micros(p.amount.value)! * n) / p.per - 1e-9) / 1e6;
   if (micros(cost) === null || !cost)
     throw new Problem("This price could not be verified.");
+  // When only the browser knows the duration, Monid may require the
+  // whole published unit as maxCost before it can inspect the file.
+  const measured =
+    Object.hasOwn(input.body ?? {}, "estimated_duration_seconds") &&
+    !Object.hasOwn(
+      d.input.body?.properties ?? {},
+      "estimated_duration_seconds",
+    ) &&
+    /^(?:second|minute|hour)s?$/i.test(p.unit);
+  const ceiling = measured ? Math.max(cost, p.amount.value) : cost;
   return {
-    price: cost,
+    price: ceiling,
+    usageEstimate: ceiling > cost ? cost : undefined,
     basis:
       rateLabel(p) +
       " · " +
@@ -244,6 +265,13 @@ function studio(d: Spec): Studio {
     (p) =>
       p.type === "PER_CALL" ||
       /^(?:seconds?|minutes?|hours?|characters?|images?)$/i.test(p.unit) ||
+      (/^bytes?$/i.test(p.unit) &&
+        fields.some(
+          (f) =>
+            f.kind === "string" &&
+            !f.optional &&
+            /^(text|prompt|content|input|script)$/i.test(f.key),
+        )) ||
       (p.unit === "credit" &&
         p.notes?.some((n) =>
           /credits? per (?:call|\d+ megapixels?)/i.test(n),
@@ -282,7 +310,12 @@ function studio(d: Spec): Studio {
       throw new Problem("This tool has no measurable duration.");
   }
   fields.sort((a, b) => Number(a.optional) - Number(b.optional));
-  const varied = new Set(prices.map(rateLabel)).size > 1;
+  const varied = new Set(possible.map(rateLabel)).size > 1;
+  const cheapest = possible.slice().sort((a, b) => {
+    if (a.type === "PER_UNIT" && b.type === "PER_UNIT" && a.unit === b.unit)
+      return a.amount.value / a.per - b.amount.value / b.per;
+    return a.amount.value - b.amount.value;
+  })[0];
   return {
     provider: d.provider,
     endpoint: d.endpoint,
@@ -291,11 +324,7 @@ function studio(d: Spec): Studio {
     key: fingerprint(d),
     program: surface(fields),
     metered: p.type !== "PER_CALL",
-    rate:
-      (varied ? "From " : "") +
-      rateLabel(
-        prices.slice().sort((a, b) => a.amount.value - b.amount.value)[0],
-      ),
+    rate: (varied ? "From " : "") + rateLabel(cheapest),
   };
 }
 function description(d: Spec) {
@@ -354,7 +383,7 @@ const words = (s: string) =>
   new Set(
     s
       .toLowerCase()
-      .match(/[a-z0-9]{3,}/g)
+      .match(/[\p{L}\p{N}]{3,}/gu)
       ?.map((w) => w.replace(/(?:ing|ed|s)$/, ""))
       .filter(
         (w) =>
@@ -365,7 +394,7 @@ const words = (s: string) =>
   );
 // Monid scores semantic similarity. Break ties with evidence from the actual
 // operation, and avoid opening an unrelated tool solely on a shared verb.
-function relevance(q: string, title: string, summary: string) {
+export function relevance(q: string, title: string, summary: string) {
   const a = words(q),
     b = words(title),
     c = words(summary);
@@ -416,7 +445,7 @@ export async function findStudios(
     })
     .sort((a, b) => b.rank - a.rank);
   const results = await Promise.all(
-    picks.slice(0, 5).map(async ({ c, readonly, overlap, index, rank }) => {
+    picks.slice(0, 7).map(async ({ c, readonly, overlap, index, rank }) => {
       try {
         const d = readSpec(
           await send("inspect", { provider: c.provider, endpoint: c.endpoint }),
@@ -447,6 +476,9 @@ export async function findStudios(
         return {
           option: {
             key: fingerprint(d),
+            query,
+            provider: c.provider,
+            medianMs: c.metrics?.runTimeMs?.p50,
             name: c.displayName,
             summary: (d.description || d.summary).slice(0, 180),
             price: d.price.amount.value,
@@ -475,6 +507,7 @@ export async function findStudios(
   return {
     options: valid
       .filter((v) => !auto || (v.match && v.rank >= valid[0].rank - 0.3))
+      .slice(0, auto ? 3 : 7)
       .map((v) => v.option),
   };
 }
@@ -520,6 +553,7 @@ export async function studioTicket(
   if (fingerprint(d) !== selection.key)
     throw new Problem("Tool details changed. Search again before running.");
   const app = arrange(studio(d), t.presentation);
+  if (app.remaining) checkData(app.remaining);
   const { input } = selection;
   validateStudio(d, app, input);
   const amount = quoteRate(d, input);
@@ -543,6 +577,7 @@ export async function studioTicket(
     id: randomUUID(),
     step: 1,
     operation: goal,
+    remaining: app.remaining,
     goal,
     title: c.displayName,
     minutes: null,
@@ -582,5 +617,5 @@ export async function refreshStudio(
   const amount = quoteRate(d, ticket.input);
   if (!repricing && amount.price !== ticket.price)
     throw new Problem("Refresh the price before continuing.");
-  return { ...amount, offer: undefined };
+  return { usageEstimate: undefined, ...amount, offer: undefined };
 }

@@ -19,7 +19,9 @@ try {
     provider: "generic",
     endpoint: "/transform",
     program:
-      'root = Controls([Attachment("0"), Entry("1"), Quantity("2"), Choices("3"), Collection("4"), Group("5"), Calendar("6"), Swatches("7")])',
+      'root = Controls([Attachment("0"), Entry("1"), Quantity("2"), Choices("3"), Collection("4"), Group("5"), Calendar("6"), Swatches("7"), Frames("8")], "canvas", "1,0")',
+    layout: "canvas",
+    lead: [1, 0],
     rate: "$0.20 / minute",
     metered: true,
     fields: [
@@ -56,6 +58,12 @@ try {
         section: "body",
         optional: true,
         format: "color",
+      },
+      {
+        key: "aspect",
+        kind: "string",
+        section: "body",
+        choices: ["16:9", "1:1", "4:5"],
       },
     ],
   };
@@ -103,6 +111,7 @@ try {
       position: { offset: 0.4 },
       start: "2026-12-15",
       shade: "#efa202",
+      aspect: "4:5",
     });
     return r.fulfill({
       json: {
@@ -132,6 +141,30 @@ try {
     buffer: Buffer.from("fixture"),
   });
   await p.getByLabel("Prompt", { exact: true }).fill("Hello");
+  await p
+    .locator(".studio-controls[data-layout=canvas] .studio-lead .writing")
+    .waitFor();
+  assert.equal(
+    await p
+      .locator(".studio-lead .studio-field")
+      .first()
+      .getAttribute("data-control"),
+    "Composer",
+  );
+  await click("4:5");
+  assert.equal(
+    await p.getByRole("button", { name: "4:5" }).getAttribute("aria-pressed"),
+    "true",
+  );
+  await p.setViewportSize({ width: 1240, height: 900 });
+  assert.ok(
+    await p.evaluate(
+      () =>
+        document.querySelector(".studio-rail").getBoundingClientRect().left >
+        document.querySelector(".studio-lead").getBoundingClientRect().left,
+    ),
+  );
+  await p.setViewportSize({ width: 390, height: 844 });
   await p.getByLabel("Count", { exact: true }).fill("4");
   await p.locator(".studio summary").click();
   await click("On");
@@ -162,9 +195,23 @@ try {
     await p.getByLabel("Prompt", { exact: true }).inputValue(),
     "Hello",
   );
+  await p.locator("dialog[open] button").first().focus();
   await p.keyboard.press("Escape");
+  await p.locator("dialog[open]").waitFor({ state: "hidden" });
   await click("Approve $0.20 & run");
-  await p.getByLabel("Editable result").fill("Changed text");
+  const edited = p.getByLabel("Editable result");
+  await edited.fill("Changed text");
+  await p.getByLabel("Find in result").fill("text");
+  await click("Next match");
+  assert.equal(
+    await edited.evaluate((el) =>
+      el.value.slice(el.selectionStart, el.selectionEnd),
+    ),
+    "text",
+  );
+  await click("Restore original text");
+  assert.equal(await edited.inputValue(), "New text");
+  await edited.fill("Changed text");
   await p.locator(".asset video").waitFor();
   assert.equal(await p.locator(".asset").count(), 5);
   assert.equal(await p.locator(".asset audio").count(), 1);

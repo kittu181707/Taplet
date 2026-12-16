@@ -18,6 +18,9 @@ export type Selection = {
     provider: string;
     endpoint: string;
     presentation?: {
+      remaining?: string;
+      layout?: "canvas" | "grid" | "focus";
+      lead?: number[];
       featured: number[];
       expanded: number[];
       icon?: import("./dock-icon").IconDesign;
@@ -31,6 +34,9 @@ export type Guide = {
   choose?: boolean;
   options: {
     key: string;
+    query?: string;
+    medianMs?: number;
+    provider?: string;
     studio?: import("./studio").Studio;
     name: string;
     summary: string;
@@ -45,7 +51,7 @@ export type Origin = {
   title: string;
   bindings: { from: string; to: string }[];
 };
-export const maxSteps = 3;
+export const maxSteps = 5;
 export type VersionRef = { appId: string; version: number; name: string };
 export type DeskState = {
   ids: string[];
@@ -69,6 +75,7 @@ export type ParamHint = {
 export type Quote = {
   studio?: import("./studio").Studio;
   basis?: string;
+  usageEstimate?: number;
   icon?: import("./dock-icon").IconDesign;
   funding?: { available?: number; unavailable?: string };
   parameters?: ParamHint[];

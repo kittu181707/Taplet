@@ -714,7 +714,8 @@ body:has([data-front] .hero) {
     position: absolute;
   }
 }
-.session[data-front]:has(.wide) {
+.session[data-front]:has(.wide),
+.session[data-front]:has(.home .quote, .home .guided) {
   display: flex;
   flex-direction: column;
   height: calc(100dvh - var(--dock-room));
@@ -726,7 +727,10 @@ body:has([data-front] .hero) {
   height: 100dvh;
   padding-bottom: var(--dock-room);
 }
-.session[data-front]:not(:has(.wide, .hero)) footer {
+.session[data-front]:has(.home .quote, .home .guided) footer {
+  padding-bottom: 12px;
+}
+.session[data-front]:not(:has(.wide, .hero, .quote, .guided)) footer {
   padding-bottom: var(--dock-room);
 }
 .session[data-front]:not(:has(.hero, footer)) main {

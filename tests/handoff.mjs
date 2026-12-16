@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+const browser = await chromium.launch({
+  channel: process.env.BROWSER_CHANNEL || "msedge",
+});
+try {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  p.setDefaultTimeout(12000);
+  const calls = [],
+    errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  const quote = {
+    id: "a",
+    step: 1,
+    token: "a",
+    title: "First app",
+    price: 0,
+    input: {},
+    source: "Source",
+    rejected: [],
+    attempts: [],
+  };
+  const result = {
+    assets: [{ kind: "text", text: "Source copy" }],
+    rows: [],
+    cost: 0,
+    minutes: null,
+    fetchedAt: Date.now(),
+    program: "root = Outputs([])",
+  };
+  const field = { key: "content", section: "body", kind: "string" };
+  const studio = {
+    provider: "unknown",
+    endpoint: "/process",
+    key: "b",
+    fields: [field, { ...field, key: "quality", choices: ["low", "high"] }],
+    rate: "$0.05 per run",
+  };
+  await p.route("**/api/workspace", (r) => {
+    const d = r.request().postDataJSON();
+    calls.push(d);
+    const ok = (json) => r.fulfill({ json });
+    if (d.action === "plan") return ok(quote);
+    if (d.action === "guide")
+      return ok({
+        options: [
+          {
+            name: "Wrong type",
+            key: "c",
+            studio: {
+              ...studio,
+              fields: [{ ...field, key: "sound", file: "audio" }],
+            },
+          },
+          { name: "Correct type", key: "b", studio, query: "alternate search" },
+        ],
+      });
+    if (d.action === "handoff")
+      return ok({
+        ...quote,
+        step: 2,
+        id: "b",
+        token: "b",
+        price: 0.05,
+        input: d.selection.input,
+        studio,
+        title: "Correct type",
+        origin: {
+          parent: "a",
+          title: "First app",
+          row: "0",
+          bindings: [{ from: "Edited text", to: "Content" }],
+        },
+      });
+    if (d.action === "approve")
+      return ok(
+        d.token === "a"
+          ? result
+          : {
+              ...result,
+              assets: [{ kind: "text", text: "Second result" }],
+              cost: 0.05,
+            },
+      );
+    return r.abort();
+  });
+  const click = (name) => p.getByRole("button", { name, exact: true }).click();
+  await p.goto("http://127.0.0.1:" + Number(process.env.PORT || 3000));
+  await p.getByLabel("Describe your task").fill("Process an existing file");
+  await click("Build my app");
+  await click("Run for $0");
+  await p.getByLabel("Editable result").fill("Public edit");
+  await p.locator(".asset-link summary").click();
+  await p.getByLabel("Next operation").fill("Classify text");
+  await click("Find tools");
+  await p.locator(".relay-option").click();
+  await p.getByText("Step 1 · text", { exact: true }).waitFor();
+  await click("High");
+  await click("Review fresh quote");
+  await p.locator(".quote .origin").waitFor();
+  assert.deepEqual(
+    calls.map((c) => c.action),
+    ["plan", "approve", "guide", "handoff"],
+  );
+  assert.equal(JSON.stringify(calls[2]).includes("Public edit"), false);
+  assert.deepEqual(calls[3].selection.input.body, {
+    content: "Public edit",
+    quality: "high",
+  });
+  assert.equal(calls[3].selection.query, "alternate search");
+  assert.equal(calls[3].parent, "a");
+  assert.equal(calls[3].transfer.index, 0);
+  await click("Previous step");
+  assert.equal(
+    await p.getByLabel("Editable result").inputValue(),
+    "Public edit",
+  );
+  await p.locator(".progress button").nth(1).click();
+  await click("Approve $0.05 & run");
+  await p.locator('[data-step="2"] .asset-link').waitFor();
+  assert.equal(calls.filter((c) => c.action === "approve").length, 2);
+  assert.match(
+    await p.locator('[data-step="2"] .bill').innerText(),
+    /Task total \$0.05/,
+  );
+  assert.ok(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    "Passed result handoff, compatible filtering, edited text, step navigation and separate approvals.",
+  );
+} finally {
+  await browser.close();
+}

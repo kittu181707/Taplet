@@ -1,59 +1,49 @@
-# Burn the Subscription
+# Cinderkit · Burn the subscription
 
-Describe an occasional job, review a free tool and get a small workspace to finish it. Adjust the controls, choose the records to keep and export a CSV.
+[Open Cinderkit](https://burn-the-subscription.vercel.app/)
 
-**Milestone 4** chains up to three public read-only operations. Each step gets an OpenUI workspace based on its own results. The planner looks up the capability and validates its specific inputs at runtime. You can enter a new goal directly. The starter buttons only populate the same goal field. No example data or provider routes are embedded in the app.
+A job that takes five minutes can come with a monthly subscription. Cinderkit lets you describe the job, compare available tools, and use one through a small app built for that task. Keep the app if you need it again.
 
-## Local preview
+## Try it
 
-Use Node.js 24 and npm. From the project root run these commands in PowerShell.
+1. Ask for a tool in your own words, or tap a dock icon to fill in an editable example.
+2. Pick a matching tool if there are alternatives. Check the provider and rate. The form comes from its live input schema.
+3. Add your inputs and review the quote. Each operation needs approval. The demo pays from a shared Monid wallet. A metered tool may need a higher authorization than the estimated usage. The receipt shows the reported charge.
+4. Work directly with the result. Edit text, compare media, or filter, rank and export records. Open **Use this … in another tool** to continue with a compatible input.
+5. Minimize to the dock or save the app. Reopening restores the saved version in this browser. **Run again** lets you change inputs and review a new quote.
+
+For a quick walkthrough, ask for narration from a paragraph. Compare the voices and rates available, generate a short clip, then use the audio in a transcription tool. For a different experience, ask to compare US Census indicator codes about commuting. Available tools, prices and results depend on the live catalog.
+
+## How it works
+
+- **Monid** provides catalog search, inspection, pricing, temporary file storage and execution. [Discovery](server/discovery.ts) checks semantic matches against inspected operations and returns up to three distinct choices. [The planner](server/engine.ts) can also bind a public lookup to a selected record. Examples in the dock are strings, with no preset endpoints or execution paths.
+- **OpenUI Lang** renders [tool controls and media](app/studio.tsx) and interactive record workspaces. [Form design](server/presentation.ts) chooses a layout, primary inputs, optional controls and icon. [Result design](server/views.ts) uses a profile of the returned fields. Generated programs are restricted to registered components. When inference fails, inspected fields and local layout rules still provide controls.
+- **Planning** uses [server-side inference](server/gateway.ts) through Nebius, with Gemini, Groq and Thesys as fallbacks. Only inference switches providers. A failed model request cannot trigger an extra tool run.
+- **Execution** uses signed, expiring quotes bound to a browser session. The server rechecks the tool, schema, price, input and wallet before a paid call. A run journal and idempotency keys protect against duplicate approval. Each handoff requires a new quote and approval.
+- **Storage** uses SQLite locally and a private, version-checked Vercel Blob snapshot for this low-traffic demo. No Supabase account is required. Saved apps belong to this browser's guest cookie. Unsaved results last an hour. Download files promptly because saving the app does not extend provider links.
+
+## Scope
+
+Use non-sensitive data you have permission to process. Your task goes to planning services and catalog search. Browser dictation uses the browser's speech service. Requesting a file quote stages the upload on Monid for one hour. Only approval sends the input to the selected tool.
+
+This build handles compatible public lookups and supported file, text and media transformations. It skips unavailable endpoints, private account actions, unsupported schemas and prices it cannot verify. It supports up to five approved steps, one compatible result at a time. Files are limited to 40 MB each or the lower provider limit. Some providers block automatic copying. In that case download the result and upload it yourself.
+
+## Run locally
+
+Use Node.js 24 and npm. From PowerShell in the repository root, install dependencies and create a local environment file.
 
 ```powershell
 npm.cmd ci
-Copy-Item -LiteralPath .env.example -Destination .env.local
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
 ```
 
-Skip the copy if the file exists. Supply your own `THESYS_API_KEY` and `MONID_API_KEY` in the ignored `.env.local`. No Nebius key is needed. Keep keys out of the browser and Git.
+Set `MONID_API_KEY` and at least one planner key in `.env.local`. Use a separate `MONID_STUDIO_API_KEY` with resource creation access for processing if the primary key lacks that permission. The OpenUI renderer runs without a dedicated key. Keep all credentials server-side.
 
 ```powershell
 npm.cmd run dev -- --hostname 127.0.0.1
 ```
 
-Open [the local app](http://127.0.0.1:3000). The workspace API requires a same-origin loopback request over HTTP. This build intentionally does not serve public traffic.
-
-## What happens on a run
-
-1. OpenUI Gateway separates the next operation from any remaining goal. It generates a capability query and an alternative phrasing. It may ask for missing details. Free model requests can be used for training. Keep sensitive data out.
-2. The server queries Monid for read-only operations, screens for restricted scopes, availability and fixed USD pricing, then inspects up to five candidates per phrase. The model selects from inspected schemas and proposes the exact input. If necessary the server tries one reformulation and one repair per shortlist.
-3. The server checks JSON body, path and query input against the inspected JSON Schema. It shows proposed values and sample rejection reasons. The discovery limit defaults to $0. Increasing the limit lets you preview fixed-price operations up to $0.01 or $0.05 per call. Paid previews receive no approval token.
-4. Only a signed free quote can run. Approval is session-bound and expires after five minutes. The server inspects the tool again, compares its schema fingerprint, validates inputs and enforces a zero-dollar ceiling and an idempotency key. An unreported charge stays labeled as unreported.
-5. After execution, the server profiles the actual results. It sends the goal, field labels, types, coverage counts and eligible controls to OpenUI Gateway. Raw provider rows stay out of that request. The model writes an OpenUI Lang program. The server validates every field reference and component, tries one correction and falls back to a simple view when needed.
-6. To change the decision, type in **Describe a new view**. This reuses the same result. A separate session-bound token lasts one hour and can only request a presentation change. The API sends the new instruction, previous layout and field metadata to the model. A failed update leaves the existing workspace visible.
-
-## Connect tools
-
-Ask a question with a follow-up, such as “Find product categories for yoga mats, then look up the full details and subcategories for a category I select by its slug.” You can also open **Use a result in another tool** on a single-step result. Choose one record and edit the proposed next task. **Find next tool** discovers a compatible operation at that moment. Availability depends on the live catalog.
-
-The planner receives field names, types and opaque references. The server resolves the references from the original selected record, validates the new input against the inspected schema and shows the exact mapping for approval. Local edits stay in the workspace and CSV. No future operation runs automatically. Replanning from an earlier step replaces later steps when a new quote succeeds.
-
-Each step keeps its own controls, shortlist and export while you move between steps. **Stop waiting** pauses client checks. An approved provider job can still finish. **Resume status** checks the same run. The app pauses after four automatic status checks. A failed lookup leaves earlier work available.
-
-This preview uses one local server process. The tab stores step metadata and pending quotes in session storage. The server stores session-scoped public inputs, results and initial OpenUI layouts in the ignored `.burn-runs/` directory. Runs expire after an hour and expired files are cleaned up on later writes. Reloading retrieves original completed workspaces without new approvals, execution or inference. Edits, filters, shortlist changes and regenerated layouts reset. Closing the tab or starting over clears access through this interface.
-
-## Try the same data twice
-
-Ask for a 45-minute queue of public video lessons. Then ask to rank those results by views and compare likes in a table. The underlying rows and shortlist stay available. Use **How this ran** to see the current OpenUI program and the original Monid receipt.
-
-- The reusable library supports filtering, category grouping, time limits, rankings, lists, comparison grids, timelines, text editing and a reorderable shortlist. Only compatible controls are offered. Numeric rankings require nonnegative values. Timelines require ISO dates or explicit start times in milliseconds or seconds.
-- Local view buttons, filtering, chart interactions, edits, undo and CSV export use no inference or Monid calls. A new time limit can trim the selection to fit. The time slider refills the shortlist from visible rows.
-- Enter commits a text change. Escape cancels. CSV includes selected edits. The source JSON preserves the returned data with credential-like fields removed. Editing the original task starts over.
-- Model-generated views use a restricted component grammar. The app binds up to 32 observed fields and supports the reviewed controls only. A view change cannot fetch missing data, launch code or run another tool.
-
-## Current limits
-
-This local preview supports a single chain of up to three steps with inspectable object inputs. Each handoff consumes one public record from the previous result. Bulk processing, branching, file uploads, private workspaces, external writes and variable prices are outside this milestone. JSON Schema references and unsupported dialects are rejected. Model selection and scope screening can miss a match. Review the source and exact parameters before approving.
-
-The renderer uses a compact preview of up to 100 rows and 18 additional fields per record. Nested outputs with several collections use a heuristic to select the main one. Check the JSON for the other fields. Results larger than 3 MB require a narrower request. Time-fitting follows row order and skips unknown durations. Both planning and testing use inference quota. Saved apps, paid operations, uploads, background jobs and public hosting are future milestones.
+Open [the local app](http://127.0.0.1:3000). For Vercel, set the server variables in [.env.example](.env.example), including the processing key, a random deployment secret of at least 32 characters and a private Blob store token. Set `PAID_PAUSED=1` and redeploy to pause paid runs. A public deployment can spend the shared wallet.
 
 ## Verify
 
@@ -63,20 +53,13 @@ npm.cmd run typecheck
 npm.cmd run build
 ```
 
-The default tests use synthetic contracts and make no external requests. The optional browser checks require a running local server and Microsoft Edge. Set `BROWSER_CHANNEL` to `chrome` for Chrome. Set `PORT` to the server port if different from 3000. The workspace and flow checks intercept requests with test data. The chain-live check approves two free public calls and uses live model quota. The adaptive check uses live model quota and approves one free public search, followed by a model-only view change. The price preview test stops before approval.
+The default tests use synthetic contracts. With a local server running, run the browser checks in Microsoft Edge or set `BROWSER_CHANNEL` to `chrome`. Set `PORT` if the app uses a port other than 3000.
 
 ```powershell
-node tests/workspace.mjs
-node tests/flow.mjs
-node tests/chain-live.mjs
-node tests/adaptive.mjs
-npm.cmd run test:live
-npm.cmd run test:live -- "Find discussions"
-npm.cmd run test:live -- "Compare videos"
-npm.cmd run test:live -- "goal=Explore US Census variables about broadband"
-$env:PREVIEW_PRICE = "0.01"
-npm.cmd run test:live -- "goal=Find Google Maps coffee shops in Hyderabad"
-Remove-Item Env:PREVIEW_PRICE
+foreach ($suite in 'studio','handoff','desktop','workspace','interface','flow','dictation','launcher') {
+  node "tests/$suite.mjs"
+  if ($LASTEXITCODE -ne 0) { throw "Failed $suite" }
+}
 ```
 
-See the [build plan](docs/BUILD-PLAN.md) for the architecture and future milestone checks.
+For a deployed check, set `LIVE_URL` to your HTTPS deployment and run `node tests/deployed.mjs`. This uses live inference and checks for zero-cost quotes before approving two public lookups. It exercises mobile layout, CSV export, save, reopen, browser isolation, changed inputs and deletion of its own test app.

@@ -13,11 +13,12 @@ type Parked = Session & { app: DockApp; scroll: number };
 const frameSelector =
   "[data-front] [data-step]:not([hidden]) .app-window:not([hidden]), [data-front] main > div:not([hidden]) > .guided.instrument";
 function fly(frame: HTMLElement, icon: HTMLElement, opening: boolean) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   frame
     .getAnimations()
     .find((a) => a.id === "dock-flight")
     ?.cancel();
+  if (reduced.matches) return;
   const box = frame.getBoundingClientRect();
   const tile = icon.getBoundingClientRect();
   if (!box.width || !tile.width) return;
@@ -67,8 +68,18 @@ function fly(frame: HTMLElement, icon: HTMLElement, opening: boolean) {
       id: "dock-flight",
     },
   );
+  const stop = () => {
+    if (reduced.matches) animation.cancel();
+  };
+  reduced.addEventListener("change", stop);
   const cleanup = () => {
-    delete pane.dataset.flying;
+    reduced.removeEventListener("change", stop);
+    if (
+      !frame
+        .getAnimations()
+        .some((a) => a.id === "dock-flight" && a !== animation)
+    )
+      delete pane.dataset.flying;
   };
   animation.finished.then(cleanup, cleanup);
   return animation;

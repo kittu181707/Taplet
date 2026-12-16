@@ -16,8 +16,11 @@ function clock(value: number) {
 function usePeaks(src: string, duration: number) {
   const [peaks, set] = useState<number[]>([]);
   useEffect(() => {
+    set([]);
+    const local = src.startsWith("blob:");
+    const staged = URL.parse(src)?.origin === "https://sfs.monid.ai";
     if (
-      !src.startsWith("blob:") ||
+      (!local && !staged) ||
       !duration ||
       duration > 180 ||
       !window.OfflineAudioContext
@@ -25,7 +28,17 @@ function usePeaks(src: string, duration: number) {
       return;
     const cancel = new AbortController();
     async function sample() {
-      const file = await fetch(src, { signal: cancel.signal });
+      const file = await fetch(src, {
+        signal: cancel.signal,
+        credentials: "omit",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
+      });
+      const bytes = Number(file.headers.get("content-length"));
+      if (!file.ok || (staged && !(bytes > 0 && bytes <= 8_000_000))) {
+        await file.body?.cancel();
+        return;
+      }
       const buffer = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(
         await file.arrayBuffer(),
       );
@@ -54,10 +67,12 @@ export function AudioDeck({
   src,
   label,
   onMeasure,
+  original,
 }: {
   src: string;
   label: string;
   onMeasure?: (n: number) => void;
+  original?: string;
 }) {
   const ref = useRef<HTMLAudioElement>(null);
   const [playing, play] = useState(false);
@@ -65,7 +80,20 @@ export function AudioDeck({
   const [time, seek] = useState(0);
   const [duration, measure] = useState(0);
   const [speed, rate] = useState(1);
-  const peaks = usePeaks(src, duration);
+  const [before, compare] = useState(false);
+  const track = before && original ? original : src;
+  const peaks = usePeaks(track, duration);
+  const resume = useRef<{ at: number; play: boolean } | undefined>(undefined);
+  function switchTrack(toOriginal: boolean) {
+    if (before === toOriginal || !ref.current) return;
+    const current = ref.current;
+    resume.current = { at: current.currentTime, play: !current.paused };
+    current.pause();
+    play(false);
+    fail(false);
+    measure(0);
+    compare(toOriginal);
+  }
   const progress = (duration ? (time / duration) * 100 : 0) + "%";
   const jump = (to: number) => {
     if (ref.current && duration) {
@@ -74,102 +102,142 @@ export function AudioDeck({
     }
   };
   return (
-    <div className="audio-deck" data-playing={playing}>
-      <audio
-        ref={ref}
-        preload="metadata"
-        src={src}
-        aria-label={label}
-        onLoadedMetadata={(e) => {
-          const n = e.currentTarget.duration;
-          if (Number.isFinite(n)) {
-            measure(n);
-            onMeasure?.(n);
-          }
-        }}
-        onPlay={() => {
-          play(true);
-          fail(false);
-        }}
-        onPause={() => play(false)}
-        onTimeUpdate={(e) => seek(e.currentTarget.currentTime)}
-        onError={() => fail(true)}
-      />
-      <button
-        type="button"
-        className="play-disc"
-        aria-label={(playing ? "Pause " : "Play ") + label}
-        onClick={() => {
-          const a = ref.current!;
-          if (a.paused) void a.play().catch(() => fail(true));
-          else a.pause();
-        }}
-      >
-        {playing ? (
-          <Pause size={17} fill="currentColor" />
-        ) : (
-          <Play size={17} fill="currentColor" />
-        )}
-      </button>
-      <div className="audio-track">
+    <>
+      {original && (
         <div
-          className="scrub"
-          style={{ "--played": progress } as CSSProperties}
+          className="track-switch"
+          role="group"
+          aria-label="Compare with original"
         >
-          {peaks.length > 0 ? (
-            <div className="peaks">
-              {peaks.map((v, i) => (
-                <i
-                  key={i}
-                  style={{
-                    height: Math.max(6, v * 100) + "%",
-                    background:
-                      i * duration <= time * peaks.length
-                        ? "var(--accent)"
-                        : undefined,
-                  }}
-                />
-              ))}
-            </div>
+          <button
+            type="button"
+            aria-pressed={before}
+            onClick={() => switchTrack(true)}
+          >
+            Original
+          </button>
+          <button
+            type="button"
+            aria-pressed={!before}
+            onClick={() => switchTrack(false)}
+          >
+            Result
+          </button>
+        </div>
+      )}
+      <div className="audio-deck" data-playing={playing}>
+        <audio
+          key={track}
+          ref={ref}
+          preload="metadata"
+          src={track}
+          aria-label={before ? "Original" : label}
+          onLoadedMetadata={(e) => {
+            const n = e.currentTarget.duration;
+            if (Number.isFinite(n)) {
+              measure(n);
+              onMeasure?.(n);
+              const pos = resume.current;
+              if (pos) {
+                resume.current = undefined;
+                const el = e.currentTarget;
+                el.playbackRate = speed;
+                el.currentTime = Math.min(pos.at, n);
+                if (pos.play) void el.play().catch(() => play(false));
+              }
+            }
+          }}
+          onPlay={() => {
+            play(true);
+            fail(false);
+          }}
+          onPause={() => play(false)}
+          onTimeUpdate={(e) => {
+            if (!resume.current) seek(e.currentTarget.currentTime);
+          }}
+          onError={() => {
+            resume.current = undefined;
+            fail(true);
+          }}
+        />
+        <button
+          type="button"
+          className="play-disc"
+          aria-label={
+            (playing ? "Pause " : "Play ") + (before ? "Original" : label)
+          }
+          onClick={() => {
+            const a = ref.current!;
+            if (a.paused) void a.play().catch(() => fail(true));
+            else a.pause();
+          }}
+        >
+          {playing ? (
+            <Pause size={17} fill="currentColor" />
           ) : (
-            <div className="track-line" />
+            <Play size={17} fill="currentColor" />
           )}
-          <input
-            type="range"
-            aria-label={"Seek " + label}
-            aria-valuetext={clock(time)}
-            min="0"
-            max={duration || 1}
-            step=".01"
-            value={time}
-            disabled={!duration}
-            onChange={(e) => jump(+e.target.value)}
-          />
+        </button>
+        <div className="audio-track">
+          <div
+            className="scrub"
+            style={{ "--played": progress } as CSSProperties}
+          >
+            {peaks.length > 0 ? (
+              <div className="peaks">
+                {peaks.map((v, i) => (
+                  <i
+                    key={i}
+                    style={{
+                      height: Math.max(6, v * 100) + "%",
+                      background:
+                        i * duration <= time * peaks.length
+                          ? "var(--accent)"
+                          : undefined,
+                    }}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="track-line" />
+            )}
+            <input
+              type="range"
+              aria-label={"Seek " + (before ? "Original" : label)}
+              aria-valuetext={clock(time)}
+              min="0"
+              max={duration || 1}
+              step=".01"
+              value={time}
+              disabled={!duration}
+              onChange={(e) => jump(+e.target.value)}
+            />
+          </div>
+          <div>
+            <span>{clock(time)}</span>
+            <span>{error ? "Preview unavailable" : clock(duration)}</span>
+          </div>
         </div>
-        <div>
-          <span>{clock(time)}</span>
-          <span>{error ? "Preview unavailable" : clock(duration)}</span>
-        </div>
+        <button
+          type="button"
+          aria-label="Replay from start"
+          onClick={() => jump(0)}
+        >
+          <RotateCcw size={15} />
+        </button>
+        <button
+          type="button"
+          aria-label={"Playback speed " + speed + " times"}
+          onClick={() => {
+            const n = speed === 2 ? 0.75 : speed + 0.25;
+            ref.current!.playbackRate = n;
+            rate(n);
+          }}
+        >
+          {speed}×
+        </button>
       </div>
-      <button
-        type="button"
-        aria-label="Replay from start"
-        onClick={() => jump(0)}
-      >
-        <RotateCcw size={15} />
-      </button>
-      <button
-        type="button"
-        aria-label={"Playback speed " + speed + " times"}
-        onClick={() => {
-          const n = speed === 2 ? 0.75 : speed + 0.25;
-          ref.current!.playbackRate = n;
-          rate(n);
-        }}
-      >
-        {speed}×
-      </button>
-    </div>
+    </>
   );
 }
 

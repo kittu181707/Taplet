@@ -1,3 +1,4 @@
+import { maxSteps } from "../lib/workspace";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -86,7 +87,7 @@ test("only metadata for safe public fields reaches discovery, typed nested refer
   ]);
   for (const invalid of ["$ref999", "copy " + code, "guessed-id"])
     assert.throws(() => resolve(parent, { body: { x: invalid } }), /field/);
-  assert.throws(() => context({ ...parent, step: 3 }), /limit/);
+  assert.throws(() => context({ ...parent, step: maxSteps }), /limit/);
 });
 
 test("inspected schema rejects an incompatible handoff and repairs using the actual selected row", async () => {

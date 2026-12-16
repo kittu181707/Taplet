@@ -1,3 +1,4 @@
+import "./discovery.css";
 import { AppMark } from "./art";
 import { resolveIcon } from "@/lib/dock-icon";
 import { StudioForm } from "./studio";
@@ -8,6 +9,7 @@ import {
   Search,
   ArrowUpRight,
   Check,
+  Timer,
 } from "lucide-react";
 import { useState } from "react";
 import { dollars, type Guide } from "@/lib/workspace";
@@ -30,7 +32,9 @@ export function GuidedSearch({
   const [pending, setPending] = useState(false);
   const [guide, setGuide] = useState<Guide | undefined>(task.tools);
   const [key, pick] = useState(
-    !task.tools?.choose && task.tools?.options[0]?.studio
+    !task.tools?.choose &&
+      task.tools?.options.length === 1 &&
+      task.tools.options[0]?.studio
       ? task.tools.options[0].key
       : "",
   );
@@ -68,7 +72,7 @@ export function GuidedSearch({
   return (
     <section
       tabIndex={-1}
-      className={"panel guided" + (icon ? " instrument" : "")}
+      className={"panel guided" + (icon ? " instrument" : " picker")}
       style={
         icon ? ({ "--app-color": icon.base } as React.CSSProperties) : undefined
       }
@@ -77,7 +81,7 @@ export function GuidedSearch({
         <span className="eyebrow">
           {active?.studio
             ? "OpenUI · " + active.studio.provider
-            : "Guided setup"}
+            : "Monid · Live catalog"}
         </span>
         <div className="tool-actions">
           {active?.studio && (
@@ -117,8 +121,7 @@ export function GuidedSearch({
         </div>
       ) : (
         <>
-          <h2>Choose a tool</h2>
-          <p>Search Monid by source or action.</p>
+          <h2>{guide?.options.length ? "Choose a tool" : "Find a tool"}</h2>
         </>
       )}
       {!active?.studio && (
@@ -161,26 +164,51 @@ export function GuidedSearch({
           )}
           {guide?.options
             .filter((o) => !active || o.key === key)
-            .map((o) => (
-              <button
-                type="button"
-                key={o.key}
-                className="option"
-                aria-pressed={key === o.key}
-                onClick={() => {
-                  pick(active ? "" : o.key);
-                  selected(active ? undefined : o);
-                  flow.setError("");
-                }}
-              >
-                <span className="between">
-                  <b>{o.name}</b>
-                  <b>{o.studio?.rate ?? dollars(o.price)}</b>
-                </span>
-                <small>{active ? "Change tool" : o.summary}</small>
-                {active ? <Check size={17} /> : <ArrowUpRight size={17} />}
-              </button>
-            ))}
+            .map((o, i) => {
+              const design = resolveIcon(
+                o.provider ?? o.studio?.provider ?? o.name,
+                o.studio?.icon,
+              );
+              const rate =
+                o.studio?.rate ??
+                (o.price === 0 ? "Free" : dollars(o.price) + " per run");
+              return (
+                <button
+                  type="button"
+                  key={o.key}
+                  className="option match-card"
+                  style={{ "--match": design.base } as React.CSSProperties}
+                  aria-pressed={key === o.key}
+                  onClick={() => {
+                    pick(active ? "" : o.key);
+                    selected(active ? undefined : o);
+                    flow.setError("");
+                  }}
+                >
+                  <AppMark design={design} />
+                  <span className="match-body">
+                    <span className="match-source">
+                      {o.provider ?? o.studio?.provider ?? "Monid"}
+                      {!i && !active && guide.options.length > 1 && (
+                        <em>Top match</em>
+                      )}
+                      {o.medianMs !== undefined && o.medianMs > 0 && (
+                        <span title="Median run time">
+                          <Timer size={11} />{" "}
+                          {o.medianMs < 1000
+                            ? Math.round(o.medianMs) + " ms"
+                            : (o.medianMs / 1000).toFixed(1) + " s"}
+                        </span>
+                      )}
+                    </span>
+                    <strong>{o.name}</strong>
+                    <small>{active ? "Change tool" : o.summary}</small>
+                  </span>
+                  <span className="match-rate">{rate}</span>
+                  {active ? <Check size={17} /> : <ArrowUpRight size={17} />}
+                </button>
+              );
+            })}
         </>
       )}
       {active?.studio ? (
@@ -189,13 +217,16 @@ export function GuidedSearch({
           studio={active.studio}
           onReview={(input) =>
             flow.guided({
-              query,
+              query: active.query ?? query,
               key,
               input,
               studio: {
                 provider: active.studio!.provider,
                 endpoint: active.studio!.endpoint,
                 presentation: {
+                  remaining: active.studio!.remaining,
+                  layout: active.studio!.layout,
+                  lead: active.studio!.lead,
                   icon: active.studio!.icon,
                   featured: active.studio!.fields.flatMap((f, i) =>
                     f.featured ? [i] : [],
@@ -218,7 +249,9 @@ export function GuidedSearch({
             <Inputs
               quote={{ parameters: active.parameters, input: {} }}
               refs={guide?.fields}
-              onReview={(input) => flow.guided({ query, key, input })}
+              onReview={(input) =>
+                flow.guided({ query: active.query ?? query, key, input })
+              }
             />
           </div>
         )

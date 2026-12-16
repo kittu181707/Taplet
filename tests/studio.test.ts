@@ -206,7 +206,11 @@ test("estimated duration stays in the review only for schemas with no duration p
   input.body!.estimated_duration_seconds = 7;
   const t = await plan();
   const { providerInput } = await import("../server/studio");
-  assert.equal(t.price, 0.014);
+  assert.equal(t.usageEstimate, 0.014);
+  assert.equal(t.price, 0.12);
+  input.body!.estimated_duration_seconds = 90;
+  assert.equal((await plan()).price, 0.18);
+  input.body!.estimated_duration_seconds = 7;
   assert.deepEqual(providerInput(t.input, t.studio), {
     body: { source_video_url: input.body!.source_video_url },
   });
