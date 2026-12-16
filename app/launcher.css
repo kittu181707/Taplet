@@ -625,12 +625,26 @@
   height: 100%;
   pointer-events: none;
   z-index: -1;
+  mask-image: linear-gradient(transparent, #000 17%, #000 76%, #0004 95%);
+  transition: opacity 0.65s var(--ease);
 }
-
+@media (max-height: 550px) {
+  .landscape {
+    mask-image: linear-gradient(
+      transparent 6%,
+      #0009 22%,
+      #0007 65%,
+      transparent 94%
+    );
+  }
+}
+body:not(:has([data-front] .hero)) .landscape {
+  opacity: 0.28;
+}
 .landscape[data-ready] {
-  animation: dawn 1s var(--ease) backwards;
+  animation: reveal-metal 1.05s var(--ease) backwards;
 }
-@keyframes dawn {
+@keyframes reveal-metal {
   from {
     opacity: 0;
   }
@@ -763,86 +777,5 @@ html:has(.dock) {
   }
   .dock[data-running] button::after {
     bottom: -0.15em;
-  }
-}
-
-.wallpaper {
-  position: fixed;
-  z-index: -1;
-  pointer-events: none;
-  inset: 0;
-  overflow: clip;
-  perspective: 1100px;
-  transition: opacity 0.52s;
-}
-body:not(:has([data-front] .hero)) .wallpaper {
-  opacity: 0.36;
-}
-.wallpaper .landscape {
-  position: absolute;
-  z-index: auto;
-}
-.card-face {
-  position: absolute;
-  width: min(21vw, 42vh);
-  height: auto;
-  left: 1%;
-  top: 24%;
-  will-change: transform;
-  animation: dawn 1s var(--ease) backwards;
-}
-.card-face:nth-child(3) {
-  left: auto;
-  right: 0%;
-  top: 32%;
-}
-.card-face:nth-child(4) {
-  width: min(12vw, 20vh);
-  left: 16%;
-  top: 69%;
-  opacity: 0.64;
-  filter: blur(1.6px);
-}
-.card-face:nth-child(5) {
-  width: min(11vw, 18vh);
-  left: auto;
-  right: 19%;
-  top: 9%;
-  opacity: 0.5;
-  filter: blur(2.5px);
-}
-@media (max-width: 870px) {
-  .card-face {
-    width: 32vw;
-    left: 0%;
-    top: 15%;
-  }
-  .card-face:nth-child(3) {
-    top: 61%;
-    right: -3%;
-    width: 36vw;
-  }
-  .card-face:nth-child(4) {
-    left: 8%;
-    top: 72%;
-    width: 24vw;
-  }
-  .card-face:nth-child(5) {
-    top: 13%;
-    right: 11%;
-    width: 18vw;
-  }
-}
-@media (max-height: 540px) {
-  .card-face {
-    width: 22vw;
-    left: -6%;
-  }
-  .card-face:nth-child(3) {
-    right: -8%;
-    width: 22vw;
-  }
-  .card-face:nth-child(n + 4) {
-    display: none;
   }
 }
