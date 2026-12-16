@@ -76,7 +76,7 @@
   white-space: nowrap;
 }
 .progress b {
-  font-size: 14px;
+  font-size: 13px;
 }
 .progress small {
   font-size: 12px;
@@ -113,7 +113,7 @@
 .handoff summary {
   justify-content: flex-start;
   padding: 13px 0;
-  font-size: 15px;
+  font-size: 14px;
 }
 .handoff summary svg:last-child {
   margin-left: auto;
@@ -141,7 +141,7 @@
   border-radius: 10px;
   background: var(--soft);
   height: 62px;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.35;
   font-weight: 500;
   text-overflow: ellipsis;

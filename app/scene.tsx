@@ -101,6 +101,64 @@ export function Flame() {
   return <canvas ref={ref} width="80" height="96" />;
 }
 
+// Traces fan out from the lower edge like the contacts of a payment chip.
+// Build the etching once per size and sweep a warm highlight along its paths.
+function copperTraces(width: number, height: number, scale: number) {
+  const paths = new Path2D();
+  const pads = new Path2D();
+  const signals = Array.from({ length: 4 }, () => new Path2D());
+  const pitch = Math.max(8, Math.round(scale * 9));
+  for (let side = -1; side <= 1; side += 2) {
+    for (let i = 0; i < width / (2 * pitch); i++) {
+      const group = floor(i / 6);
+      const slot = i % 6;
+      const u = (i + group * 1.4 + 1) * pitch;
+      if (u > width / 2) break;
+      const start = width / 2 + side * u;
+      const y =
+        height * 0.91 -
+        min(0.32, (height * 0.25) / width) * u -
+        pitch * ((group % 3) + slot * 0.16);
+      const run =
+        min(width * 0.16, height * 0.28) + pitch * 1.55 * sin(group * 1.2);
+      const corner = start + side * run;
+      const end = y - run - (slot + 2) * pitch;
+      const trace = new Path2D();
+      trace.moveTo(start, height);
+      trace.lineTo(start, y + pitch);
+      trace.quadraticCurveTo(start, y, start + side * pitch, y - pitch);
+      trace.lineTo(corner - side * pitch, y - run + pitch);
+      trace.quadraticCurveTo(corner, y - run, corner, y - run - pitch);
+      trace.lineTo(corner, end);
+      paths.addPath(trace);
+      if (slot === 1 || slot === 4)
+        signals[(group + slot) % signals.length].addPath(trace);
+      pads.moveTo(corner + pitch * 0.16, end);
+      pads.arc(corner, end, pitch * 0.16, 0, Math.PI * 2);
+    }
+  }
+  return (ctx: CanvasRenderingContext2D, time: number) => {
+    ctx.save();
+    ctx.lineWidth = Math.max(0.8, scale * 0.8);
+    ctx.strokeStyle = "rgba(255,148,88,.12)";
+    ctx.stroke(paths);
+    ctx.fillStyle = "rgba(255,154,94,.28)";
+    ctx.fill(pads);
+    signals.forEach((path, i) => {
+      const offset = time * pitch * (6 + i * 0.55) + i * pitch * 11;
+      ctx.setLineDash([pitch * 5, pitch * 47]);
+      ctx.lineDashOffset = -offset;
+      ctx.strokeStyle = "rgba(255,96,29,.4)";
+      ctx.stroke(path);
+      ctx.setLineDash([pitch, pitch * 51]);
+      ctx.lineDashOffset = -offset - pitch * 4;
+      ctx.strokeStyle = "rgba(255,179,97,.82)";
+      ctx.stroke(path);
+    });
+    ctx.restore();
+  };
+}
+
 export function Landscape() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -120,6 +178,7 @@ export function Landscape() {
       targetX = e.clientX / innerWidth - 0.5;
       targetY = e.clientY / innerHeight - 0.5;
     }
+    let traces: ReturnType<typeof copperTraces>;
     let previous = 0;
     function draw(time: number) {
       if (
@@ -149,6 +208,7 @@ export function Landscape() {
       ctx.fillStyle = glow;
       ctx.fillRect(-1, -1, 2, 2);
       ctx.restore();
+      traces(ctx, time);
       ctx.globalCompositeOperation = "lighter";
       for (let i = 0; i < 230; i++) {
         const z = 0.45 + grain[i] * 1.8;
@@ -189,6 +249,7 @@ export function Landscape() {
       );
       canvas.width = Math.round(canvas.clientWidth * scale);
       canvas.height = Math.round(canvas.clientHeight * scale);
+      traces = copperTraces(canvas.width, canvas.height, scale);
       draw(elapsed);
     }
     resize();

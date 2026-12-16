@@ -2,8 +2,8 @@
   padding: 9px;
 }
 .about svg {
-  width: 20px;
-  height: 20px;
+  width: 17px;
+  height: 17px;
 }
 .flame canvas {
   width: 139%;
@@ -95,14 +95,14 @@
 }
 .composer {
   position: relative;
-  width: min(620px, 90vw);
+  width: min(510px, 90vw);
   margin: auto;
 }
 .composer form {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 9px 10px 9px 24px;
+  padding: 7px 8px 7px 19px;
   border-radius: 34px;
   background: linear-gradient(180deg, #202023, #19191c);
   border: 1px solid #424245;
@@ -125,17 +125,17 @@
   display: block;
   flex: 1;
   min-width: 0;
-  min-height: 26px;
-  height: 26px;
-  max-height: 130px;
-  font-size: 18px;
-  line-height: 26px;
+  min-height: 22px;
+  height: 22px;
+  max-height: 110px;
+  font-size: 15px;
+  line-height: 22px;
   outline: none;
   scrollbar-width: thin;
 }
 .composer button {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   flex: none;
   padding: 0;
   border-radius: 50%;
@@ -149,7 +149,13 @@
     0 3px 6px #2521391c;
   border: 0;
 }
+.composer .dictate svg {
+  width: 17px;
+  height: 17px;
+}
 .composer .launch svg {
+  width: 19px;
+  height: 19px;
   stroke-width: 2.3;
 }
 .composer .launch:disabled {
@@ -223,10 +229,10 @@
 
 @media (max-width: 700px) {
   .composer {
-    width: min(620px, 93vw);
+    width: min(510px, 88vw);
   }
   .composer form {
-    padding: 7px 8px 7px 18px;
+    padding: 4px 5px 4px 16px;
     gap: 1px;
     border-radius: 29px;
   }
@@ -248,14 +254,14 @@
 
 .home:has(.hero) {
   width: 100%;
-  padding: 22px 0 max(166px, 26svh);
+  padding: 22px 0 max(146px, 21svh);
 }
 .hero {
   padding: 0;
 }
 .hero h1 {
-  margin: 0 auto clamp(26px, 4vh, 47px);
-  font-size: clamp(52px, 5.55vw, 88px);
+  margin: 0 auto clamp(21px, 3vh, 30px);
+  font-size: clamp(42px, 4vw, 60px);
   line-height: 1.08;
   font-weight: 620;
   letter-spacing: -0.052em;
@@ -272,7 +278,7 @@
   color: #a1a1a9;
 }
 .dock {
-  --tile-size: clamp(56px, min(6.2vw, 9.2svh), 88px);
+  --tile-size: clamp(42px, min(4.1vw, 6.5svh), 54px);
   font-size: var(--tile-size);
   position: fixed;
   z-index: 8;
@@ -284,8 +290,8 @@
   justify-content: center;
   margin: auto;
   width: max-content;
-  padding: 0.14em 0.19em;
-  gap: 0.077em;
+  padding: 0.175em 0.21em;
+  gap: 0.108em;
   border-radius: 0.36em;
   background: linear-gradient(180deg, #3c3c40bb, #19191de0);
   border: 1px solid #ffffff40;
@@ -314,7 +320,7 @@
   position: absolute;
   width: max(4px, 0.046em);
   height: max(4px, 0.046em);
-  bottom: -0.103em;
+  bottom: -0.135em;
   opacity: 0;
   background: white;
   border-radius: 50%;
@@ -426,7 +432,7 @@
   background: #262628ed;
   border: 1px solid #ffffff2e;
   padding: 6px 11px;
-  font-size: 14px;
+  font-size: 12px;
   letter-spacing: -0.015em;
   font-weight: 500;
   border-radius: 9px;
@@ -544,10 +550,10 @@
 }
 @media (max-width: 860px) {
   .dock {
-    --tile-size: min(11vw, 76px);
+    --tile-size: min(8.4vw, 47px);
   }
   .hero h1 {
-    font-size: 8.2vw;
+    font-size: 5.8vw;
   }
   .dock button:first-child .dock-label {
     left: -10%;
@@ -558,12 +564,12 @@
 }
 @media (max-width: 640px) {
   .dock {
-    --tile-size: 11.58vw;
+    --tile-size: clamp(36px, 9.5vw, 44px);
   }
   .hero h1 {
-    font-size: 10vw;
+    font-size: clamp(29px, 8.1vw, 38px);
     letter-spacing: -0.05em;
-    margin: 0 0 28px;
+    margin: 0 0 22px;
   }
   .dock {
     padding: 0.18em 0.19em;
@@ -575,7 +581,7 @@
     font-size: 12px;
   }
   .home:has(.hero) {
-    padding: 22px 0 max(150px, 23svh);
+    padding: 22px 0 max(132px, 19svh);
   }
   .header-actions .about {
     padding: 5px 0;
@@ -586,10 +592,10 @@
     padding: 0 0 max(132px, 31svh);
   }
   .dock {
-    --tile-size: min(11vw, 12vh);
+    --tile-size: min(10vw, 10vh, 42px);
   }
   .hero h1 {
-    font-size: min(9vw, 12vh);
+    font-size: min(7.4vw, 9vh, 41px);
     margin: 0 0 16px;
   }
 }
@@ -635,7 +641,7 @@
 }
 body {
   isolation: isolate;
-  --dock-room: calc(clamp(87px, 13svh, 113px) + env(safe-area-inset-bottom));
+  --dock-room: calc(clamp(77px, 11svh, 92px) + env(safe-area-inset-bottom));
 }
 body:has([data-front] .hero) {
   position: relative;
@@ -675,7 +681,7 @@ html:has(.dock) {
   }
 }
 .dock[data-running] {
-  --tile-size: clamp(36px, min(88vw / var(--count), 7.3svh), 64px);
+  --tile-size: clamp(36px, min(84vw / var(--count), 6svh), 46px);
   animation: none;
   max-width: 96vw;
   justify-content: safe center;
@@ -778,27 +784,27 @@ body:not(:has([data-front] .hero)) .wallpaper {
 }
 .card-face {
   position: absolute;
-  width: min(25.5vw, 50vh);
+  width: min(21vw, 42vh);
   height: auto;
-  left: -0.5%;
+  left: 1%;
   top: 24%;
   will-change: transform;
   animation: dawn 1s var(--ease) backwards;
 }
 .card-face:nth-child(3) {
   left: auto;
-  right: -2.5%;
+  right: 0%;
   top: 32%;
 }
 .card-face:nth-child(4) {
-  width: min(16vw, 24vh);
+  width: min(12vw, 20vh);
   left: 16%;
   top: 69%;
   opacity: 0.64;
   filter: blur(1.6px);
 }
 .card-face:nth-child(5) {
-  width: min(14vw, 22vh);
+  width: min(11vw, 18vh);
   left: auto;
   right: 19%;
   top: 9%;
@@ -807,14 +813,14 @@ body:not(:has([data-front] .hero)) .wallpaper {
 }
 @media (max-width: 870px) {
   .card-face {
-    width: 37vw;
+    width: 32vw;
     left: 0%;
     top: 15%;
   }
   .card-face:nth-child(3) {
     top: 61%;
-    right: -7%;
-    width: 43vw;
+    right: -3%;
+    width: 36vw;
   }
   .card-face:nth-child(4) {
     left: 8%;

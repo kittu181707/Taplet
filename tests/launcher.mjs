@@ -43,6 +43,12 @@ try {
     );
     assert.equal(await page.locator(".dock .tile svg").count(), 7);
     const dock = page.locator(".dock");
+    const tileSize = await icons.first().evaluate((el) => el.offsetWidth);
+    assert.ok(tileSize >= 36 && tileSize <= (touch ? 44 : 54));
+    const headline = await page
+      .locator(".hero h1")
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    assert.ok(headline <= (touch ? 38 : 60));
     assert.ok(
       await dock.evaluate(
         (el) => Math.abs(innerHeight - el.getBoundingClientRect().bottom) < 32,

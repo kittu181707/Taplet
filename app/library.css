@@ -11,9 +11,9 @@
 }
 .save-strip {
   justify-content: space-between;
-  padding: 6px 0 16px;
+  padding: 3px 0 12px;
   border-bottom: 1px solid var(--line);
-  margin-bottom: 18px;
+  margin-bottom: 14px;
   flex-wrap: wrap;
   text-align: left;
 }
@@ -24,7 +24,7 @@
 }
 .save-info span {
   font-weight: 750;
-  font-size: 15px;
+  font-size: 14px;
 }
 .save-info svg {
   flex: none;
@@ -39,8 +39,8 @@
 }
 .save-actions .subtle,
 .save-button {
-  font-size: 14px;
-  padding: 10px 15px;
+  font-size: 13px;
+  padding: 8px 13px;
 }
 .save-button {
   background: var(--action);
@@ -51,7 +51,7 @@
   background: #0879e5;
 }
 .library {
-  width: min(94%, 590px);
+  width: min(94%, 536px);
   text-align: left;
   max-height: 88dvh;
   overscroll-behavior: contain;
@@ -63,16 +63,16 @@
   padding: 0;
 }
 .library h2 {
-  font-size: 27px;
+  font-size: 23px;
   margin: 0;
 }
 .library h3 {
-  font-size: 18px;
+  font-size: 16px;
   margin: 0;
   overflow-wrap: anywhere;
 }
 .library p {
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.55;
 }
 .library .primary {

@@ -24,7 +24,7 @@ body {
   margin: 0;
   color: var(--ink);
   background: #000;
-  font: 16px/1.5 var(--head);
+  font: 14px/1.5 var(--head);
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   min-height: 100svh;
@@ -100,13 +100,13 @@ summary {
   justify-content: space-between;
 }
 header {
-  padding: 27px clamp(20px, 4.25vw, 80px);
+  padding: 20px clamp(18px, 3.5vw, 64px);
   width: 100%;
   margin: 0 auto;
   z-index: 1;
 }
 .brand {
-  font: 620 19px var(--head);
+  font: 620 16px var(--head);
   letter-spacing: -0.045em;
   gap: 9px;
   white-space: nowrap;
@@ -115,8 +115,8 @@ header {
   opacity: 1;
 }
 .brand span {
-  width: 34px;
-  height: 39px;
+  width: 29px;
+  height: 32px;
   position: relative;
   isolation: isolate;
   transition: transform 0.5s var(--ease);
@@ -129,11 +129,11 @@ header {
 }
 .help,
 .subtle {
-  padding: 10px 17px;
+  padding: 8px 14px;
   border-radius: 99px;
   border: 1px solid var(--line);
   background: var(--card);
-  font-size: 14px;
+  font-size: 13px;
   box-shadow: 0 2px 4px #28214204;
 }
 .help:last-child {
@@ -213,10 +213,10 @@ textarea::placeholder {
     inset 0 1px #ffffff28,
     0 3px 6px #10102316;
   color: white;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.02em;
-  padding: 13px 21px;
+  padding: 10px 17px;
   border-radius: 99px;
   gap: 10px;
 }
@@ -248,15 +248,15 @@ footer b {
   color: var(--ink);
   font-weight: 700;
   letter-spacing: -0.04em;
-  font-size: 15px;
+  font-size: 14px;
 }
 footer span {
   margin: 0 3px;
 }
 .panel,
 dialog {
-  width: min(580px, 98%);
-  padding: 32px;
+  width: min(520px, 98%);
+  padding: 25px;
 }
 dialog {
   color: var(--ink);
@@ -266,11 +266,11 @@ dialog::backdrop {
   backdrop-filter: blur(9px);
 }
 h2 {
-  font-size: clamp(27px, 3vw, 39px);
+  font-size: clamp(22px, 2.3vw, 29px);
   overflow-wrap: anywhere;
 }
 h3 {
-  font-size: 19px;
+  font-size: 16px;
   letter-spacing: -0.036em;
 }
 dialog h3 {
@@ -282,7 +282,7 @@ aside p {
   color: var(--muted);
   margin-top: 8px;
   overflow-wrap: anywhere;
-  font-size: 15px;
+  font-size: 14px;
 }
 .panel.loading {
   width: 100%;
@@ -419,7 +419,7 @@ dd {
   padding: 10px 20px;
 }
 .desk aside {
-  padding: 20px;
+  padding: 16px;
   box-shadow: var(--shadow);
 }
 .filters input,
@@ -589,15 +589,15 @@ td:nth-child(2) {
 }
 @media (max-width: 640px) {
   header {
-    padding: 19px 16px;
+    padding: 15px 16px;
   }
   .brand {
-    font-size: 16px;
+    font-size: 14px;
     gap: 8px;
   }
   .brand span {
-    width: 30px;
-    height: 30px;
+    width: 26px;
+    height: 27px;
   }
 
   .help {
