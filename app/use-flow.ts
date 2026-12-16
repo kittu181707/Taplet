@@ -91,7 +91,9 @@ export function useFlow() {
         if (snapshot.expires < Date.now()) return;
         setBusy("restore");
         setGoal(snapshot.goal);
-        setBudget(["free", 0].includes(snapshot.budget) ? "free" : "all");
+        setBudget(
+          snapshot.steps.length && snapshot.budget === "free" ? "free" : "all",
+        );
         if (snapshot.saved) {
           setSavedApp(snapshot.saved);
           if (snapshot.steps.every((s) => s.phase === "done")) {
@@ -197,7 +199,10 @@ export function useFlow() {
     visit(0);
     setSteps([]);
     setSavedApp(undefined);
-    if (clear) setGoal("");
+    if (clear) {
+      setGoal("");
+      setBudget("all");
+    }
   }
   function update(i: number, change: Partial<Stage>) {
     setSteps((current) =>

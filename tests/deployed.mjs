@@ -35,7 +35,6 @@ try {
   }
   const response = await page.goto(url.href);
   assert.equal(response.status(), 200);
-  await page.getByLabel("Tool pricing").selectOption("free");
   await page
     .getByLabel("Describe your task")
     .fill(

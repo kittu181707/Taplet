@@ -1,178 +1,132 @@
-"use client";
-import { useEffect, useRef } from "react";
-
-// Each slice is an oblique glass disc. Sweep the thickness and tilt along
-// a moving spine so the wave stays sharp even on a wide or high-DPI display.
-type Motion = { x: number; y: number; pulse: number };
-function paint(
-  ctx: CanvasRenderingContext2D,
-  right: boolean,
-  t: number,
-  motion: Motion,
-) {
-  const { sin, cos, PI } = Math;
-  ctx.clearRect(0, 0, 520, 580);
-  const pull = motion.y * (right ? 1 + motion.x : 1 - motion.x);
-  const colors = right
-    ? [263, 282, 311, 332, 349, 364, 380, 391]
-    : [222, 227, 245, 261, 281, 305, 332, 354];
-  for (let i = 0; i < 49; i++) {
-    const u = i / 48;
-    const k = u * (colors.length - 1);
-    const low = Math.min(Math.floor(k), colors.length - 2);
-    const ripple = Math.exp(-((u - motion.pulse) ** 2) * 24);
-    const h =
-      colors[low] +
-      (colors[low + 1] - colors[low]) * (k - low) +
-      motion.x * 15 +
-      25 * ripple;
-
-    const phase = t + u * 4 + (right ? 1.8 : 0);
-    const x = right ? 540 - 11 * i : -20 + 11 * i;
-    const y =
-      290 +
-      (right ? 1 : -1) * Math.cos(u * PI * 1.26 - 0.26) * 75 +
-      16 * sin(phase) +
-      pull * (18 + 24 * sin(u * PI)) +
-      (right ? 1 : -1) * 22 * ripple;
-    const depth = right ? 1 - u : u;
-    const radius =
-      34 +
-      116 * (0.5 + 0.5 * cos(PI * u)) +
-      16 * sin(phase + 0.6) +
-      ripple * 19;
-    const thickness = radius * (0.28 + 0.09 * sin(phase + u * 2));
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(
-      0.14 + 0.36 * sin(3.8 * u - 1 + 0.32 * cos(phase)) + (right ? 0.05 : 0),
-    );
-    ctx.scale(thickness, radius);
-    const g = ctx.createLinearGradient(-0.84, -0.64, 0.81, 0.74);
-    const shift = 24 * sin(depth * 3.6 + t * 0.5);
-    g.addColorStop(0, `hsl(${h - 14} 96% 69% / .56)`);
-    g.addColorStop(0.13, `hsl(${h} 99% 86% / .85)`);
-    g.addColorStop(0.23, `hsl(${h + 5} 96% 76% / .65)`);
-    g.addColorStop(0.46, `hsl(${h + shift} 100% 59% / .6)`);
-    g.addColorStop(0.69, `hsl(${h + 15} 100% 58% / .79)`);
-    g.addColorStop(0.87, `hsl(${h + 32} 100% 79% / .91)`);
-    g.addColorStop(1, `hsl(${h + 50} 100% 87% / .87)`);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, 0, 1, 0, 2 * PI);
-    ctx.fill();
-    const edge = ctx.createRadialGradient(0.02, 0, 0.57, 0, 0, 1);
-    edge.addColorStop(0, "#fff0");
-    edge.addColorStop(0.58, "#fff2");
-    edge.addColorStop(0.78, "#ffffffa8");
-    edge.addColorStop(0.91, `hsl(${h - 10} 90% 47% / .38)`);
-    edge.addColorStop(1, "#fffb");
-    ctx.fillStyle = edge;
-    ctx.fill();
-    ctx.restore();
-  }
-}
-export function Wave({ active }: { active: boolean }) {
-  const group = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const canvases = Array.from(group.current!.querySelectorAll("canvas"));
-    const contexts = canvases.map((canvas) => {
-      const ctx = canvas.getContext("2d")!;
-      ctx.setTransform(2, 0, 0, 2, 0, 0);
-      return ctx;
-    });
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    const motion: Motion = { x: 0, y: 0, pulse: -2 };
-    let targetX = 0,
-      targetY = 0,
-      fired = -Infinity;
-    const move = (event: PointerEvent) => {
-      targetX = (2 * event.clientX) / innerWidth - 1;
-      targetY = (2 * event.clientY) / innerHeight - 1;
-    };
-    const center = () => {
-      targetX = targetY = 0;
-    };
-    const release = (event: PointerEvent) => {
-      if (event.pointerType === "touch") center();
-    };
-    const excite = () => {
-      fired = performance.now();
-    };
-    const hero = group.current!.closest(".hero");
-    const start = performance.now();
-    let frame = 0,
-      last = -Infinity;
-    function draw(now: number) {
-      if (now - last > 1000 / 30) {
-        motion.x += (targetX - motion.x) * 0.16;
-        motion.y += (targetY - motion.y) * 0.16;
-        // A keystroke or dock tap travels outwards from the composer.
-        motion.pulse = 1.1 - (now - fired) / 680;
-        last = now;
-        contexts.forEach((ctx, i) =>
-          paint(ctx, i === 1, (now - start) * 0.00065, motion),
-        );
-      }
-      if (!reduced.matches) frame = requestAnimationFrame(draw);
-    }
-    function resume() {
-      cancelAnimationFrame(frame);
-      if (!document.hidden) draw(performance.now());
-    }
-    if (hero) {
-      window.addEventListener("pointermove", move);
-      window.addEventListener("pointerdown", move);
-      window.addEventListener("pointerup", release);
-      document.addEventListener("pointerleave", center);
-      hero.addEventListener("input", excite);
-      hero.addEventListener("click", excite);
-    }
-    resume();
-    reduced.addEventListener("change", resume);
-    document.addEventListener("visibilitychange", resume);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerdown", move);
-      window.removeEventListener("pointerup", release);
-      document.removeEventListener("pointerleave", center);
-      hero?.removeEventListener("input", excite);
-      hero?.removeEventListener("click", excite);
-      reduced.removeEventListener("change", resume);
-      document.removeEventListener("visibilitychange", resume);
-    };
-  }, []);
+// Original two-ink illustrations, printed directly onto the ticket stock.
+const drawings = {
+  video: (
+    <g transform="translate(6 4) rotate(-7 54 42)">
+      <path d="M14 33h80v43H14z" fill="var(--ink)" />
+      <path d="M14 33h80v12H14z" fill="var(--paper)" />
+      <path d="M15 32 12 21 88 3l3 11z" fill="var(--paper)" />
+      <path
+        d="m23 18 10 8 9-2-10-8zm22-5 10 8 9-2-10-8zm22-5 10 8 9-2-10-8zM22 34l-6 10h10l6-10zm21 0-6 10h10l6-10zm21 0-6 10h10l6-10zm21 0-6 10h10l5-10z"
+        fill="var(--ink)"
+        stroke="none"
+      />
+      <path d="M49 51v19l17-10z" fill="var(--paper)" stroke="none" />
+      <path d="m98 19 8-4m-8 10 9 2m-12-14 3-8" />
+    </g>
+  ),
+  sky: (
+    <g>
+      <g className="sun-rays">
+        {Array.from({ length: 18 }, (_, i) => (
+          <path
+            d="M69 1v7"
+            key={i}
+            transform={"rotate(" + i * 20 + " 69 34)"}
+          />
+        ))}
+      </g>
+      <circle cx="69" cy="34" r="19" fill="var(--ink)" />
+      <path
+        d="M28 66c-20 0-21-27-1-28 7-22 38-18 40 2 22-2 24 26 4 26Z"
+        fill="var(--paper)"
+      />
+      <path d="M22 60h54m-56-5h59m-58-5h53" strokeWidth="1.25" />
+      <path className="rain" d="m32 73-4 6m19-6-6 9m21-9-4 6" />
+    </g>
+  ),
+  chat: (
+    <g>
+      <path
+        d="M48 40h44a13 13 0 0 1 13 13v7a13 13 0 0 1-13 13h-2l4 11-19-11H48a16 16 0 0 1 0-33Z"
+        fill="var(--paper)"
+      />
+      <path d="M58 64h36m-26-5h26m-21-5h21m-18-5h14" strokeWidth="1.6" />
+      <path
+        d="M13 33C13 3 85 2 85 33c0 16-18 25-38 25L25 70l5-16Q13 48 13 33Z"
+        fill="var(--ink)"
+      />
+      {[35, 49, 63].map((x) => (
+        <circle
+          key={x}
+          cx={x}
+          cy="34"
+          r="4.5"
+          fill="var(--paper)"
+          stroke="none"
+        />
+      ))}
+      <path d="m90 20 9-6m-16-1 4-9m6 25 11-2" />
+    </g>
+  ),
+  stats: (
+    <g>
+      {[0, 1, 2].map((i) => (
+        <g key={i} transform={"translate(" + (15 + i * 29) + " 0)"}>
+          <path
+            d={`M0 74v-${17 + i * 16}l10-6 18 5v${17 + i * 16}l-10 7Z`}
+            fill="var(--paper)"
+          />
+          <path
+            d={`M18 80v-${17 + i * 16}l10-7v${17 + i * 16}z`}
+            fill="var(--ink)"
+          />
+          <path d={`M0 ${57 - i * 16}l18 6`} />
+          {Array.from({ length: 4 + i * 4 }, (_, j) => (
+            <path key={j} d={`M3 ${72 - j * 4}l12 4`} strokeWidth="1.3" />
+          ))}
+        </g>
+      ))}
+      <path d="M14 40 60 11m-16-2 17 1-5 16" strokeWidth="4" />
+    </g>
+  ),
+  books: (
+    <g transform="rotate(5 60 44)">
+      {[2, 1, 0].map((i) => (
+        <g key={i} transform={`translate(${i === 1 ? 5 : 0} ${i * 19 + 4})`}>
+          <path d="M17 17 63 1l36 9-48 18Z" fill="var(--ink)" />
+          <path
+            d="m17 17 34 11q-4 5 0 11L17 29q-6-5 0-12Z"
+            fill="var(--paper)"
+          />
+          <path
+            d="m51 28 48-18q-5 6-1 12L51 39q-4-6 0-11Z"
+            fill="var(--paper)"
+          />
+          <path d="m54 31 40-15M54 35l40-15" strokeWidth="1" />
+          <path d="m20 22 23 7" strokeWidth="2" />
+        </g>
+      ))}
+    </g>
+  ),
+};
+export type Illustration = keyof typeof drawings;
+export function Print({ icon }: { icon: Illustration }) {
   return (
-    <div
+    <svg
+      className={"print " + icon}
       aria-hidden="true"
-      className={"wave" + (active ? " building" : "")}
-      ref={group}
+      viewBox="0 0 120 90"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
     >
-      <canvas width={1040} height={1160} />
-      <canvas width={1040} height={1160} />
-    </div>
+      {drawings[icon]}
+    </svg>
   );
 }
 
-export function Pulse() {
+export function Printer() {
   return (
-    <div className="pulse" aria-hidden="true">
-      {Array.from({ length: 17 }, (_, i) => (
-        <i
-          key={i}
-          style={{
-            animationDelay: i * -75 + "ms",
-            height: 18 + 52 * Math.sin((Math.PI * i) / 16) + "%",
-            background:
-              "linear-gradient(160deg,#fff7,hsl(" +
-              (225 + i * 9) +
-              " 96% 72%),hsl(" +
-              (254 + i * 9) +
-              " 98% 60%) 73%, #ffe6c4)",
-          }}
-        />
-      ))}
+    <div className="printer" aria-hidden="true">
+      <div>
+        <span>Burn the Subscription</span>
+        <i />
+        <i />
+        <i />
+        <b className="barcode" />
+      </div>
     </div>
   );
 }

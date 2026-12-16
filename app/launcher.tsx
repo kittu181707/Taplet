@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Print } from "./art";
 
 export function Brand({
   disabled,
@@ -27,14 +28,14 @@ export function Brand({
             <linearGradient id="fire" x1=".6" x2=".34" y1="0" y2="1">
               <stop stopColor="#ffba25" />
               <stop offset=".28" stopColor="#ff6833" />
-              <stop offset=".56" stopColor="#ff286d" />
-              <stop offset=".86" stopColor="#b52af4" />
-              <stop offset="1" stopColor="#5e44ff" />
+              <stop offset=".56" stopColor="#ff4b1d" />
+              <stop offset=".86" stopColor="#f53711" />
+              <stop offset="1" stopColor="#db2d11" />
             </linearGradient>
             <linearGradient id="core" x1=".5" y1="0" x2=".6" y2="1">
               <stop stopColor="#ffffcf" />
               <stop offset=".52" stopColor="#fff8ec" />
-              <stop offset="1" stopColor="#ffd5fd" stopOpacity=".47" />
+              <stop offset="1" stopColor="#ffc231" stopOpacity=".47" />
             </linearGradient>
           </defs>
           <path
@@ -72,73 +73,34 @@ const starters = [
   {
     name: "Build a watchlist",
     icon: "video",
+    label: "Watchlist",
     goal: "Find Excel pivot table tutorials on YouTube that fit into 20 minutes.",
   },
   {
     name: "Check the weather",
     icon: "sky",
+    label: "Weather",
     goal: "Compare the next 5 days of weather in Lisbon for an outdoor picnic.",
   },
   {
     name: "Find discussions",
     icon: "chat",
+    label: "Discussions",
     goal: "Make a shortlist of Reddit discussions about standing desks.",
   },
   {
     name: "Compare videos",
     icon: "stats",
+    label: "Compare",
     goal: "Compare views and likes on YouTube videos about baking sourdough.",
   },
   {
     name: "Explore books",
     icon: "books",
+    label: "Books",
     goal: "Find books about the history of design and sort them by publication year.",
   },
 ] as const;
-
-function Tile({ icon }: { icon: (typeof starters)[number]["icon"] }) {
-  return (
-    <span className={"tile " + icon} aria-hidden="true">
-      {icon === "video" && (
-        <svg viewBox="0 0 64 64">
-          <path
-            d="M23 18Q23 13 28 16L49 29Q54 32 49 35L28 48Q23 51 23 46Z"
-            fill="white"
-          />
-        </svg>
-      )}
-      {icon === "sky" && (
-        <>
-          <i />
-          <svg viewBox="0 0 64 64">
-            <path
-              d="M20 49a9 9 0 1 1 1-18 14 14 0 0 1 27 1 8.5 8.5 0 1 1 0 17Z"
-              fill="white"
-            />
-          </svg>
-        </>
-      )}
-      {icon === "chat" && (
-        <svg viewBox="0 0 64 64">
-          <path
-            fill="#fff"
-            d="M11 29c0-21 42-21 42 0 0 11-10 18-22 18l-13 6 2-9q-9-5-9-15"
-          />
-          {[23, 32, 41].map((x) => (
-            <circle cx={x} cy="30" r="2.65" key={x} />
-          ))}
-        </svg>
-      )}
-      {(icon === "stats" || icon === "books") && (
-        <>
-          <i />
-          <i />
-          <i />
-        </>
-      )}
-    </span>
-  );
-}
 
 export function Dock({
   goal,
@@ -161,7 +123,7 @@ export function Dock({
       onPointerLeave={() => preview("")}
       onBlur={() => preview("")}
     >
-      {starters.map((item) => (
+      {starters.map((item, index) => (
         <button
           type="button"
           key={item.icon}
@@ -180,9 +142,15 @@ export function Dock({
             choose(item.goal === goal ? draft : item.goal);
           }}
         >
-          <Tile icon={item.icon} />
-          <span className="caption" aria-hidden="true">
-            {item.name}
+          <span className="ticket" aria-hidden="true">
+            <span className="stub">
+              <b>0{index + 1}</b>
+              <i />
+            </span>
+            <strong>{item.label}</strong>
+            <Print icon={item.icon} />
+            <span className="tear" />
+            <span className="barcode" />
           </span>
         </button>
       ))}

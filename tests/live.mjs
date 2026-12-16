@@ -21,8 +21,6 @@ try {
   if (name.startsWith("goal="))
     await page.locator("textarea").fill(name.slice(5));
   else await page.getByRole("button", { name, exact: true }).click();
-  if (process.env.PREVIEW_PRICE)
-    await page.locator(".free select").selectOption("all");
   await page.getByRole("button", { name: "Build my app" }).click();
   async function waitForOutcome(selector) {
     await page

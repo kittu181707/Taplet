@@ -36,7 +36,6 @@ try {
       await page.evaluate(() => document.documentElement.scrollWidth <= 390),
     );
   };
-  await page.getByLabel("Tool pricing").selectOption("free");
   await page
     .getByLabel("Describe your task")
     .fill("Find US Census variables about commuting.");

@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   Bookmark,
   ArrowRight,
@@ -8,21 +8,23 @@ import {
   ChevronDown,
   CircleHelp,
   CircleAlert,
-  Sparkles,
-  SlidersHorizontal,
+  ArrowUp,
+  Mic,
+  Square,
   Search,
   X,
   Zap,
 } from "lucide-react";
 import { dollars } from "@/lib/workspace";
 import type { Quote, Result } from "@/lib/workspace";
-import { Wave, Pulse } from "./art";
+import { Printer } from "./art";
 import { Desk } from "./desk";
 import { Library, type Panel } from "./library";
 import { useFlow } from "./use-flow";
 import { GuidedSearch } from "./guided";
 import { Progress, Origin, Handoff } from "./chain";
 
+import { useDictation } from "./use-dictation";
 import { Brand, Dock } from "./launcher";
 
 function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
@@ -96,7 +98,6 @@ export default function Home() {
   const {
     goal,
     setGoal,
-    budget,
     setBudget,
     quote,
     result,
@@ -111,6 +112,20 @@ export default function Home() {
   } = flow;
   const input = useRef<HTMLTextAreaElement>(null);
   const help = useRef<HTMLDialogElement>(null);
+  const voice = useDictation(goal, setGoal);
+  useLayoutEffect(() => {
+    const bar = input.current;
+    if (!bar) return;
+    function fit() {
+      if (!bar) return;
+      bar.style.height = "auto";
+      bar.style.height = bar.scrollHeight + "px";
+      if (voice.active) bar.scrollTop = bar.scrollHeight;
+    }
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [goal, voice.partial, voice.active, quote, busy, flow.guide]);
   function edit(clear = false) {
     setPreview("");
     flow.reset(clear);
@@ -134,6 +149,7 @@ export default function Home() {
         <Brand
           disabled={!!busy || !flow.ready}
           home={() => {
+            voice.reset();
             if (quote || flow.guide) {
               setPreview("");
               flow.reset(true);
@@ -144,7 +160,10 @@ export default function Home() {
           <button
             className="help"
             disabled={!!busy || !flow.ready}
-            onClick={() => setPanel("list")}
+            onClick={() => {
+              voice.reset();
+              setPanel("list");
+            }}
           >
             <Bookmark size={16} />
             Saved apps
@@ -153,7 +172,10 @@ export default function Home() {
             aria-label="How it works"
             className="help about"
             title="How it works"
-            onClick={() => help.current?.showModal()}
+            onClick={() => {
+              voice.reset();
+              help.current?.showModal();
+            }}
           >
             <CircleHelp size={17} />
           </button>
@@ -164,20 +186,46 @@ export default function Home() {
         <Progress steps={steps} index={index} visit={visit} />
         {!quote && !busy && !flow.guide && (
           <>
-            <div className="hero" data-filled={goal.trim().length >= 3}>
+            <div className="hero" data-listening={voice.active}>
+              <Dock
+                goal={goal}
+                ready={flow.ready}
+                preview={setPreview}
+                choose={(text) => {
+                  voice.reset();
+                  setError("");
+                  setGoal(text);
+                }}
+              />
+
               <h1>
-                One task. <em>One app.</em>
+                One task.{" "}
+                <em>
+                  One app.
+                  <svg
+                    viewBox="0 0 240 19"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 14Q89 -1 235 9Q142 6 60 16" />
+                  </svg>
+                </em>
               </h1>
               <div className="composer">
-                <Wave active={false} />
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void submit();
+                    if (!voice.active) void submit();
                   }}
                 >
                   <textarea
-                    placeholder={preview || "What would you like to build?"}
+                    rows={1}
+                    readOnly={voice.active}
+                    placeholder={
+                      voice.active
+                        ? "Listening…"
+                        : preview || "Describe your task…"
+                    }
                     onFocus={() => setPreview("")}
                     aria-label="Describe your task"
                     maxLength={500}
@@ -185,8 +233,9 @@ export default function Home() {
                     disabled={!flow.ready}
                     required
                     minLength={3}
-                    value={goal}
+                    value={voice.partial || goal}
                     onChange={(e) => {
+                      if (voice.notice) voice.reset();
                       setGoal(e.target.value);
                       setError("");
                     }}
@@ -197,47 +246,60 @@ export default function Home() {
                         !e.nativeEvent.isComposing
                       ) {
                         e.preventDefault();
-                        void submit();
+                        if (!voice.active) void submit();
                       }
                     }}
                   />
-                  <div className="between">
-                    <label className="free">
-                      <SlidersHorizontal size={16} />
-                      <select
-                        aria-label="Tool pricing"
-                        value={budget}
-                        disabled={!flow.ready}
-                        onChange={(e) => {
-                          setBudget(e.target.value === "free" ? "free" : "all");
-                          setError("");
-                        }}
-                      >
-                        <option value="all">All tools</option>
-                        <option value="free">Free tools only</option>
-                      </select>
-                      <ChevronDown size={14} />
-                    </label>
-                    <button
-                      className="primary"
-                      disabled={!flow.ready || goal.trim().length < 3}
-                    >
-                      <Sparkles size={17} /> Build my app{" "}
-                      <ArrowRight size={17} />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    className="dictate"
+                    aria-label={
+                      voice.active ? "Stop dictation" : "Dictate task"
+                    }
+                    title={
+                      voice.active
+                        ? "Stop dictation"
+                        : "Dictate with your browser’s speech service"
+                    }
+                    disabled={!flow.ready}
+                    onClick={() => {
+                      setError("");
+                      setPreview("");
+                      voice.toggle();
+                    }}
+                  >
+                    {voice.active ? (
+                      <Square size={15} fill="currentColor" />
+                    ) : (
+                      <Mic size={21} />
+                    )}
+                  </button>
+                  <button
+                    type="submit"
+                    className="primary launch"
+                    aria-label="Build my app"
+                    title="Build my app"
+                    disabled={
+                      voice.active || !flow.ready || goal.trim().length < 3
+                    }
+                  >
+                    <ArrowUp size={23} />
+                  </button>
                 </form>
+                <div className="voice-status" role="status">
+                  {voice.active && (
+                    <span aria-hidden="true">
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  )}
+                  {voice.notice}
+                </div>
               </div>
               {alert}
-              <Dock
-                goal={goal}
-                ready={flow.ready}
-                preview={setPreview}
-                choose={(text) => {
-                  setError("");
-                  setGoal(text);
-                }}
-              />
             </div>
           </>
         )}
@@ -248,8 +310,7 @@ export default function Home() {
         )}
         {busy && (
           <section className="panel loading" role="status">
-            <Wave active />
-            <Pulse />
+            <Printer />
             <h2>
               {busy === "restore"
                 ? "Restoring your work"
@@ -525,12 +586,13 @@ export default function Home() {
         <h3>01 &nbsp; Describe a task</h3>
         <p>
           Use public information only. OpenUI’s free model may use requests for
-          training.
+          training. Voice input uses your browser’s speech service. Review the
+          transcript before sending.
         </p>
         <h3>02 &nbsp; Check the price</h3>
         <p>
           Review the inputs and approve each Monid lookup. Paid runs use the
-          shared wallet. Choose Free tools only to exclude paid options.
+          shared wallet.
         </p>
         <h3>03 &nbsp; Make it yours</h3>
         <p>
