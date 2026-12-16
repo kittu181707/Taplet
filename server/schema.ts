@@ -63,21 +63,32 @@ export const values = z
     body: record.optional(),
   })
   .strict();
-export const intent = z.object({
-  operation: z.string().trim().min(3).max(500).nullish(),
-  remaining: z.string().trim().min(3).max(500).nullish(),
-  title: z.string().min(1).max(90),
-  discovery: z.string().min(2).max(120),
-  alternative: z.string().min(2).max(120),
-  minutes: z.number().int().min(1).max(720).nullable(),
-  clarification: z.string().max(300).nullish(),
-});
-export const choice = z.object({
-  index: z.number().int(),
-  reason: z.string().min(1).max(400),
-  input: values.nullish(),
-  missing: z.string().max(300).nullish(),
-});
+// A clarification ends discovery. It never needs invented tool names,
+// search queries or inputs just to pass the execution schema.
+const question = z.string().trim().min(1).max(500);
+export const intent = z.union([
+  z.object({ clarification: question }),
+  z.object({
+    operation: z.string().trim().min(3).max(500).nullish(),
+    remaining: z.string().trim().min(3).max(500).nullish(),
+    title: z.string().min(1).max(90),
+    discovery: z.string().min(2).max(120),
+    alternative: z.string().min(2).max(120),
+    minutes: z.number().int().min(1).max(720).nullable(),
+    clarification: z.literal("").nullish(),
+  }),
+]);
+export const choice = z.union([
+  z.object({ missing: question }),
+  z.object({ index: z.literal(-1) }),
+  z.object({
+    index: z.number().int(),
+    reason: z.string().min(1).max(400),
+    followup: z.enum(["local", "lookup"]).nullish(),
+    input: values.nullish(),
+    missing: z.literal("").nullish(),
+  }),
+]);
 
 export function fingerprint(d: Detail) {
   return createHash("sha256").update(JSON.stringify(d.input)).digest("hex");

@@ -9,7 +9,7 @@ import { transaction } from "../server/store";
 import { funded, Unconfirmed } from "../server/billing";
 import { micros, reported } from "../server/money";
 import { detail, fingerprint } from "../server/schema";
-import { Refused, type Ticket, type Transport } from "../server/engine";
+import { Refused, monid, type Ticket, type Transport } from "../server/engine";
 import { dollars } from "../lib/workspace";
 const amount = (value: number) => ({ currency: "USD", value });
 const wallet = (value: number, held = 0) => ({
@@ -218,6 +218,33 @@ test("stale price, unavailable wallet, exhausted funds and immediate pause never
   }
   assert.equal(runs, 0);
   assert.deepEqual(book(), []);
+});
+test("a forwarded provider 404 with a completed receipt is reconciled before reporting the failure", async (t) => {
+  const prior = process.env.MONID_API_KEY;
+  process.env.MONID_API_KEY = "test-only";
+  t.after(() => {
+    if (prior === undefined) delete process.env.MONID_API_KEY;
+    else process.env.MONID_API_KEY = prior;
+  });
+  const { ticket, spec, open, book } = setup(t);
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json(
+      {
+        ...complete(ticket.price),
+        providerResponse: { httpStatus: 404 },
+        output: null,
+      },
+      { status: 404 },
+    ),
+  );
+  const send: Transport = async (path, body, id) =>
+    path === "wallet/balance"
+      ? wallet(1)
+      : path === "inspect"
+        ? spec
+        : monid(path, body, id);
+  await assert.rejects(open(send).run("a", ticket.id, ticket), /404.*0\.00095/);
+  assert.equal(book()[0].actual, 950);
 });
 test("explicit refusal releases funds, including HTTP 200 blocked", async (t) => {
   const { ticket, spec, open, book } = setup(t);

@@ -13,6 +13,17 @@ export type Row = {
 export type ToolInput = Partial<
   Record<"body" | "pathParams" | "queryParams", Record<string, unknown>>
 >;
+export type Selection = { query: string; key: string; input: ToolInput };
+export type Guide = {
+  options: {
+    key: string;
+    name: string;
+    summary: string;
+    price: number;
+    parameters: ParamHint[];
+  }[];
+  fields?: { ref: string; name: string; type: string }[];
+};
 export type Origin = {
   parent: string;
   row: string;

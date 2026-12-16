@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { discover, execute, candidates } from "../server/engine";
+import { discover, execute, candidates, guide } from "../server/engine";
 import {
   validateInput,
   detail,
@@ -65,6 +65,65 @@ function answers(...a: unknown[]) {
 }
 const query = async (path: string) =>
   path === "inspect" ? info : { items: [found] };
+test("guided tools are matched to live schemas, rechecked, and bound to a real upstream field without inference", async () => {
+  const parent = {
+    id: "prior",
+    source: "Lookup",
+    step: 1,
+    row: { id: "1", title: "ABC", byline: "" },
+  };
+  const list = await guide("lookup", 0, parent, query);
+  const { key, parameters } = list.options[0];
+  assert.deepEqual(
+    parameters.map((p) => p.key),
+    ["code", "count"],
+  );
+  const ref = list.fields!.find((f) => f.name === "title")!.ref;
+  const chosen = { query: "lookup", key, input: { pathParams: { code: ref } } };
+  const next = await discover(
+    "fetch details",
+    0,
+    query,
+    answers(),
+    parent,
+    chosen,
+  );
+  assert.equal(next.quote.input.pathParams?.code, "ABC");
+  assert.equal(next.quote.origin?.row, "1");
+  await assert.rejects(
+    discover("no link", 0, query, answers(), parent, { ...chosen, input }),
+    /compatible field/,
+  );
+  await assert.rejects(
+    discover("missing", 0, query, answers(), undefined, {
+      ...chosen,
+      input: {},
+    }),
+    /required field/,
+  );
+  await assert.rejects(
+    discover("wrong", 0, query, answers(), undefined, {
+      ...chosen,
+      input: { pathParams: { code: "123" } },
+    }),
+    /pattern/,
+  );
+  const changed = async (path: string) =>
+    path === "inspect"
+      ? { ...info, price: { ...price, amount: { currency: "USD", value: 1 } } }
+      : query(path);
+  await assert.rejects(
+    discover("stale", Infinity, changed, answers(), parent, chosen),
+    /changed/,
+  );
+  await assert.rejects(
+    discover("injected", 0, query, answers(), parent, {
+      ...chosen,
+      key: "other",
+    }),
+    /changed/,
+  );
+});
 test("unseen operation flows through path, query and body with the inspected types", async () => {
   const { quote, schema, goal } = await discover(
     "show ABC",
@@ -115,6 +174,65 @@ test("a bad first match triggers one reformulation and ignores duplicate offers"
   assert.deepEqual(output.quote.attempts, [task.discovery, task.alternative]);
   assert.equal(output.quote.considered, 2);
   assert.match(output.quote.rejected.join(), /Unrelated statistics/);
+});
+test("clarifications and refusals need no placeholder execution fields", async () => {
+  let called = false;
+  const stop = async () => {
+    called = true;
+    throw Error("unexpected search");
+  };
+  await assert.rejects(
+    discover(
+      "show my file",
+      0,
+      stop,
+      answers({
+        title: null,
+        discovery: null,
+        clarification: "Attachments are unavailable.",
+      }),
+    ),
+    /Attachments/,
+  );
+  assert.equal(called, false);
+  await assert.rejects(
+    discover(
+      "find this record",
+      0,
+      query,
+      answers(task, { missing: "identifier" }),
+    ),
+    /required identifier/,
+  );
+  await assert.rejects(
+    discover("other", 0, query, answers(task, { index: -1 })),
+    /No compatible tool/,
+  );
+});
+test("presentation stays on the same artifact while real downstream lookups stay attached", async () => {
+  const goal = "Find the record and make a table";
+  const local = await discover(
+    goal,
+    0,
+    query,
+    answers(
+      { ...task, operation: "Find the record", remaining: "Make a table" },
+      { ...pick, followup: "local" },
+    ),
+  );
+  assert.equal(local.quote.operation, goal);
+  assert.equal(local.quote.remaining, undefined);
+  const remote = await discover(
+    "Find and load",
+    0,
+    query,
+    answers(
+      { ...task, operation: "Find the record", remaining: "Fetch the details" },
+      { ...pick, followup: "lookup" },
+    ),
+  );
+  assert.equal(remote.quote.remaining, "Fetch the details");
+  assert.equal(remote.quote.operation, "Find the record");
 });
 test("a required missing input prompts without execution", async () => {
   await assert.rejects(
@@ -238,6 +356,21 @@ test("generic records, nested values and scalar outputs require no links", () =>
   );
   assert.equal(project({ items: [] }).rows.length, 0);
   assert.ok(project(Array.from({ length: 101 }, (_, i) => i)).notice);
+});
+test("an identified detail keeps its own values when a metadata array is larger", () => {
+  const details = {
+    slug: "item",
+    specs: Array.from({ length: 6 }, (_, i) => ({ name: "size " + i })),
+    title: "Chosen item",
+    children: [],
+    available: false,
+  };
+  const { rows } = project(details);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].title, details.title);
+  assert.equal(rows[0].fields?.available, false);
+  assert.equal(rows[0].fields?.["children.length"], 0);
+  assert.equal(project({ results: details.specs, total: 6 }).rows.length, 6);
 });
 test("public descriptions can mention business contact fields while private lookups remain blocked", () => {
   assert.equal(

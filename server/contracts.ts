@@ -42,9 +42,22 @@ function flatten(
   ) {
     if (value !== "" && !hidden.test(name)) fields[name || "value"] = value;
   } else if (value && typeof value === "object") {
-    for (const [key, x] of Object.entries(value).slice(0, 35)) {
+    const entries = Object.entries(value).slice(0, 35);
+    // Keep the entity's own fields ahead of long nested collections.
+    for (const [key, x] of entries.sort(
+      (a, b) =>
+        Number(typeof a[1] === "object") - Number(typeof b[1] === "object"),
+    )) {
       if (hidden.test(key)) continue;
-      if (Array.isArray(x) && x.length > 8) continue;
+      if (Array.isArray(x) && (x.length > 8 || !x.length)) {
+        const field = (name ? name + "." : "") + key + ".length";
+        if (
+          Object.keys(fields).length < 35 &&
+          !Object.hasOwn(value, key + ".length")
+        )
+          fields[field] = x.length;
+        continue;
+      }
       flatten(x, fields, name ? name + "." + key : key, depth + 1);
     }
   }
@@ -72,6 +85,20 @@ function collection(output: unknown) {
         if (!hidden.test(key)) walk(x, depth + 1);
   }
   if (Array.isArray(output)) return output;
+  // An identified detail record may contain many child lists. The longest
+  // list is often metadata and must not replace the entity the user chose.
+  if (output && typeof output === "object") {
+    const entries = Object.entries(output);
+    if (
+      entries.some(
+        ([k, v]) =>
+          /^(id|slug|uuid|url)$/i.test(k) &&
+          (typeof v === "number" || label(v)),
+      ) &&
+      entries.some(([k, v]) => /^(name|title|label)$/i.test(k) && label(v))
+    )
+      return [output];
+  }
   walk(output, 0);
   if (best && score >= 90) return best;
   if (

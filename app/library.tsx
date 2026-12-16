@@ -12,7 +12,7 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { dollars } from "@/lib/workspace";
-import type { Quote, VersionRef, ToolInput } from "@/lib/workspace";
+import type { Quote, VersionRef, ToolInput, Guide } from "@/lib/workspace";
 import type { Opened, Summary } from "@/lib/library";
 import { post, reference, type useFlow } from "./use-flow";
 
@@ -152,19 +152,18 @@ function fields(input: ToolInput) {
     })),
   );
 }
-function Inputs({
+export function Inputs({
   quote,
   onReview,
+  refs,
 }: {
-  quote: Quote;
+  quote: Pick<Quote, "input" | "parameters">;
   onReview: (input: ToolInput) => void;
+  refs?: Guide["fields"];
 }) {
   const controls = fields(quote.input);
   for (const hint of quote.parameters ?? []) {
-    if (
-      hint.optional &&
-      !Object.hasOwn(quote.input[hint.section] ?? {}, hint.key)
-    )
+    if (!Object.hasOwn(quote.input[hint.section] ?? {}, hint.key))
       controls.push({ section: hint.section, key: hint.key, value: undefined });
   }
   function hintFor(section: keyof ToolInput, key: string) {
@@ -182,13 +181,19 @@ function Inputs({
     ),
   );
   const [invalid, setInvalid] = useState("");
+  const [links, setLinks] = useState<Record<number, string>>({});
   function review() {
     const next: ToolInput = {};
     try {
       controls.forEach(({ section, key, value }, i) => {
         const text = values[i];
         const hint = hintFor(section, key);
+        if (links[i]) {
+          (next[section] ??= {})[key] = links[i];
+          return;
+        }
         if (!text && hint?.optional) return;
+        if (!text.trim()) throw Error("Fill in " + label(key) + ".");
         const parsed =
           hint?.kind === "string" || typeof value === "string"
             ? text
@@ -201,9 +206,15 @@ function Inputs({
           throw Error();
         (next[section] ??= {})[key] = parsed;
       });
-    } catch {
+      if (refs && !Object.values(links).some(Boolean))
+        throw Error("Choose at least one field from your selected record.");
+    } catch (e) {
       setInvalid(
-        "Keep the original input types. Lists and objects need valid JSON.",
+        e instanceof SyntaxError
+          ? "Use the required input type. Lists and objects need valid JSON."
+          : e instanceof Error && e.message
+            ? e.message
+            : "Keep the original input types.",
       );
       return;
     }
@@ -233,40 +244,59 @@ function Inputs({
             ) =>
               setValues(values.map((v, j) => (j === i ? e.target.value : v))),
           };
+          const sources = refs?.filter(
+            (f) => f.type === (numeric ? "number" : hint?.kind),
+          );
           return (
-            <label key={section + "." + key}>
-              <span>
-                {label(key)}
-                <small>
-                  {hint?.optional ? "Optional · " : ""}
-                  {label(section)}
-                </small>
-              </span>
-              {choices ? (
-                <select {...props}>
-                  {hint?.optional && <option value="">Use default</option>}
-                  {choices.map((choice) => (
-                    <option key={choice}>{choice}</option>
+            <div key={section + "." + key}>
+              {!!sources?.length && (
+                <select
+                  aria-label={"Source for " + label(key)}
+                  value={links[i] ?? ""}
+                  onChange={(e) => setLinks({ ...links, [i]: e.target.value })}
+                >
+                  <option value="">Enter {label(key)}</option>
+                  {sources.map((f) => (
+                    <option key={f.ref} value={f.ref}>
+                      Use previous {label(f.name)}
+                    </option>
                   ))}
                 </select>
-              ) : typeof value === "object" || String(value).length > 72 ? (
-                <textarea {...props} rows={3} />
-              ) : (
-                <input
-                  {...props}
-                  type={numeric ? "number" : "text"}
-                  min={hint?.min}
-                  max={hint?.max}
-                  step={hint?.kind === "integer" ? 1 : "any"}
-                  placeholder={hint?.optional ? "Use default" : undefined}
-                />
               )}
-            </label>
+              <label>
+                <span>
+                  {label(key)}
+                  <small>
+                    {hint?.optional ? "Optional · " : ""}
+                    {label(section)}
+                  </small>
+                </span>
+                {links[i] ? null : choices ? (
+                  <select {...props}>
+                    <option value="">
+                      {hint?.optional ? "Use default" : "Choose a value"}
+                    </option>
+                    {choices.map((choice) => (
+                      <option key={choice}>{choice}</option>
+                    ))}
+                  </select>
+                ) : typeof value === "object" || String(value).length > 72 ? (
+                  <textarea {...props} rows={3} />
+                ) : (
+                  <input
+                    {...props}
+                    type={numeric ? "number" : "text"}
+                    min={hint?.min}
+                    max={hint?.max}
+                    step={hint?.kind === "integer" ? 1 : "any"}
+                    placeholder={hint?.optional ? "Use default" : undefined}
+                  />
+                )}
+              </label>
+            </div>
           );
         })}
-        {!controls.length && (
-          <p>This tool needs no parameters. Run it again for current data.</p>
-        )}
+        {!controls.length && <p>This tool needs no parameters.</p>}
       </div>
       {invalid && <p role="alert">{invalid}</p>}
       <button className="primary" onClick={review}>

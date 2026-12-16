@@ -1,4 +1,4 @@
-import type { Result, VersionRef } from "@/lib/workspace";
+import type { Result, VersionRef, Selection } from "@/lib/workspace";
 import {
   plan,
   execute,
@@ -156,6 +156,7 @@ export async function continueFrom(
   request: string,
   budget: number,
   saved?: Pick<VersionRef, "appId" | "version">,
+  selection?: Selection,
 ) {
   const parent = await runs.parent(session, id, rowId);
   const library = saved
@@ -169,5 +170,5 @@ export async function continueFrom(
         };
       })
     : undefined;
-  return plan(request, session, budget, parent, library);
+  return plan(request, session, budget, parent, library, selection);
 }

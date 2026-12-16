@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { maxSteps, type Quote, type Result } from "@/lib/workspace";
+import {
+  maxSteps,
+  type Quote,
+  type Result,
+  type Selection,
+} from "@/lib/workspace";
 import type { Opened } from "@/lib/library";
 import type { VersionRef, DeskState } from "@/lib/workspace";
 import type { View } from "@/lib/layout";
@@ -29,6 +34,7 @@ class Rejected extends Error {
   constructor(
     message: string,
     readonly retryable: boolean,
+    readonly guided = false,
   ) {
     super(message);
   }
@@ -45,6 +51,7 @@ export async function post<T>(body: object, signal?: AbortSignal): Promise<T> {
     throw new Rejected(
       data.error || "Request failed.",
       res.status >= 500 || data.retryable === true,
+      data.guided === true,
     );
   return data;
 }
@@ -57,6 +64,12 @@ export function useFlow() {
   const desks = useRef(new Map<string, () => DeskState>());
   const [goal, setGoal] = useState("");
   const [budget, setBudget] = useState<Catalog>("all");
+  const [guide, setGuide] = useState<{
+    action: "plan" | "next";
+    row?: string;
+    task?: string;
+    before: number;
+  }>();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
@@ -169,6 +182,7 @@ export function useFlow() {
   }, [goal, budget, index, steps, ready, savedApp]);
 
   function stop() {
+    setGuide(undefined);
     active.current?.abort();
     active.current = null;
     setBusy("");
@@ -204,6 +218,7 @@ export function useFlow() {
     row?: string,
     task?: string,
     before = action === "next" ? index + 1 : 0,
+    selection?: Selection,
   ) {
     if (active.current || !ready) return;
     const controller = new AbortController();
@@ -216,9 +231,10 @@ export function useFlow() {
       if (action === "plan" || action === "next") {
         const planned = await post<Quote>(
           action === "plan"
-            ? { action, goal, budget }
+            ? { action, goal, budget, selection }
             : {
                 action,
+                selection,
                 goal: task,
                 parent: steps[before - 1].quote.id,
                 saved: savedApp ? reference(savedApp) : undefined,
@@ -228,6 +244,7 @@ export function useFlow() {
           signal,
         );
         if (signal.aborted) return;
+        setGuide(undefined);
         setSteps((prev) => [
           ...prev.slice(0, before),
           { quote: planned, task, phase: "review" },
@@ -266,7 +283,11 @@ export function useFlow() {
           phase: e instanceof Rejected && !e.retryable ? "failed" : "waiting",
           problem: message,
         });
-      } else setError(message);
+      } else {
+        if (e instanceof Rejected && e.guided)
+          setGuide({ action, row, task, before });
+        setError(message);
+      }
     } finally {
       if (active.current === controller) {
         active.current = null;
@@ -326,6 +347,10 @@ export function useFlow() {
     reset,
     updateView,
     submit,
+    guide,
+    guided: (selection: Selection) =>
+      guide &&
+      request(guide.action, guide.row, guide.task, guide.before, selection),
     next: (row: string, task: string) => request("next", row, task),
     replan: () =>
       index === 0

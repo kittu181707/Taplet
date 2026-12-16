@@ -181,12 +181,32 @@ export function instructions(p: Profile) {
 }
 
 export function fallback(p: Profile, minutes: number | null = null): View {
-  const timed = minutes && rules(p).TimeBudget.keys[0];
+  const available = rules(p);
+  const timed = minutes && available.TimeBudget.keys[0];
+  const cols = p.fields
+    .filter((f) => available.Compare.keys.includes(f.id) && f.kind === "number")
+    .sort((a, b) => b.coverage - a.coverage)
+    .slice(0, 4)
+    .map((f) => f.id);
+  const date = available.Timeline.keys[0];
+  const facet = available.Facet.keys[0];
+  const details = available.Results.keys.slice(0, 2);
+  const view = timed
+    ? "Results()"
+    : cols.length >= 2
+      ? 'Compare("' + cols.join(",") + '")'
+      : date
+        ? 'Timeline("' + date + '")'
+        : details.length
+          ? 'Results("' + details.join(",") + '")'
+          : "Results()";
   return {
     program:
       "root = Workspace([Filters(), " +
       (timed ? 'TimeBudget("' + timed + '"), ' : "") +
-      "Results(), Shortlist()])",
+      (!timed && facet ? 'Facet("' + facet + '"), ' : "") +
+      view +
+      ", Shortlist()])",
     adapted: true,
     repaired: false,
     minutes: timed ? minutes : null,

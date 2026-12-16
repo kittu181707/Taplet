@@ -12,7 +12,9 @@ import {
   rerun,
 } from "@/server/library";
 import { z } from "zod";
-import { plan, verify } from "@/server/engine";
+import { plan, verify, guide } from "@/server/engine";
+import { values } from "@/server/schema";
+import { GatewayUnavailable, RateLimited } from "@/server/gateway";
 import { runs, continueFrom, PollInterrupted } from "@/server/runs";
 import { compose, readView } from "@/server/views";
 import { funded, Unconfirmed } from "@/server/billing";
@@ -23,7 +25,23 @@ const budget = z
   .enum(["free", "all"])
   .default("all")
   .transform((mode) => (mode === "free" ? 0 : Infinity));
+const query = z.string().trim().min(2).max(120);
+const selection = z
+  .object({ query, key: z.string().regex(/^[a-f0-9]{64}$/), input: values })
+  .strict()
+  .optional();
 const body = z.discriminatedUnion("action", [
+  z
+    .object({
+      action: z.literal("guide"),
+      query,
+      budget,
+      origin: z
+        .object({ parent: z.uuid(), row: z.string().regex(/^\d{1,3}$/) })
+        .strict()
+        .optional(),
+    })
+    .strict(),
   saveRequest,
   reprice,
   z.object({ action: z.literal("list") }).strict(),
@@ -32,6 +50,7 @@ const body = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("next"),
+      selection,
       saved: reference.optional(),
       parent: z.uuid(),
       row: z.string().regex(/^\d{1,3}$/),
@@ -52,6 +71,7 @@ const body = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("plan"),
+      selection,
       goal: z.string().trim().min(3).max(500),
       budget,
     })
@@ -102,6 +122,12 @@ export async function POST(request: NextRequest) {
     return response;
   }
   try {
+    if (data.action === "guide") {
+      const parent = data.origin
+        ? await runs.parent(session, data.origin.parent, data.origin.row)
+        : undefined;
+      return success(await guide(data.query, data.budget, parent));
+    }
     if (data.action === "list") return success(listApps(session));
     if (data.action === "save") return success(saveApp(session, data));
     if (data.action === "open") return success(openApp(session, data.ref));
@@ -125,6 +151,7 @@ export async function POST(request: NextRequest) {
         data.goal,
         data.budget,
         data.saved,
+        data.selection,
       );
       return success(
         await funded(
@@ -144,8 +171,21 @@ export async function POST(request: NextRequest) {
         throw new Problem("Approve the exact current price first.");
       return success(await runs.run(session, ticket.id, ticket));
     }
-    return success(await funded(await plan(data.goal, session, data.budget)));
+    return success(
+      await funded(
+        await plan(
+          data.goal,
+          session,
+          data.budget,
+          undefined,
+          undefined,
+          data.selection,
+        ),
+      ),
+    );
   } catch (error) {
+    if (error instanceof GatewayUnavailable || error instanceof RateLimited)
+      return reply({ error: error.message, guided: true }, 503);
     if (error instanceof PollInterrupted || error instanceof Unconfirmed)
       return reply({ error: error.message, retryable: true }, 503);
     if (error instanceof Problem) return reply({ error: error.message }, 422);

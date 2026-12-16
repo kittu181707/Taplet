@@ -124,6 +124,80 @@
 .input-fields textarea {
   resize: vertical;
 }
+.guided {
+  max-width: 650px;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.guided blockquote {
+  margin: 16px 0;
+  padding: 10px 14px;
+  background: #fff4dc;
+  border-left: 3px solid #fa6124;
+}
+.guided form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  box-shadow: none;
+  padding: 8px;
+  border-radius: 16px;
+  align-items: center;
+}
+.guided form input {
+  flex: 1 1 170px;
+  min-width: 0;
+  font: inherit;
+  padding: 10px;
+  border: 0;
+  background: transparent;
+}
+.guided .option {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 14px 16px;
+  text-align: left;
+  border: 1px solid #c4bfb4;
+  border-radius: 16px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.guided .option[aria-pressed="true"] {
+  border-color: #25201c;
+  box-shadow: 0 0 0 1px #25201c;
+  background: #fff3df;
+}
+.guided .option b:last-child {
+  white-space: nowrap;
+  flex: none;
+}
+.guided .option small {
+  font-weight: 500;
+  line-height: 1.45;
+}
+.guided .option:not([aria-pressed="true"]) small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.guided .option[aria-pressed="true"] small {
+  color: #89370b;
+  text-decoration: underline;
+}
+.guided .option small {
+  display: block;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.guided-fields {
+  margin-top: 24px;
+}
+.guided-fields .primary {
+  margin-top: 16px;
+}
 .copy-toggle {
   margin-top: 12px;
   font-size: 14px;

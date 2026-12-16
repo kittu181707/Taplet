@@ -24,6 +24,7 @@ import { Bonfire } from "./art";
 import { Desk } from "./desk";
 import { Library, type Panel } from "./library";
 import { useFlow } from "./use-flow";
+import { GuidedSearch } from "./guided";
 import { Progress, Origin, Handoff } from "./chain";
 
 const suggestions = [
@@ -136,6 +137,13 @@ export default function Home() {
     else edit();
   }
   const running = busy === "approve" || busy === "status";
+  const message = error || (!busy && stage?.problem);
+  const alert = message && (
+    <p role="alert" className="error">
+      <CircleAlert size={18} />
+      {message}
+    </p>
+  );
   return (
     <>
       <header>
@@ -167,7 +175,7 @@ export default function Home() {
       <main className={result ? "wide" : "home"}>
         <Library flow={flow} panel={panel} setPanel={setPanel} />
         <Progress steps={steps} index={index} visit={visit} />
-        {!quote && !busy && (
+        {!quote && !busy && !flow.guide && (
           <>
             <Bonfire />
             <h1>
@@ -228,6 +236,7 @@ export default function Home() {
                 </button>
               </div>
             </form>
+            {alert}
             <div className="suggestions">
               {suggestions.map(({ Icon, title, goal: g }) => (
                 <button
@@ -251,6 +260,11 @@ export default function Home() {
               sensitive details out.
             </p>
           </>
+        )}
+        {flow.guide && (
+          <div hidden={!!busy}>
+            <GuidedSearch flow={flow} />
+          </div>
         )}
         {busy && (
           <section className="panel loading" role="status">
@@ -303,115 +317,114 @@ export default function Home() {
             </div>
           </section>
         )}
-        {quote && !result && !busy && stage.phase !== "waiting" && (
-          <section className="panel quote">
-            <span className="eyebrow">
-              <Zap size={16} />{" "}
-              {stage.phase === "failed" ? "Step interrupted" : "Your plan"}
-            </span>
-            <h2>{quote.title}</h2>
-            <p>{quote.reason}</p>
-            {stage.phase === "failed" && index > 0 && (
-              <p>
-                Earlier results are still available. Choose a different record
-                in the previous step or find a new tool for this one.
-              </p>
-            )}
-            <Origin quote={quote} />
-            {quote.remaining && (
-              <p>
-                <b>After you choose a result</b> · {quote.remaining}
-              </p>
-            )}
-            <div className="proposal">
-              <div className="between">
-                <strong>
-                  <Search size={16} /> {quote.source}
-                </strong>
-                <b>{dollars(quote.price)}</b>
-              </div>
-              <p>
-                {quote.token ? "Send to" : "Proposed inputs for"}{" "}
-                {quote.provider} via Monid
-              </p>
-              <div className="inputs">
-                {Object.entries(quote.input).flatMap(([section, params]) =>
-                  Object.entries(params).map(([key, v]) => (
-                    <div key={section + key}>
-                      <small>
-                        {section} · {key}
-                      </small>
-                      <b>{typeof v === "string" ? v : JSON.stringify(v)}</b>
-                    </div>
-                  )),
+        {quote &&
+          !result &&
+          !busy &&
+          !flow.guide &&
+          stage.phase !== "waiting" && (
+            <section className="panel quote">
+              <span className="eyebrow">
+                <Zap size={16} />{" "}
+                {stage.phase === "failed" ? "Step interrupted" : "Your plan"}
+              </span>
+              <h2>{quote.title}</h2>
+              <p>{quote.reason}</p>
+              {stage.phase === "failed" && index > 0 && (
+                <p>
+                  Earlier results are still available. Choose a different record
+                  in the previous step or find a new tool for this one.
+                </p>
+              )}
+              <Origin quote={quote} />
+              {quote.remaining && (
+                <p>
+                  <b>After you choose a result</b> · {quote.remaining}
+                </p>
+              )}
+              <div className="proposal">
+                <div className="between">
+                  <strong>
+                    <Search size={16} /> {quote.source}
+                  </strong>
+                  <b>{dollars(quote.price)}</b>
+                </div>
+                <p>
+                  {quote.token ? "Send to" : "Proposed inputs for"}{" "}
+                  {quote.provider} via Monid
+                </p>
+                <div className="inputs">
+                  {Object.entries(quote.input).flatMap(([section, params]) =>
+                    Object.entries(params).map(([key, v]) => (
+                      <div key={section + key}>
+                        <small>
+                          {section} · {key}
+                        </small>
+                        <b>{typeof v === "string" ? v : JSON.stringify(v)}</b>
+                      </div>
+                    )),
+                  )}
+                </div>
+                {Object.keys(quote.input).length === 0 && (
+                  <small>No parameters required.</small>
+                )}
+                {quote.offer && (
+                  <details className="offer">
+                    <summary>{quote.offer.label} · Usage limits</summary>
+                    <p>{quote.offer.limits}</p>
+                  </details>
+                )}
+                {quote.price > 0 && (
+                  <div className="funding">
+                    {quote.funding?.available !== undefined && (
+                      <div className="between">
+                        <span>Project wallet available</span>
+                        <b>{dollars(quote.funding.available)}</b>
+                      </div>
+                    )}
+                    <p>
+                      {quote.funding?.unavailable ??
+                        "This step uses the shared Monid wallet. Each later step needs your approval."}
+                    </p>
+                  </div>
                 )}
               </div>
-              {Object.keys(quote.input).length === 0 && (
-                <small>No parameters required.</small>
-              )}
-              {quote.offer && (
-                <details className="offer">
-                  <summary>{quote.offer.label} · Usage limits</summary>
-                  <p>{quote.offer.limits}</p>
-                </details>
-              )}
-              {quote.price > 0 && (
-                <div className="funding">
-                  {quote.funding?.available !== undefined && (
-                    <div className="between">
-                      <span>Project wallet available</span>
-                      <b>{dollars(quote.funding.available)}</b>
-                    </div>
-                  )}
-                  <p>
-                    {quote.funding?.unavailable ??
-                      "This step uses the shared Monid wallet. Each later step needs your approval."}
-                  </p>
-                </div>
-              )}
-            </div>
-            <Evidence quote={quote} />
-            <div className="between">
-              <button className="subtle" onClick={revise}>
-                {index ? "Previous step" : "Edit task"}
-              </button>
-              {stage.phase === "failed" ? (
-                <button className="primary" onClick={flow.replan}>
-                  Replan step
+              <Evidence quote={quote} />
+              <div className="between">
+                <button className="subtle" onClick={revise}>
+                  {index ? "Previous step" : "Edit task"}
                 </button>
-              ) : quote.token ? (
-                <button className="primary" onClick={submit}>
-                  {quote.price === 0
-                    ? "Run for $0"
-                    : "Approve " + dollars(quote.price) + " & run"}{" "}
-                  <ArrowRight size={18} />
-                </button>
-              ) : (
-                <button
-                  className="subtle"
-                  onClick={() => {
-                    setBudget("free");
-                    revise();
-                  }}
-                >
-                  Switch to free only
-                </button>
-              )}
-            </div>
-          </section>
-        )}
-        {(error || (!busy && stage?.problem)) && (
-          <p role="alert" className="error">
-            <CircleAlert size={18} />
-            {error || stage?.problem}
-          </p>
-        )}
+                {stage.phase === "failed" ? (
+                  <button className="primary" onClick={flow.replan}>
+                    Replan step
+                  </button>
+                ) : quote.token ? (
+                  <button className="primary" onClick={submit}>
+                    {quote.price === 0
+                      ? "Run for $0"
+                      : "Approve " + dollars(quote.price) + " & run"}{" "}
+                    <ArrowRight size={18} />
+                  </button>
+                ) : (
+                  <button
+                    className="subtle"
+                    onClick={() => {
+                      setBudget("free");
+                      revise();
+                    }}
+                  >
+                    Switch to free only
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+        {(quote || flow.guide) && alert}
         {steps.map(
           ({ quote, result }, i) =>
             result && (
               <section
                 key={flow.generation + "-" + (quote.id || i)}
-                hidden={i !== index || !!busy}
+                hidden={i !== index || !!busy || !!flow.guide}
                 data-step={i + 1}
               >
                 <div className="between resulthead">

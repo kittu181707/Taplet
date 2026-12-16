@@ -175,7 +175,7 @@ Keep a compact editable goal at the top, the generated workspace in the center a
 
 ## 06 / Build sequence
 
-Work on one chunk at a time. Chunks 1 through 6 have been built locally. Recheck live inference before the unfamiliar jobs in Chunk 7.
+Work on one chunk at a time. Chunks 1 through 7 have been built locally. See [Chunk 7 results](CHUNK-7.md) for the live checks, open limitations and recovery tests.
 
 ### 1. Prove one real job end to end
 
@@ -255,9 +255,9 @@ Work on one chunk at a time. Chunks 1 through 6 have been built locally. Recheck
 
 **Show** — Ask a new person to supply their own goal and finish unaided. Validate desktop, narrow screens and provider outages.
 
-- [ ] Record success, partial completion, honest refusal, cost, latency and interface fit for the full set.
-- [ ] Demonstrate two unrelated real workflows with different controls and one graceful unsupported request on the same build.
-- [ ] The main journey works without setup help. Remove dead controls and confusing empty states.
+- [x] Record results, limitations, cost, latency and interface fit for 25 development requests and five controlled recovery scenarios.
+- [x] Check unrelated real workflows, adaptive controls and an unsupported request. Repeat targeted cases after repairing shared failures.
+- [ ] Observe first-time users without setup help. The development checks are automated and cannot establish unaided completion.
 
 ### 8. Release and submit
 

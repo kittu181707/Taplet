@@ -995,7 +995,7 @@ function Redesign({
         {pending
           ? "OpenUI is arranging your existing results…"
           : result.adapted
-            ? "Simplified view · The generated layout could not be verified."
+            ? "Layout based on your fields · Use the controls above to change views."
             : (manual
                 ? "Local layout"
                 : "OpenUI" + (result.repaired ? " · Repaired layout" : "")) +

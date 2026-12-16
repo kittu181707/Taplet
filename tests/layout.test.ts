@@ -107,7 +107,13 @@ test("model outage preserves a usable typed viewer", async () => {
     throw Error("offline");
   });
   assert.ok(safe.adapted);
-  assert.match(safe.program, /Results/);
+  assert.match(safe.program, /Compare/);
+  assert.match(safe.program, /Facet/);
+  assert.equal(validateView(safe.program, p, null).program, safe.program);
+  const dated = profile(
+    rows.map((r) => ({ ...r, views: undefined, seconds: undefined })),
+  );
+  assert.match(fallback(dated).program, /Timeline/);
 });
 test("presentation tokens are scoped to the current session and cannot start a tool", () => {
   process.env.THESYS_API_KEY = "test-presentation";
