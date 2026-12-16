@@ -73,6 +73,7 @@ export function useFlow() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
+  const [sponsored, setSponsored] = useState(false);
   const active = useRef<AbortController | null>(null);
   const stage = steps[index];
   const quote = stage?.quote;
@@ -85,6 +86,26 @@ export function useFlow() {
     async function restore() {
       const saved: Stage[] = [];
       try {
+        const pass = new URLSearchParams(location.hash.slice(1)).get("judge");
+        if (pass) {
+          try {
+            await post({ action: "access", pass }, signal);
+            if (signal.aborted) return;
+            setSponsored(true);
+            history.replaceState(
+              history.state,
+              "",
+              location.pathname + location.search,
+            );
+          } catch (e) {
+            if (signal.aborted) return;
+            setError(
+              e instanceof Rejected
+                ? e.message
+                : "Couldn’t verify judge access. Reopen your link.",
+            );
+          }
+        }
         const raw = sessionStorage.getItem(key);
         if (!raw) return;
         const snapshot: Snapshot = JSON.parse(raw);
@@ -323,6 +344,7 @@ export function useFlow() {
   }
   return {
     desks,
+    sponsored,
     savedApp,
     setSavedApp,
     generation,

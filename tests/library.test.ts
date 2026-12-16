@@ -154,10 +154,10 @@ test("signed guest, saved results and restored view permissions survive reopenin
   assert.equal(guest(cookie, dir).owner, owner);
   const other = guest("x" + cookie, dir).owner;
   assert.notEqual(other, owner);
-  assert.deepEqual(listApps(other, dir), []);
-  assert.throws(() => openApp(other, ref, dir));
-  assert.throws(() => deleteApp(other, ref, dir));
-  const step = openApp(owner, ref, dir).steps[0];
+  assert.deepEqual(await listApps(other, dir), []);
+  await assert.rejects(openApp(other, ref, dir));
+  await assert.rejects(deleteApp(other, ref, dir));
+  const step = (await openApp(owner, ref, dir)).steps[0];
   assert.equal(step.quote.token, "");
   assert.equal(step.result.rows[0].title, "west");
   assert.equal(readView(step.result.viewToken, owner).count, 1);
@@ -179,22 +179,25 @@ test("two concurrent tabs and independent workers share an approval, preserve ea
   await first;
   await process().run(owner, b.id, verify(b.token, owner));
   assert.equal(calls.length, 2);
-  const [latest, original] = listApps(owner, dir);
+  const [latest, original] = await listApps(owner, dir);
   assert.equal(latest.version, 2);
   assert.deepEqual(latest.receipts[0].input, changed);
   assert.deepEqual(original.receipts[0].input, input);
   assert.equal(
-    openApp(owner, latest, dir).steps[0].result.rows[0].title,
+    (await openApp(owner, latest, dir)).steps[0].result.rows[0].title,
     "east",
   );
-  assert.equal(openApp(owner, ref, dir).steps[0].result.rows[0].title, "west");
+  assert.equal(
+    (await openApp(owner, ref, dir)).steps[0].result.rows[0].title,
+    "west",
+  );
   const third = await rerun(owner, latest, changed, send, dir);
   assert.notEqual(third.id, b.id);
   await process().run(owner, third.id, verify(third.token, owner));
   assert.equal(calls.length, 3);
-  assert.throws(() => deleteApp(owner, ref, dir));
-  deleteApp(owner, listApps(owner, dir)[0], dir);
-  assert.deepEqual(listApps(owner, dir), []);
+  await assert.rejects(deleteApp(owner, ref, dir));
+  await deleteApp(owner, (await listApps(owner, dir))[0], dir);
+  assert.deepEqual(await listApps(owner, dir), []);
   await assert.rejects(process().completed(owner, ticket.id));
   await assert.rejects(process().completed(owner, b.id));
 });
@@ -253,14 +256,14 @@ test("edited views and multi-step history stay isolated from original execution 
     steps: [{ id: ticket.id, program, desk }],
     ref: { appId: ref.appId, version: 1 },
   });
-  assert.throws(() =>
+  await assert.rejects(
     saveApp(
       owner,
       { ...request, steps: [{ id: ticket.id, program: "root = Custom()" }] },
       dir,
     ),
   );
-  assert.throws(() =>
+  await assert.rejects(
     saveApp(
       owner,
       {
@@ -270,14 +273,17 @@ test("edited views and multi-step history stay isolated from original execution 
       dir,
     ),
   );
-  const v2 = saveApp(owner, request, dir);
-  assert.deepEqual(openApp(owner, v2, dir).steps[0].result.desk, desk);
-  assert.equal(openApp(owner, ref, dir).steps[0].result.desk, undefined);
+  const v2 = await saveApp(owner, request, dir);
+  assert.deepEqual((await openApp(owner, v2, dir)).steps[0].result.desk, desk);
+  assert.equal(
+    (await openApp(owner, ref, dir)).steps[0].result.desk,
+    undefined,
+  );
   assert.equal(
     (await process().parent(owner, ticket.id, "1")).row.title,
     "west",
   );
-  const next = bindDraft(
+  const next = await bindDraft(
     owner,
     {
       ...ticket,
@@ -296,7 +302,7 @@ test("edited views and multi-step history stay isolated from original execution 
     dir,
   );
   await process().run(owner, next.id, verify(next.token, owner));
-  const reopened = openApp(owner, listApps(owner, dir)[0], dir);
+  const reopened = await openApp(owner, (await listApps(owner, dir))[0], dir);
   assert.equal(reopened.steps.length, 2);
   assert.equal(reopened.steps[0].quote.remaining, "Look up details");
   assert.deepEqual(reopened.steps[0].result.desk, desk);

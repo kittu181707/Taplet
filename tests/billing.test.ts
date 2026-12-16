@@ -196,6 +196,26 @@ test("interrupted submission reuses its durable key, then polls unreported charg
   assert.equal(polls, 1);
   assert.equal(book()[0].actual, 950);
 });
+test("deployment pause leaves free tools enabled without contacting the wallet", async (t) => {
+  const before = process.env.PAID_PAUSED;
+  t.after(() => {
+    if (before === undefined) delete process.env.PAID_PAUSED;
+    else process.env.PAID_PAUSED = before;
+  });
+  process.env.PAID_PAUSED = "1";
+  const { ticket, directory } = setup(t);
+  const send: Transport = async () => {
+    throw Error("No wallet calls expected");
+  };
+  const paid = await funded({ ...ticket, token: "signed" }, send, directory);
+  assert.equal(paid.token, "");
+  assert.match(paid.funding!.unavailable!, /paused/);
+  assert.equal(
+    (await funded({ ...ticket, price: 0, token: "free" }, send, directory))
+      .token,
+    "free",
+  );
+});
 test("stale price, unavailable wallet, exhausted funds and immediate pause never dispatch a paid call", async (t) => {
   const { ticket, spec, open, book, directory } = setup(t);
   let runs = 0;

@@ -1,0 +1,11 @@
+.env*
+.burn-runs
+.vercel
+.git
+.next
+test-results
+playwright-report
+*.log
+*.tsbuildinfo
+coverage
+node_modules

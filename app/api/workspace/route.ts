@@ -19,8 +19,11 @@ import { runs, continueFrom, PollInterrupted } from "@/server/runs";
 import { compose, readView } from "@/server/views";
 import { funded, Unconfirmed } from "@/server/billing";
 import { Problem } from "@/server/contracts";
+import { deployed, hasAccess, trustedOrigin } from "@/server/access";
+import type { Quote } from "@/lib/workspace";
 
 export const runtime = "nodejs";
+export const maxDuration = 300;
 const budget = z
   .enum(["free", "all"])
   .default("all")
@@ -31,6 +34,7 @@ const selection = z
   .strict()
   .optional();
 const body = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("access"), pass: z.string().max(100) }).strict(),
   z
     .object({
       action: z.literal("guide"),
@@ -94,12 +98,10 @@ function reply(data: unknown, status = 200) {
 export async function POST(request: NextRequest) {
   const host = request.headers.get("host");
   if (
-    !host ||
-    !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ||
-    request.headers.get("origin") !== "http://" + host ||
+    !trustedOrigin(host, request.headers.get("origin")) ||
     !request.headers.get("content-type")?.startsWith("application/json")
   )
-    return reply({ error: "Local preview only." }, 403);
+    return reply({ error: "Open the app directly and try again." }, 403);
   const length = Number(request.headers.get("content-length"));
   if (!length || length > 512000)
     return reply({ error: "Please shorten the request." }, 400);
@@ -111,10 +113,24 @@ export async function POST(request: NextRequest) {
     );
   const identity = guest(request.cookies.get("burn-session")?.value);
   const session = identity.owner;
+  const sponsored = hasAccess(request.cookies.get("burn-access")?.value);
+  async function quoteForGuest(q: Quote) {
+    if (q.price > 0 && !sponsored)
+      return {
+        ...q,
+        token: "",
+        funding: {
+          unavailable:
+            "Paid runs require the private judge link. You can switch to free tools.",
+        },
+      };
+    return funded(q);
+  }
   function success(data: unknown) {
     const response = reply(data);
     response.cookies.set("burn-session", identity.cookie, {
       httpOnly: true,
+      secure: deployed(),
       sameSite: "strict",
       path: "/",
       maxAge: identity.maxAge,
@@ -122,18 +138,38 @@ export async function POST(request: NextRequest) {
     return response;
   }
   try {
+    if (data.action === "access") {
+      if (!deployed() || !hasAccess(data.pass))
+        return reply(
+          { error: "The judge link is invalid. Free tools remain available." },
+          403,
+        );
+      const response = success({ ok: true });
+      response.cookies.set("burn-access", data.pass, {
+        secure: true,
+        httpOnly: true,
+        sameSite: "strict",
+        path: "/",
+        maxAge: identity.maxAge,
+      });
+      return response;
+    }
     if (data.action === "guide") {
       const parent = data.origin
         ? await runs.parent(session, data.origin.parent, data.origin.row)
         : undefined;
       return success(await guide(data.query, data.budget, parent));
     }
-    if (data.action === "list") return success(listApps(session));
-    if (data.action === "save") return success(saveApp(session, data));
-    if (data.action === "open") return success(openApp(session, data.ref));
-    if (data.action === "delete") return success(deleteApp(session, data.ref));
+    if (data.action === "list") return success(await listApps(session));
+    if (data.action === "save") return success(await saveApp(session, data));
+    if (data.action === "open")
+      return success(await openApp(session, data.ref));
+    if (data.action === "delete")
+      return success(await deleteApp(session, data.ref));
     if (data.action === "rerun")
-      return success(await funded(await rerun(session, data.ref, data.input)));
+      return success(
+        await quoteForGuest(await rerun(session, data.ref, data.input)),
+      );
     if (data.action === "view") {
       const p = readView(data.token, session);
       const view = await compose(data.goal, p, null, undefined, data.previous);
@@ -154,9 +190,9 @@ export async function POST(request: NextRequest) {
         data.selection,
       );
       return success(
-        await funded(
+        await quoteForGuest(
           data.saved && quote.token
-            ? bindDraft(session, verify(quote.token, session))
+            ? await bindDraft(session, verify(quote.token, session))
             : quote,
         ),
       );
@@ -167,12 +203,17 @@ export async function POST(request: NextRequest) {
       return reply((await runs.completed(session, data.id)).result);
     if (data.action === "approve") {
       const ticket = verify(data.token, session);
+      if (ticket.price > 0 && !sponsored)
+        return reply(
+          { error: "Open your judge link to approve a paid step." },
+          403,
+        );
       if (ticket.price > 0 && data.approvedPrice !== ticket.price)
         throw new Problem("Approve the exact current price first.");
       return success(await runs.run(session, ticket.id, ticket));
     }
     return success(
-      await funded(
+      await quoteForGuest(
         await plan(
           data.goal,
           session,

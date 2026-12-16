@@ -7,6 +7,7 @@ import {
 import { inference, GatewayUnavailable, throttled } from "./gateway";
 import { publicOffer, supplements } from "./offers";
 import { reported } from "./money";
+import { deployed, deploymentSecret } from "./access";
 import { z } from "zod";
 import { project, Problem, sourceText } from "./contracts";
 import {
@@ -546,7 +547,10 @@ export type Ticket = Omit<Quote, "token"> & {
   schema: string;
 };
 function signature(payload: string, session: string) {
-  return createHmac("sha256", secret("MONID_API_KEY"))
+  return createHmac(
+    "sha256",
+    deployed() ? deploymentSecret() : secret("MONID_API_KEY"),
+  )
     .update("bts-quote-v5/" + session + "/" + payload)
     .digest();
 }

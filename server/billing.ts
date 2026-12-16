@@ -14,10 +14,11 @@ import {
   type Transport,
 } from "./engine";
 import { micros, reported, usd } from "./money";
-import { directory, transaction, checkpoint, type Entry } from "./store";
+import { directory, shared, checkpoint, type Entry } from "./store";
 
 export class Unconfirmed extends Problem {}
-const paused = (dir: string) => existsSync(join(dir, "paid-paused"));
+const paused = (dir: string) =>
+  process.env.PAID_PAUSED === "1" || existsSync(join(dir, "paid-paused"));
 const wallet = z.object({ balance: usd, held: usd });
 export async function balance(send: Transport = monid) {
   const w = wallet.safeParse(await send("wallet/balance", undefined)).data;
@@ -57,9 +58,9 @@ async function funds<T>(
       throw new Problem(
         "Paid runs are paused. Free tools are still available.",
       );
-    const start = transaction(dir, stamp);
+    const start = await shared(dir, stamp);
     const w = await balance(send);
-    const attempt = transaction(dir, (db) => {
+    const attempt = await shared(dir, (db) => {
       if (stamp(db) !== start) return;
       if (paused(dir))
         throw new Problem(
@@ -194,12 +195,12 @@ export async function paidStep(p: Paid): Promise<Artifact> {
   }
   // A checkpoint is durable before the first POST. After a lost response
   // replay only this exact request and key. A known run is always polled.
-  const record = (
+  const record = async (
     actual: number | null,
     runId?: string,
     artifact?: Artifact,
   ) => {
-    transaction(dir, (db) => {
+    return shared(dir, (db) => {
       const lock = db
         .prepare("SELECT nonce FROM leases WHERE owner=? AND id=?")
         .get(owner, id);
@@ -267,7 +268,7 @@ export async function paidStep(p: Paid): Promise<Artifact> {
         );
   } catch (e) {
     if (e instanceof Refused && !existing) {
-      record(0);
+      await record(0);
       throw e;
     }
     throw new Unconfirmed(retry);
@@ -282,7 +283,7 @@ export async function paidStep(p: Paid): Promise<Artifact> {
     throw new Unconfirmed(retry);
   if (["READY", "RUNNING", "STOPPING"].includes(r.status)) {
     if (!r.runId) throw new Unconfirmed(retry);
-    record(null, r.runId);
+    await record(null, r.runId);
     return decode(raw, ticket, waiting);
   }
   const actual = reported(raw) ?? (r.status === "BLOCKED" ? 0 : null);
@@ -292,14 +293,14 @@ export async function paidStep(p: Paid): Promise<Artifact> {
       r.status,
     )
   ) {
-    record(null, r.runId);
+    await record(null, r.runId);
     throw new Unconfirmed(retry);
   }
   let artifact: Artifact;
   try {
     artifact = decode(raw, ticket, waiting);
   } catch (e) {
-    record(actual, r.runId);
+    await record(actual, r.runId);
     throw new Terminal(
       (e instanceof Problem ? e.message : "Result unavailable.") +
         " Monid charge " +
@@ -311,6 +312,6 @@ export async function paidStep(p: Paid): Promise<Artifact> {
     artifact.notice =
       "Monid reported a charge above the approved price. Review this receipt before running again. " +
       (artifact.notice ?? "");
-  record(actual, r.runId, artifact);
+  await record(actual, r.runId, artifact);
   return artifact;
 }

@@ -256,8 +256,8 @@ export default function Home() {
               ))}
             </div>
             <p className="hint">
-              Public data only · Review each price before running. Keep
-              sensitive details out.
+              {flow.sponsored ? "Judge access active · " : ""} Public data only
+              · Review each price before running. Keep sensitive details out.
             </p>
           </>
         )}

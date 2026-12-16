@@ -10,6 +10,8 @@ import {
 import type { Ticket } from "./engine";
 import type { Result, VersionRef, DeskState } from "@/lib/workspace";
 import { Problem } from "./contracts";
+import { deployed, deploymentSecret } from "./access";
+import { snapshot } from "./snapshot";
 
 export type Entry = { ticket: Ticket; expires: number } & (
   | { status: "sending" }
@@ -29,13 +31,23 @@ export type Revision = VersionRef & {
 export const directory = join(process.cwd(), ".burn-runs");
 export const unavailable = () =>
   new Problem("This saved app is unavailable in this browser.");
-// Local, single-host repository. Keep all writes synchronous inside the
-// transaction and release the lock before any external I/O.
+// Persist each transaction before allowing a provider call or a response.
+export async function shared<T>(
+  dir: string,
+  work: (db: DatabaseSync) => T,
+): Promise<T> {
+  if (deployed() && dir === directory)
+    return snapshot((local) => transaction(local, work));
+  return transaction(dir, work);
+}
 export function transaction<T>(dir: string, work: (db: DatabaseSync) => T): T {
+  if (deployed() && dir === directory)
+    throw Error("Local workspace unavailable on Vercel");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(join(dir, "workspace.sqlite"));
   try {
     db.exec(`PRAGMA busy_timeout=5000;
+  PRAGMA secure_delete=ON;
   BEGIN IMMEDIATE;
   CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS runs (owner TEXT,id TEXT,expires INTEGER,data TEXT,PRIMARY KEY(owner,id));
@@ -54,15 +66,17 @@ export function transaction<T>(dir: string, work: (db: DatabaseSync) => T): T {
 }
 const guestLifetime = 30 * 86400;
 export function guest(cookie?: string, dir = directory) {
-  const secret = transaction(dir, (db) => {
-    const row = db
-      .prepare("SELECT value FROM settings WHERE name='signing'")
-      .get();
-    if (row) return String(row.value);
-    const value = randomBytes(32).toString("hex");
-    db.prepare("INSERT INTO settings VALUES ('signing',?)").run(value);
-    return value;
-  });
+  const secret = deployed()
+    ? deploymentSecret()
+    : transaction(dir, (db) => {
+        const row = db
+          .prepare("SELECT value FROM settings WHERE name='signing'")
+          .get();
+        if (row) return String(row.value);
+        const value = randomBytes(32).toString("hex");
+        db.prepare("INSERT INTO settings VALUES ('signing',?)").run(value);
+        return value;
+      });
   const mac = (s: string) =>
     createHmac("sha256", secret)
       .update("guest-v1/" + s)
@@ -171,7 +185,7 @@ export function claim(
   id: string,
   approval?: Ticket,
 ) {
-  return transaction(dir, (db) => {
+  return shared(dir, (db) => {
     const existing = entry(db, owner, id);
     if (existing?.status === "done" || existing?.status === "failed")
       return { existing };
@@ -232,7 +246,7 @@ export function finish(
   nonce: string,
   data?: Entry,
 ) {
-  transaction(dir, (db) => {
+  return shared(dir, (db) => {
     const removed = db
       .prepare("DELETE FROM leases WHERE owner=? AND id=? AND nonce=?")
       .run(owner, id, nonce);

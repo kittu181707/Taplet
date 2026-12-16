@@ -3,12 +3,15 @@ import { dollars, type Guide } from "@/lib/workspace";
 import { Inputs } from "./library";
 import { post, type useFlow } from "./use-flow";
 export function GuidedSearch({ flow }: { flow: ReturnType<typeof useFlow> }) {
-  const [query, setQuery] = useState("");
+  const task = flow.guide!;
+  const [query, setQuery] = useState(() => {
+    const request = task.task ?? flow.goal;
+    return request.length <= 120 ? request : "";
+  });
   const [pending, setPending] = useState(false);
   const [guide, setGuide] = useState<Guide>();
   const [key, pick] = useState("");
   const [error, setError] = useState("");
-  const task = flow.guide!;
   const active = guide?.options.find((o) => o.key === key);
   async function search() {
     if (pending || query.trim().length < 2) return;
@@ -46,8 +49,8 @@ export function GuidedSearch({ flow }: { flow: ReturnType<typeof useFlow> }) {
       </div>
       <h2>Choose a tool for this step</h2>
       <p>
-        Automatic planning is unavailable. Search Monid for one public task,
-        fill in its inputs and review the price before you run it.
+        Automatic planning is unavailable. Search Monid with your task or
+        shorten it to a source and an action. Review the price before running.
       </p>
       <blockquote>{task.task ?? flow.goal}</blockquote>
       <form

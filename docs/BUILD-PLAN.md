@@ -175,7 +175,7 @@ Keep a compact editable goal at the top, the generated workspace in the center a
 
 ## 06 / Build sequence
 
-Work on one chunk at a time. Chunks 1 through 7 have been built locally. See [Chunk 7 results](CHUNK-7.md) for the live checks, open limitations and recovery tests.
+Chunks 1 through 7 have been built and the Chunk 8 deployment is live. See [Chunk 7 results](CHUNK-7.md) for workflow coverage and limitations.
 
 ### 1. Prove one real job end to end
 
@@ -265,9 +265,15 @@ Work on one chunk at a time. Chunks 1 through 7 have been built locally. See [Ch
 
 **Show** — A judge opens the link, describes a goal, verifies the source and price, edits the generated app and exports a real result.
 
-- [ ] Production passes the anonymous smoke test. Check remaining model quota, Monid balance, provider health and the stop switch.
+- [x] Verify anonymous and judge access, sponsor balance and deployment pause behavior. Recheck inference before recording a demo.
 - [ ] Confirm judge access to the required repo or package, verify the demo link and review the public post before publishing.
 - [ ] Enter Application, select Best Use of Monid, show both in the video and verify the required post before the deadline.
+
+**Deployment evidence, 16 December 2026.** The [public app](https://burn-the-subscription.vercel.app) served an anonymous browser over HTTPS. During an actual OpenUI quota outage, guided search used live Monid inputs and OpenUI controls. The test returned 15 records, exported a comparison, saved the app, restored it, changed the input, retrieved four records, verified two versions and removed its test data. Another browser could not read the saved app. The private judge link enabled a separate three-day forecast at $0.00095. A wrong approval price and an unsigned paid request were rejected. OpenUI automatic planning was unavailable during these production tests.
+
+**Operations.** Set `LIVE_URL` to the production origin and run `node tests/deployed.mjs` to repeat the two free lookups in a fresh session. Keep the judge URL private. The link grants wallet access after explicit approval of each fixed price. Vercel holds a scoped Monid key expiring 26 December at 12:00 UTC. Set `PAID_PAUSED=1` in production and redeploy to stop new sponsored requests. The local pause script controls only the local preview.
+
+Vercel uses a private Blob store with separate production and preview snapshots. Each synchronous SQLite transaction reads the latest snapshot, writes only when the content changes and retries version conflicts before performing external work. This design suits a small judging audience. It transfers a compressed database for each transaction. Review storage and concurrency before scaling it up. Keep `DEPLOYMENT_SECRET` stable across redeployments so signed sessions remain valid.
 
 ## 07 / Prove it works beyond the demo
 

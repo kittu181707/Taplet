@@ -12,6 +12,7 @@ import type { Artifact, Result } from "@/lib/workspace";
 import { Problem } from "./contracts";
 import { model } from "./engine";
 import { checkData } from "./schema";
+import { deployed, deploymentSecret } from "./access";
 
 const output = z
   .object({
@@ -75,7 +76,7 @@ export async function compose(
 // Scoped to presentation only. No user rows, provider tokens or run inputs
 // travel back to the model or grant permission to run a tool.
 function signature(encoded: string, session: string) {
-  const key = process.env.THESYS_API_KEY; // Use a distinct signing context from execution.
+  const key = deployed() ? deploymentSecret() : process.env.THESYS_API_KEY;
   if (!key) throw new Problem("View generation is unavailable.");
   return createHmac("sha256", key)
     .update("presentation-v1/" + session + "/" + encoded)

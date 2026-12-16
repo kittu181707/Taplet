@@ -17,7 +17,7 @@ import {
   claim,
   finish,
   directory,
-  transaction,
+  shared,
   completed,
   readVersion,
   unavailable,
@@ -37,7 +37,12 @@ export function journal({ send, render, directory: dir }: Dependencies) {
     id: string,
     approval?: Ticket,
   ): Promise<Response> {
-    const { existing, ticket, nonce, busy } = claim(dir, session, id, approval);
+    const { existing, ticket, nonce, busy } = await claim(
+      dir,
+      session,
+      id,
+      approval,
+    );
     if (existing?.status === "done") return existing.result;
     if (existing?.status === "failed") throw new Problem(existing.error);
     if (busy || !ticket || !nonce) return { status: "waiting", id };
@@ -69,7 +74,7 @@ export function journal({ send, render, directory: dir }: Dependencies) {
         artifact = decode(raw, ticket, existing.runId);
       } else artifact = await execute(ticket, send);
       const reused = ticket.library
-        ? transaction(dir, (db) => {
+        ? await shared(dir, (db) => {
             const { appId, from } = ticket.library!;
             const previous = readVersion(db, session, appId, from).steps[
               ticket.step - 1
@@ -100,18 +105,22 @@ export function journal({ send, render, directory: dir }: Dependencies) {
       const result =
         reused ??
         (await render(artifact, ticket.operation, ticket.minutes, session));
-      finish(dir, session, id, nonce, { ...base, status: "done", result });
+      await finish(dir, session, id, nonce, {
+        ...base,
+        status: "done",
+        result,
+      });
       return result;
     } catch (error) {
       if (error instanceof Pending) {
-        finish(dir, session, id, nonce, {
+        await finish(dir, session, id, nonce, {
           ...base,
           status: "waiting",
           runId: error.runId,
         });
         return { status: "waiting", id };
       }
-      finish(
+      await finish(
         dir,
         session,
         id,
@@ -137,7 +146,7 @@ export function journal({ send, render, directory: dir }: Dependencies) {
     return promise;
   }
   async function get(session: string, id: string) {
-    return transaction(dir, (db) => completed(db, session, id));
+    return shared(dir, (db) => completed(db, session, id));
   }
   async function parent(session: string, id: string, rowId: string) {
     const { ticket, result } = await get(session, id);
@@ -160,7 +169,7 @@ export async function continueFrom(
 ) {
   const parent = await runs.parent(session, id, rowId);
   const library = saved
-    ? transaction(directory, (db) => {
+    ? await shared(directory, (db) => {
         const source = readVersion(db, session, saved.appId, saved.version);
         if (source.steps[parent.step - 1]?.id !== id) throw unavailable();
         return {

@@ -13,7 +13,7 @@ import { inspectAgain, sign, type Ticket, type Transport } from "./engine";
 import { issueView } from "./views";
 import { checkData, values } from "./schema";
 import {
-  transaction,
+  shared,
   readVersion,
   completed,
   append,
@@ -104,12 +104,12 @@ function checked(step: SavedStep, result: Result) {
   }
 }
 
-export function saveApp(
+export async function saveApp(
   owner: string,
   request: z.infer<typeof saveRequest>,
   dir = directory,
 ) {
-  return transaction(dir, (db) => {
+  return shared(dir, (db) => {
     if (request.index >= request.steps.length) throw unavailable();
     if (
       request.ref &&
@@ -151,12 +151,12 @@ export function saveApp(
   });
 }
 
-export function openApp(
+export async function openApp(
   owner: string,
   ref: z.infer<typeof reference>,
   dir = directory,
-): Opened {
-  return transaction(dir, (db) => {
+): Promise<Opened> {
+  return shared(dir, (db) => {
     const v = readVersion(db, owner, ref.appId, ref.version);
     return {
       ref: { ...ref, name: v.name },
@@ -189,8 +189,11 @@ export function openApp(
     };
   });
 }
-export function listApps(owner: string, dir = directory): Summary[] {
-  return transaction(dir, (db) => {
+export async function listApps(
+  owner: string,
+  dir = directory,
+): Promise<Summary[]> {
+  return shared(dir, (db) => {
     const read =
       db.prepare(`SELECT json_extract(data,'$.ticket.source') AS source,json_extract(data,'$.ticket.input') AS input,
   json_array_length(data,'$.result.rows') AS count,json_extract(data,'$.result.cost') AS cost,json_extract(data,'$.result.fetchedAt') AS fetchedAt
@@ -222,12 +225,12 @@ export function listApps(owner: string, dir = directory): Summary[] {
   });
 }
 
-export function deleteApp(
+export async function deleteApp(
   owner: string,
   ref: z.infer<typeof reference>,
   dir = directory,
 ) {
-  return transaction(dir, (db) => {
+  return shared(dir, (db) => {
     const id = ref.appId;
     if (readVersion(db, owner, id).version !== ref.version)
       throw new Problem("This app changed. Reopen Saved apps to review it.");
@@ -254,14 +257,14 @@ export function deleteApp(
 
 // Identical quotes opened concurrently for a saved revision share one
 // idempotency key. A completed rerun advances the head and unlocks the next run.
-export function bindDraft(
+export async function bindDraft(
   owner: string,
   ticket: Ticket,
   dir = directory,
-): Quote {
+): Promise<Quote> {
   const { library, goal, schema, ...quote } = ticket;
   if (library)
-    transaction(dir, (db) => {
+    await shared(dir, (db) => {
       const { appId, base, from } = library;
       if (readVersion(db, owner, appId).version !== base)
         throw new Problem("This app changed. Please review your inputs again.");
@@ -313,7 +316,7 @@ export async function rerun(
   dir = directory,
 ) {
   checkData(input);
-  const { first, base, follow, name } = transaction(dir, (db) => {
+  const { first, base, follow, name } = await shared(dir, (db) => {
     const v = readVersion(db, owner, ref.appId, ref.version);
     const base = readVersion(db, owner, v.appId).version;
     const first = completed(db, owner, v.steps[0].id).ticket;
