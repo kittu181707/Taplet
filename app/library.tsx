@@ -231,6 +231,10 @@ export function Inputs({
             (typeof value === "boolean" || hint?.kind === "boolean"
               ? ["true", "false"]
               : undefined);
+          const compact =
+            !!choices?.length &&
+            choices.length <= 5 &&
+            choices.every((c) => c.length <= 24);
           const numeric =
             typeof value === "number" ||
             hint?.kind === "number" ||
@@ -271,7 +275,7 @@ export function Inputs({
                     {label(section)}
                   </small>
                 </span>
-                {links[i] ? null : choices ? (
+                {links[i] || compact ? null : choices ? (
                   <select {...props}>
                     <option value="">
                       {hint?.optional ? "Use default" : "Choose a value"}
@@ -293,6 +297,31 @@ export function Inputs({
                   />
                 )}
               </label>
+              {!links[i] && choices && compact && (
+                <div
+                  className="choices"
+                  role="group"
+                  aria-label={label(key) + " options"}
+                >
+                  {choices.map((c) => (
+                    <button
+                      type="button"
+                      key={c}
+                      aria-pressed={values[i] === c}
+                      onClick={() => {
+                        setValues(
+                          values.map((v, j) =>
+                            j === i ? (v === c && hint?.optional ? "" : c) : v,
+                          ),
+                        );
+                        setInvalid("");
+                      }}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           );
         })}
@@ -422,12 +451,12 @@ export function Library({
             ) : (
               <span>
                 <Layers size={15} />
-                Current workspace
+                {result.adapted ? "Adaptive layout" : "Workspace"}
               </span>
             )}
             <small>
-              Retrieved {date(result.fetchedAt)} ·{" "}
-              {savedApp ? "Saved snapshot" : "Temporary for 1 hour"}
+              {date(result.fetchedAt)} ·{" "}
+              {savedApp ? "Saved snapshot" : "1h session"}
             </small>
           </div>
           <div className="save-actions">
@@ -489,8 +518,7 @@ export function Library({
           {panel === "list" && (
             <>
               <p>
-                Open any version without a new call. Saved apps are linked to
-                this browser’s guest cookie for 30 days after your last visit.
+                Available in this browser for 30 days after your last visit.
               </p>
               {!pending && <History apps={items} open={open} remove={remove} />}
             </>
@@ -498,8 +526,8 @@ export function Library({
           {panel === "save" && (
             <>
               <p>
-                Keep completed steps, layouts, edits and original results on
-                this server. Clearing your guest cookie removes access.
+                Save results, layout and edits. Clearing this browser’s cookies
+                removes access.
               </p>
               <div className="input-fields">
                 <label>

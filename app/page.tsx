@@ -3,24 +3,24 @@ import { useRef, useState } from "react";
 import {
   Bookmark,
   ArrowRight,
-  ArrowUpRight,
+  FileDown,
   Check,
   ChevronDown,
-  Clock3,
+  ListVideo,
   CircleHelp,
   CircleAlert,
   Columns3,
-  Flame,
-  LoaderCircle,
+  Sparkles,
+  SlidersHorizontal,
   MessagesSquare,
   Search,
-  ShieldCheck,
+  LockKeyhole,
   X,
   Zap,
 } from "lucide-react";
 import { dollars } from "@/lib/workspace";
 import type { Quote, Result } from "@/lib/workspace";
-import { Bonfire } from "./art";
+import { Wave, Pulse } from "./art";
 import { Desk } from "./desk";
 import { Library, type Panel } from "./library";
 import { useFlow } from "./use-flow";
@@ -29,7 +29,7 @@ import { Progress, Origin, Handoff } from "./chain";
 
 const suggestions = [
   {
-    Icon: Clock3,
+    Icon: ListVideo,
     title: "Build a watchlist",
     goal: "Find Excel pivot table tutorials on YouTube that fit into 20 minutes.",
   },
@@ -53,6 +53,8 @@ function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
         <ChevronDown size={16} />
       </summary>
       <dl>
+        <dt>Tool match</dt>
+        <dd>{quote.reason}</dd>
         <dt>Monid search</dt>
         <dd>{quote.attempts.join(" → ")}</dd>
         <dt>Discovery</dt>
@@ -147,12 +149,17 @@ export default function Home() {
   return (
     <>
       <header>
-        <div className="brand">
-          <span>
-            <Flame size={23} fill="currentColor" />
-          </span>
+        <button
+          className="brand"
+          onClick={() =>
+            quote || flow.guide ? edit(true) : input.current?.focus()
+          }
+          disabled={!!busy || !flow.ready}
+          aria-label="Burn the Subscription home"
+        >
+          <span aria-hidden="true" />
           Burn the Subscription
-        </div>
+        </button>
         <div className="header-actions">
           <button
             className="help"
@@ -177,88 +184,96 @@ export default function Home() {
         <Progress steps={steps} index={index} visit={visit} />
         {!quote && !busy && !flow.guide && (
           <>
-            <Bonfire />
-            <h1>
-              Get the tool. <em>Skip the subscription.</em>
-            </h1>
-            <p className="lead">
-              Describe a task and get a mini app built around it.
-            </p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submit();
-              }}
-            >
-              <textarea
-                placeholder="What do you want to get done?"
-                aria-label="Describe your task"
-                maxLength={500}
-                ref={input}
-                required
-                minLength={3}
-                value={goal}
-                onChange={(e) => {
-                  setGoal(e.target.value);
-                  setError("");
-                }}
-                onKeyDown={(e) => {
-                  if (
-                    e.key === "Enter" &&
-                    !e.shiftKey &&
-                    !e.nativeEvent.isComposing
-                  ) {
+            <div className="hero">
+              <h1>
+                One task. <em>One app.</em>
+              </h1>
+              <p className="lead">
+                Describe a task. Get a custom app without a subscription.
+              </p>
+              <div className="composer">
+                <Wave active={false} />
+                <form
+                  onSubmit={(e) => {
                     e.preventDefault();
                     void submit();
-                  }
-                }}
-              />
-              <div className="between">
-                <label className="free">
-                  <ShieldCheck size={17} />
-                  <select
-                    aria-label="Tool pricing"
-                    value={budget}
-                    onChange={(e) => {
-                      setBudget(e.target.value === "free" ? "free" : "all");
-                      setError("");
-                    }}
-                  >
-                    <option value="all">All fixed prices</option>
-                    <option value="free">Free tools only</option>
-                  </select>
-                </label>
-                <button
-                  className="primary"
-                  disabled={!flow.ready || goal.trim().length < 3}
-                >
-                  Build my app <ArrowRight size={19} />
-                </button>
-              </div>
-            </form>
-            {alert}
-            <div className="suggestions">
-              {suggestions.map(({ Icon, title, goal: g }) => (
-                <button
-                  className="suggestion"
-                  key={title}
-                  title={g}
-                  onClick={() => {
-                    setError("");
-                    setGoal(g);
-                    input.current?.focus();
                   }}
                 >
-                  <Icon size={17} />
-                  {title}
-                  <ArrowUpRight size={14} />
-                </button>
-              ))}
+                  <textarea
+                    placeholder="What would you like to build?"
+                    aria-label="Describe your task"
+                    maxLength={500}
+                    ref={input}
+                    disabled={!flow.ready}
+                    required
+                    minLength={3}
+                    value={goal}
+                    onChange={(e) => {
+                      setGoal(e.target.value);
+                      setError("");
+                    }}
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Enter" &&
+                        !e.shiftKey &&
+                        !e.nativeEvent.isComposing
+                      ) {
+                        e.preventDefault();
+                        void submit();
+                      }
+                    }}
+                  />
+                  <div className="between">
+                    <label className="free">
+                      <SlidersHorizontal size={16} />
+                      <select
+                        aria-label="Tool pricing"
+                        value={budget}
+                        disabled={!flow.ready}
+                        onChange={(e) => {
+                          setBudget(e.target.value === "free" ? "free" : "all");
+                          setError("");
+                        }}
+                      >
+                        <option value="all">All tools</option>
+                        <option value="free">Free tools only</option>
+                      </select>
+                      <ChevronDown size={14} />
+                    </label>
+                    <button
+                      className="primary"
+                      disabled={!flow.ready || goal.trim().length < 3}
+                    >
+                      <Sparkles size={17} /> Build my app{" "}
+                      <ArrowRight size={17} />
+                    </button>
+                  </div>
+                </form>
+              </div>
+              {alert}
+              <div className="suggestions">
+                {suggestions.map(({ Icon, title, goal: g }) => (
+                  <button
+                    className="suggestion"
+                    disabled={!flow.ready}
+                    key={title}
+                    title={g}
+                    onClick={() => {
+                      setError("");
+                      setGoal(g);
+                      input.current?.focus();
+                    }}
+                  >
+                    <Icon size={17} />
+                    {title}
+                  </button>
+                ))}
+              </div>
+              <p className="hint">
+                <LockKeyhole size={13} /> Public data only · Review prices
+                before you run
+              </p>
             </div>
-            <p className="hint">
-              Public data only · Review each price before running. Keep
-              sensitive details out.
-            </p>
           </>
         )}
         {flow.guide && (
@@ -268,7 +283,8 @@ export default function Home() {
         )}
         {busy && (
           <section className="panel loading" role="status">
-            <LoaderCircle className="spin" size={36} />
+            <Wave active />
+            <Pulse />
             <h2>
               {busy === "restore"
                 ? "Restoring your work"
@@ -280,13 +296,7 @@ export default function Home() {
                       ? "Finding the next tool"
                       : "Building your plan"}
             </h2>
-            <p>
-              {busy === "restore"
-                ? "Retrieving completed steps from this session."
-                : running
-                  ? "Checking for live results and designing controls for the returned fields. Stopping here pauses local checks. The provider may still finish."
-                  : "Matching tools on Monid and verifying their inputs and cost."}
-            </p>
+            {running && <p>Stopping here won’t cancel the provider’s run.</p>}
             {busy !== "restore" && (
               <button className="subtle" onClick={flow.stop}>
                 {running ? "Stop waiting" : "Cancel"}
@@ -328,7 +338,7 @@ export default function Home() {
                 {stage.phase === "failed" ? "Step interrupted" : "Your plan"}
               </span>
               <h2>{quote.title}</h2>
-              <p>{quote.reason}</p>
+
               {stage.phase === "failed" && index > 0 && (
                 <p>
                   Earlier results are still available. Choose a different record
@@ -356,8 +366,10 @@ export default function Home() {
                   {Object.entries(quote.input).flatMap(([section, params]) =>
                     Object.entries(params).map(([key, v]) => (
                       <div key={section + key}>
-                        <small>
-                          {section} · {key}
+                        <small title={section}>
+                          {key
+                            .replace(/([a-z])([A-Z])/g, "$1 $2")
+                            .replace(/[._-]/g, " ")}
                         </small>
                         <b>{typeof v === "string" ? v : JSON.stringify(v)}</b>
                       </div>
@@ -383,7 +395,7 @@ export default function Home() {
                     )}
                     <p>
                       {quote.funding?.unavailable ??
-                        "This step uses the shared Monid wallet. Each later step needs your approval."}
+                        "Shared Monid wallet · Approve each step separately."}
                     </p>
                   </div>
                 )}
@@ -470,29 +482,10 @@ export default function Home() {
                     )}
                   </div>
                 )}
-                <Evidence quote={quote} result={result} />
                 {result.notice && <p className="notice">{result.notice}</p>}
-                {result.sourceJSON && (
-                  <button
-                    className="plain json"
-                    onClick={() => {
-                      const a = document.createElement("a");
-                      const url = URL.createObjectURL(
-                        new Blob([result.sourceJSON!], {
-                          type: "application/json",
-                        }),
-                      );
-                      a.href = url;
-                      a.download = "tool-result.json";
-                      a.click();
-                      setTimeout(() => URL.revokeObjectURL(url), 1000);
-                    }}
-                  >
-                    Download source JSON
-                  </button>
-                )}
                 {result.rows.length > 0 ? (
                   <Desk
+                    prioritizeNext={!!quote.remaining || !!steps[i + 1]}
                     capture={(fn) => {
                       if (fn) flow.desks.current.set(quote.id, fn);
                       else flow.desks.current.delete(quote.id);
@@ -516,6 +509,29 @@ export default function Home() {
                     <p>Try different inputs or another public source.</p>
                   </section>
                 )}
+                <div className="run-info">
+                  <Evidence quote={quote} result={result} />
+
+                  {result.sourceJSON && (
+                    <button
+                      className="plain json"
+                      onClick={() => {
+                        const a = document.createElement("a");
+                        const url = URL.createObjectURL(
+                          new Blob([result.sourceJSON!], {
+                            type: "application/json",
+                          }),
+                        );
+                        a.href = url;
+                        a.download = "tool-result.json";
+                        a.click();
+                        setTimeout(() => URL.revokeObjectURL(url), 1000);
+                      }}
+                    >
+                      <FileDown size={15} /> Download source JSON
+                    </button>
+                  )}
+                </div>
                 <button className="subtle reset" onClick={() => edit(true)}>
                   Start another task <ArrowRight size={16} />
                 </button>
@@ -539,27 +555,25 @@ export default function Home() {
             <X size={20} />
           </button>
         </div>
-        <h3>1. Describe your task</h3>
+        <h3>01 &nbsp; Describe a task</h3>
         <p>
-          Try a video queue, a list of posts or a comparison. OpenUI Gateway
-          processes your task using a free model. Requests may be used for
-          training. Keep private details out.
+          Use public information only. OpenUI’s free model may use requests for
+          training.
         </p>
-        <h3>2. Review your tool</h3>
+        <h3>02 &nbsp; Check the price</h3>
         <p>
-          Monid finds read-only tools for public data. Free matches are
-          preferred. Each paid step shows the exact price and requires approval.
-          The project wallet covers the charge. Choose Free tools only to
-          exclude paid options.
+          Review the inputs and approve each Monid lookup. Paid runs use the
+          shared wallet. Choose Free tools only to exclude paid options.
         </p>
-        <h3>3. Work in your app</h3>
+        <h3>03 &nbsp; Make it yours</h3>
         <p>
-          OpenUI designs controls using the returned fields. Ask for another
-          view using the same results. Local controls and exports work without
-          extra calls. Use one result to discover the next tool, up to three
-          steps. Temporary results last one hour. Choose Save app to keep a
-          version with its edits, filters and shortlist. Reopening uses stored
-          results. Run again checks fresh inputs and pricing before approval.
+          OpenUI builds controls around your results. Switch views, edit and
+          export for free, or pass a record into the next tool for up to three
+          steps.
+        </p>
+        <p>
+          Results last an hour unless saved. Reopen a saved app to keep working,
+          or run again for fresh data.
         </p>
       </dialog>
     </>

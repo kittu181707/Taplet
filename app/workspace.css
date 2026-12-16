@@ -1,8 +1,8 @@
 .wide {
   width: min(1200px, 93%);
   margin: 12px auto auto;
-  --violet: #6043a6;
-  --paper: #fffdf9;
+  --violet: var(--accent);
+  --paper: var(--card);
 }
 .wide .resulthead h2 {
   font-size: clamp(25px, 3vw, 38px);
@@ -10,7 +10,7 @@
 .wide .resulthead .eyebrow {
   margin-bottom: 6px;
 }
-.wide > .evidence {
+.run-info .evidence {
   border: 0;
   display: inline-block;
   vertical-align: top;
@@ -18,7 +18,7 @@
   margin: 12px 14px 0 0;
   max-width: 100%;
 }
-.wide > .evidence summary,
+.run-info .evidence summary,
 .wide .json {
   display: inline-flex;
   font-size: 13px;
@@ -27,7 +27,7 @@
   vertical-align: top;
   align-items: center;
 }
-.wide > .evidence[open] {
+.run-info .evidence[open] {
   display: block;
   background: var(--paper);
   border: 1px solid var(--line);
@@ -59,7 +59,7 @@
 .modes {
   gap: 3px;
   border-radius: 14px;
-  background: #edeae2;
+  background: #ededf3;
   padding: 4px;
 }
 .modes button,
@@ -82,8 +82,8 @@
 .undos button:hover,
 .picked:hover:not([aria-pressed="true"]),
 .facets button:hover:not([aria-pressed="true"]) {
-  background: #fffaf0;
-  box-shadow: 0 0 0 1px #c8c2b6;
+  background: white;
+  box-shadow: 0 0 0 1px var(--line);
 }
 .undos button {
   padding: 8px 10px;
@@ -92,9 +92,9 @@
 .rework {
   margin-top: 14px;
   padding: 7px 7px 7px 16px;
-  border: 1px solid #c4b6dd;
+  border: 1px solid #e2dcf6;
   border-radius: 15px;
-  background: linear-gradient(105deg, #f2eaff, #fffdfb 52%);
+  background: linear-gradient(105deg, #f2eaff, #ffffff 52%);
   flex-wrap: nowrap;
   gap: 12px;
 }
@@ -150,7 +150,7 @@
 }
 .picked {
   background: var(--paper);
-  border: 1px solid #cbc5b9;
+  border: 1px solid var(--line);
   min-height: 47px;
 }
 .desk > div.facets {
@@ -183,8 +183,8 @@
 .pills span {
   display: block;
   font-size: 12px;
-  color: #71675c;
-  background: #f4f2eb;
+  color: var(--muted);
+  background: var(--soft);
   padding: 4px 8px;
   border-radius: 6px;
   max-width: 100%;
@@ -194,19 +194,19 @@
 }
 .pills b {
   font-weight: 700;
-  color: #28241f;
+  color: var(--ink);
   text-transform: none;
 }
 .desk > div.bars {
   padding: 19px 20px 17px;
-  background: #fffaf2;
-  border-color: #ead4bb;
+  background: var(--card);
+  border-color: var(--line);
 }
 .bars select {
   background: var(--paper);
   max-width: 54%;
   border-radius: 9px;
-  border: 1px solid #d1bfa8;
+  border: 1px solid var(--line);
   font-size: 14px;
   padding: 6px 12px;
   font-weight: 650;
@@ -228,7 +228,7 @@
   text-align: left;
 }
 .bar:hover {
-  background: #ffebd4;
+  background: var(--tint);
 }
 .bar span {
   overflow: hidden;
@@ -239,13 +239,13 @@
   display: block;
   border-radius: 0 12px 12px 0;
   height: 12px;
-  background: #eee8df;
+  background: #ededf5;
 }
 .bar i i {
-  background: #938b82;
+  background: #bdbdcc;
 }
 .bar[aria-pressed="true"] i i {
-  background: var(--orange);
+  background: linear-gradient(110deg, #6652eb, #b153e7 64%, #fa719d);
 }
 .bar b {
   text-align: right;
@@ -263,7 +263,7 @@
 }
 .comparison label {
   font-size: 14px;
-  accent-color: var(--orange);
+  accent-color: var(--accent);
 }
 .comparison .scroll {
   scrollbar-width: thin;
@@ -285,7 +285,7 @@
   max-width: 185px;
 }
 .comparison th button[aria-pressed="true"] {
-  color: #ad3006;
+  color: var(--accent);
 }
 .comparison th:not(:first-child, :nth-child(2)),
 .comparison td:not(:first-child, :nth-child(2)) {
@@ -302,7 +302,7 @@
   margin: 8px 0;
 }
 .editor textarea {
-  border: 1px solid #d7d1c6;
+  border: 1px solid var(--line);
   border-radius: 10px;
   background: white;
   padding: 10px 12px;
@@ -320,7 +320,7 @@
   box-shadow: 0 0 0 2px #beadec;
 }
 .timeline .entry {
-  border-left: 2px solid #e0d9c8;
+  border-left: 2px solid #dcd6fc;
   margin-left: 14px;
   padding: 12px 0 12px 0;
   border-top: 0;
@@ -332,7 +332,7 @@
   background: var(--card);
 }
 .timeline .entry small {
-  color: #94380c;
+  color: var(--accent);
   font-weight: 700;
   font-size: 14px;
   margin: 4px 0;
@@ -392,9 +392,6 @@
   .comparison .scroll {
     max-height: none;
   }
-  .desk .filters select {
-    max-width: 42%;
-  }
   .desk .picked {
     font-size: 13px;
     min-height: 36px;
@@ -415,9 +412,6 @@
     font-size: 11px;
     gap: 4px;
     padding: 8px 0;
-  }
-  .desk .filters input {
-    flex: 1 1 52%;
   }
   .rework > svg {
     display: none;
@@ -455,5 +449,202 @@
   .comparison th,
   .comparison td {
     padding: 10px 6px;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.desk > div.quick-picks,
+.quick-picks label,
+.quick-picks > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.desk > div.quick-picks {
+  padding: 12px 15px;
+  border-radius: 18px;
+  justify-content: space-between;
+  background: linear-gradient(110deg, #efeeff, #fbf4fc 75%, #fff6ed);
+  border: 1px solid #e8e4fc;
+  font-size: 14px;
+  font-weight: 570;
+}
+.quick-picks label {
+  max-width: 100%;
+}
+.quick-picks label svg {
+  color: var(--accent);
+}
+.quick-picks select {
+  cursor: pointer;
+  max-width: min(180px, 45vw);
+  text-transform: capitalize;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 5px 4px;
+  background: none;
+  border: 0;
+  font-weight: 700;
+}
+.quick-picks button {
+  background: #ffffffcb;
+  padding: 7px 12px;
+  border: 1px solid #17122e12;
+  border-radius: 34px;
+  font-size: 13px;
+  gap: 5px;
+}
+.quick-picks button[aria-pressed="true"] {
+  color: white;
+  background: var(--accent);
+}
+.quick-picks button:not(:disabled):hover {
+  box-shadow: 0 4px 10px #6750b31c;
+  transform: translateY(-1px);
+}
+.desk aside {
+  grid-row: 1 / span 7;
+  border-radius: 22px;
+}
+.desk .entry {
+  transition: background-color 0.2s;
+}
+.desk .select {
+  border-radius: 50%;
+}
+.desk .select.on {
+  background: var(--accent);
+  border-color: transparent;
+}
+.desk .select.on svg {
+  animation: check-in 0.35s var(--ease);
+}
+@keyframes check-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  65% {
+    transform: scale(1.15);
+  }
+}
+.desk .filters :is(input, select, .picked) {
+  min-height: 44px;
+  font-size: 14px;
+  border-radius: 14px;
+}
+.desk .facets {
+  padding: 0;
+}
+.desk .facets button {
+  border-radius: 30px;
+}
+.bar i i {
+  animation: fill-bar 0.65s var(--ease) both;
+  transform-origin: left;
+  transition: background-color 0.22s;
+}
+@keyframes fill-bar {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (min-width: 1020px) {
+  .workbench {
+    display: grid;
+    align-items: start;
+    grid-template-columns: auto minmax(320px, 1fr);
+    gap: 8px 22px;
+  }
+  .workbench > .between {
+    flex-direction: column;
+    align-items: start;
+    gap: 0;
+  }
+  .workbench small,
+  .workbench .error {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  .rework {
+    margin-top: 0;
+    padding: 4px 4px 4px 14px;
+  }
+  .rework button {
+    padding: 8px 15px;
+  }
+}
+@media (max-width: 810px) {
+  .desk .quick-picks > div {
+    gap: 6px;
+  }
+  .desk .quick-picks button {
+    font-size: 12px;
+    padding: 8px 10px;
+    gap: 3px;
+  }
+  .desk .quick-picks select {
+    max-width: min(155px, 42vw);
+  }
+  .desk .filters :is(input, select) {
+    font-size: 16px;
+  }
+  .comparison .scroll {
+    max-height: 70svh;
+  }
+  .comparison th button {
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+  .jump {
+    margin: 0 0 14px auto;
+    text-decoration: none;
+    color: var(--accent);
+  }
+}
+@media (max-width: 810px) {
+  .wide .workbench {
+    margin-block: 14px 10px;
+  }
+  .desk .filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(95px, 34%) 42px;
+  }
+  .desk .filters select {
+    max-width: 100%;
+    width: 100%;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .desk .filters .picked span {
+    display: none;
+  }
+  .desk .filters .picked {
+    gap: 0;
+    width: 42px;
+  }
+  .desk .filters .picked svg {
+    width: 18px;
+    height: 18px;
+  }
+  .desk .filters input {
+    width: 100%;
+  }
+  .desk .facets {
+    gap: 6px;
+    padding: 0;
+  }
+  .desk > div.quick-picks {
+    padding: 10px 12px;
   }
 }

@@ -49,10 +49,11 @@ export function GuidedSearch({ flow }: { flow: ReturnType<typeof useFlow> }) {
       </div>
       <h2>Choose a tool for this step</h2>
       <p>
-        Automatic planning is unavailable. Search Monid with your task or
-        shorten it to a source and an action. Review the price before running.
+        Automatic planning is unavailable. Search Monid by source or action.
       </p>
-      <blockquote>{task.task ?? flow.goal}</blockquote>
+      {query !== (task.task ?? flow.goal) && (
+        <blockquote>{task.task ?? flow.goal}</blockquote>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();

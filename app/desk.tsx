@@ -81,6 +81,7 @@ function useDeskState(result: Result) {
   const [ids, setIds] = useState(
     () => result.desk?.ids ?? fit(result.rows, result.minutes).map((r) => r.id),
   );
+  const [restoreIds, setRestoreIds] = useState<string[] | null>(null);
   const [message, setMessage] = useState("");
   const [history, setHistory] = useState<Row[][]>([]);
   const p = useMemo(() => profile(result.rows), [result.rows]);
@@ -117,6 +118,7 @@ function useDeskState(result: Result) {
       return String(x).localeCompare(String(y), undefined, { numeric: true });
     });
   function pick(next: Row[]) {
+    setRestoreIds(null);
     setIds(next.map((r) => r.id));
     setMessage("");
   }
@@ -131,12 +133,12 @@ function useDeskState(result: Result) {
     setLimit(minutes);
     pick(fit(visible, minutes));
   }
-  function changeView(minutes: number | null) {
-    setGroup("");
+  function changeView(minutes: number | null, program: string) {
+    if (!facet || !program.includes('Facet("' + facet.id + '")')) setGroup("");
     setMessage("");
     setLimit(minutes);
     setSort("");
-    if (minutes !== null) pick(fit(selected, minutes));
+    if (minutes !== null && minutes !== limit) pick(fit(selected, minutes));
   }
   function move(i: number, j: number) {
     const next = selected.slice();
@@ -216,6 +218,17 @@ function useDeskState(result: Result) {
     fields,
     columns,
     pick,
+    quickPick(next: Row[]) {
+      pick(next);
+      setRestoreIds(ids);
+    },
+    undoPick: restoreIds
+      ? () => {
+          setIds(restoreIds);
+          setRestoreIds(null);
+          setMessage("");
+        }
+      : null,
     group,
     setGroup,
     groups,
@@ -341,11 +354,13 @@ const Filters = defineComponent({
         </select>
         <button
           className="picked"
+          aria-label="Selected only"
+          title="Selected only"
           aria-pressed={onlyPicked}
           onClick={() => setOnlyPicked(!onlyPicked)}
         >
           <Check size={15} />
-          Selected only
+          <span>Selected only</span>
         </button>
       </div>
     );
@@ -375,6 +390,103 @@ const Facet = defineComponent({
   },
 });
 
+const QuickPicks = defineComponent({
+  name: "QuickPicks",
+  description: catalog.QuickPicks,
+  props: binding(),
+  component: function QuickPicks({ props }) {
+    const { columns, visible, quickPick, undoPick, selected, limit, profile } =
+      useDesk();
+    const [metric, setMetric] = useState(props.fields);
+    const field = columns(metric)[0];
+    if (!field?.canRank) return null;
+    const ranked = visible.flatMap((row) => {
+      const raw = value(row, field.key);
+      const score =
+        typeof raw === "number"
+          ? raw
+          : typeof raw === "string"
+            ? Date.parse(raw)
+            : NaN;
+      return Number.isFinite(score) ? [{ row, score }] : [];
+    });
+    const time = field.kind === "date" || field.kind === "offset";
+    const duration = field.key === "seconds";
+    return (
+      <div className="quick-picks" role="group" aria-label="Quick shortlist">
+        <label>
+          <Sparkles size={16} /> Shortlist by
+          <select
+            aria-label="Shortlist measure"
+            value={field.id}
+            onChange={(e) => setMetric(e.target.value)}
+          >
+            {profile.fields
+              .filter((f) => f.canRank)
+              .map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label}
+                </option>
+              ))}
+          </select>
+        </label>
+        <div>
+          {[1, -1].map((direction) => {
+            const list = fit(
+              [...ranked]
+                .sort((a, b) => direction * (b.score - a.score))
+                .map((x) => x.row),
+              limit,
+            ).slice(0, 3);
+            const high = direction === 1;
+            const label = time
+              ? high
+                ? "Latest"
+                : "Earliest"
+              : duration
+                ? high
+                  ? "Longest"
+                  : "Shortest"
+                : high
+                  ? "Highest"
+                  : "Lowest";
+            const same =
+              list.length === selected.length &&
+              list.every((r, i) => r.id === selected[i].id);
+            return (
+              <button
+                key={direction}
+                disabled={!list.length}
+                aria-pressed={same && list.length > 0}
+                title={
+                  "Replace shortlist with " +
+                  label.toLowerCase() +
+                  " " +
+                  field.label
+                }
+                onClick={() => quickPick(list)}
+              >
+                {high ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
+                {label} {list.length || ""}
+              </button>
+            );
+          })}
+          {undoPick && (
+            <button onClick={undoPick}>
+              <Undo2 size={15} /> Undo picks
+            </button>
+          )}
+        </div>
+        <span role="status" className="sr-only">
+          {undoPick &&
+            selected.length +
+              " shortlisted. " +
+              selected.map((s) => s.title).join(", ")}
+        </span>
+      </div>
+    );
+  },
+});
 const TimeBudget = defineComponent({
   name: "TimeBudget",
   description: catalog.TimeBudget,
@@ -399,8 +511,7 @@ const TimeBudget = defineComponent({
           onChange={(e) => resize(Number(e.target.value))}
         />
         <small aria-live="polite">
-          {duration(seconds(selected))} selected · Adjust to refill from visible
-          results. Unknown durations are skipped.
+          {duration(seconds(selected))} selected · Drag to fit timed results
         </small>
       </div>
     );
@@ -690,10 +801,7 @@ const Editor = defineComponent({
         <strong>
           <PencilLine size={17} /> Edit your copy
         </strong>
-        <small>
-          Enter saves a cell. Escape cancels. Changes appear in the CSV, and
-          source JSON stays original.
-        </small>
+        <small>Enter to save · Esc to cancel · Edits apply to CSV only</small>
         {!visible.length && <Empty />}
         {visible.map((r) => (
           <div key={r.id} className="entry">
@@ -814,6 +922,7 @@ const library = createLibrary({
     Workspace,
     Filters,
     Facet,
+    QuickPicks,
     Bars,
     TimeBudget,
     Results,
@@ -836,8 +945,8 @@ function Redesign({
   const [request, setRequest] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [history, setHistory] = useState<(View & { manual: boolean })[]>([]);
-  const [manual, setManual] = useState(false);
+  const [history, setHistory] = useState<View[]>([]);
+
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const ruleset = rules(p);
@@ -848,7 +957,7 @@ function Redesign({
     { name: "Timeline", title: "Timeline", Icon: History },
     { name: "Editor", title: "Edit", Icon: PencilLine },
   ] as const;
-  function show(view: View, local = false) {
+  function show(view: View) {
     setHistory((h) => [
       ...h.slice(-9),
       {
@@ -856,13 +965,11 @@ function Redesign({
         minutes: limit,
         adapted: result.adapted,
         repaired: result.repaired,
-        manual,
       },
     ]);
-    changeView(view.minutes);
+    changeView(view.minutes, view.program);
     onView(view);
     setError("");
-    setManual(local);
   }
   function switchTo(mode: (typeof modes)[number]["name"]) {
     const rule = ruleset[mode];
@@ -871,13 +978,14 @@ function Redesign({
       mode + "(" + (ids.length ? JSON.stringify(ids.join(",")) : "") + ")";
     const controls = [
       "Filters()",
+      ...(result.program.match(/(?:Facet|TimeBudget|QuickPicks)\("f\d+"\)/g) ??
+        []),
       main,
       ...(mode === "Bars" ? ["Results()"] : []),
       "Shortlist()",
     ];
     show(
-      validateView("root = Workspace([" + controls.join(", ") + "])", p, null),
-      true,
+      validateView("root = Workspace([" + controls.join(", ") + "])", p, limit),
     );
   }
   async function redesign() {
@@ -947,14 +1055,14 @@ function Redesign({
               onClick={() => {
                 const view = history[history.length - 1];
                 setHistory(history.slice(0, -1));
-                changeView(view.minutes);
+                changeView(view.minutes, view.program);
                 onView({
                   program: view.program,
                   minutes: view.minutes,
                   repaired: view.repaired,
                   adapted: view.adapted,
                 });
-                setManual(view.manual);
+
                 setError("");
               }}
             >
@@ -991,16 +1099,9 @@ function Redesign({
           </button>
         )}
       </div>
-      <small role="status">
-        {pending
-          ? "OpenUI is arranging your existing results…"
-          : result.adapted
-            ? "Layout based on your fields · Use the controls above to change views."
-            : (manual
-                ? "Local layout"
-                : "OpenUI" + (result.repaired ? " · Repaired layout" : "")) +
-              " · Reuse these results without another Monid run."}
-      </small>
+      {pending && (
+        <small role="status">OpenUI is arranging your results…</small>
+      )}
       {error && (
         <p role="alert" className="error">
           {error}
@@ -1012,19 +1113,21 @@ function Redesign({
 export function Desk({
   capture,
   continuation,
+  prioritizeNext,
   result,
   onView,
 }: {
   result: Result;
   onView: (view: View) => void;
   capture: React.Ref<() => DeskState>;
+  prioritizeNext: boolean;
   continuation: (selection: Row[]) => React.ReactNode;
 }) {
   const state = useDeskState(result);
   useImperativeHandle(capture, () => state.snapshot);
   return (
     <Context.Provider value={state}>
-      {continuation(state.selected)}
+      {prioritizeNext && continuation(state.selected)}
       <Redesign result={result} onView={onView} />
       <a className="jump" href={"#" + state.shortlistId}>
         View shortlist ({state.selected.length}) <ArrowDown size={15} />
@@ -1038,6 +1141,7 @@ export function Desk({
           if (event.type === "Export") state.download();
         }}
       />
+      {!prioritizeNext && continuation(state.selected)}
     </Context.Provider>
   );
 }

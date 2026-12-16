@@ -1,7 +1,7 @@
 .funding {
   margin-top: 15px;
   padding-top: 13px;
-  border-top: 1px solid #dfcdae;
+  border-top: 1px solid var(--line);
   font-size: 14px;
 }
 .funding p {
@@ -16,9 +16,9 @@
   padding: 12px 16px;
   border-radius: 12px;
   font-size: 14px;
-  background: #f1f5e8;
-  color: #354526;
-  border: 1px solid #cad8ba;
+  background: #eaf7f3;
+  color: #1b5b49;
+  border: 1px solid #d2ede5;
   margin: 12px auto;
 }
 .pending-charge {
@@ -48,9 +48,9 @@
   min-width: 0;
 }
 .progress button[aria-current] {
-  border-color: var(--ink);
-  box-shadow: 1px 2px var(--ink);
-  background: #fff3dd;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  background: var(--tint);
 }
 .progress span {
   display: grid;
@@ -58,7 +58,7 @@
   min-width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #efece6;
+  background: var(--soft);
 }
 .progress [aria-current] span {
   background: var(--ink);
@@ -79,13 +79,13 @@
 }
 .progress small {
   font-size: 12px;
-  color: #68573f;
+  color: var(--muted);
 }
 .handoff,
 .origin {
-  border: 1px solid #e9d1a9;
+  border: 1px solid var(--line);
   border-radius: 16px;
-  background: #fff5e4;
+  background: var(--card);
   margin: 15px auto;
   text-align: left;
   overflow-wrap: anywhere;
@@ -96,11 +96,11 @@
 }
 .origin strong {
   font-size: 13px;
-  color: #814019;
+  color: var(--accent);
 }
 .origin code {
   display: inline-block;
-  background: #fffdf9;
+  background: var(--soft);
   padding: 3px 8px;
   border-radius: 6px;
   margin: 5px 5px 0 0;
@@ -136,7 +136,7 @@
   display: block;
   margin-top: 5px;
   padding: 9px 12px;
-  border: 1px solid #cfc9ba;
+  border: 1px solid var(--line);
   border-radius: 10px;
   background: white;
   height: 62px;
@@ -158,7 +158,7 @@
   align-items: center;
   justify-content: space-between;
   margin: 12px 0;
-  color: #695b4b;
+  color: var(--muted);
 }
 .handoff-note button {
   flex: none;

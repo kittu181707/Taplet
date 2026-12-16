@@ -10,6 +10,7 @@ export type Field = {
   canGroup: boolean;
   canEdit: boolean;
   canChart: boolean;
+  canRank: boolean;
 };
 export type Profile = { count: number; fields: Field[] };
 export type View = {
@@ -102,6 +103,7 @@ export function profile(rows: Row[]): Profile {
         !technical &&
         kind === "text" &&
         cells.every((c) => typeof c === "string"),
+      canRank: !technical && distinct > 1 && (numeric || date),
       canChart:
         !technical &&
         kind === "number" &&
@@ -116,6 +118,8 @@ export function profile(rows: Row[]): Profile {
 // Shared component signatures keep the model instructions and validator in sync.
 export const catalog = {
   Filters: "Search and sort loaded records",
+  QuickPicks:
+    "One-click shortlist by highest or lowest value, newest or earliest date",
   Facet: "Filter by one repeated category or boolean field",
   TimeBudget: "Fit selected durations into the requested minutes",
   Bars: "Rank rows by one nonnegative numeric field with proportional bars",
@@ -138,6 +142,10 @@ export function rules(p: Profile) {
   });
   return {
     Filters: rule(),
+    QuickPicks: rule(
+      ids((f) => f.canRank),
+      1,
+    ),
     Facet: rule(
       ids((f) => f.canGroup),
       1,
@@ -190,6 +198,9 @@ export function fallback(p: Profile, minutes: number | null = null): View {
     .map((f) => f.id);
   const date = available.Timeline.keys[0];
   const facet = available.Facet.keys[0];
+  const rank = p.fields
+    .filter((f) => f.canRank)
+    .sort((a, b) => b.coverage - a.coverage)[0]?.id;
   const details = available.Results.keys.slice(0, 2);
   const view = timed
     ? "Results()"
@@ -205,6 +216,7 @@ export function fallback(p: Profile, minutes: number | null = null): View {
       "root = Workspace([Filters(), " +
       (timed ? 'TimeBudget("' + timed + '"), ' : "") +
       (!timed && facet ? 'Facet("' + facet + '"), ' : "") +
+      (!timed && rank ? 'QuickPicks("' + rank + '"), ' : "") +
       view +
       ", Shortlist()])",
     adapted: true,

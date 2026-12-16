@@ -11,10 +11,8 @@
 }
 .save-strip {
   justify-content: space-between;
-  padding: 14px 16px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 17px;
+  padding: 6px 0 16px;
+  border-bottom: 1px solid var(--line);
   margin-bottom: 18px;
   flex-wrap: wrap;
   text-align: left;
@@ -30,7 +28,7 @@
 }
 .save-info svg {
   flex: none;
-  color: #98611b;
+  color: var(--accent);
 }
 .save-info small,
 .versionline small,
@@ -50,7 +48,7 @@
   border-radius: 24px;
 }
 .save-button:hover {
-  background: #483729;
+  background: #353444;
 }
 .library {
   width: min(94%, 590px);
@@ -112,7 +110,7 @@
   width: 100%;
   margin-top: 6px;
   padding: 11px 12px;
-  border: 1px solid #c4bfb4;
+  border: 1px solid var(--line);
   background: white;
   font:
     500 16px/1.4 "DM Sans Variable",
@@ -133,10 +131,11 @@
 .guided blockquote {
   margin: 16px 0;
   padding: 10px 14px;
-  background: #fff4dc;
-  border-left: 3px solid #fa6124;
+  background: var(--tint);
+  border-left: 3px solid var(--accent);
 }
 .guided form {
+  margin-top: 16px;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -159,15 +158,15 @@
   margin-top: 12px;
   padding: 14px 16px;
   text-align: left;
-  border: 1px solid #c4bfb4;
+  border: 1px solid var(--line);
   border-radius: 16px;
   background: white;
   overflow-wrap: anywhere;
 }
 .guided .option[aria-pressed="true"] {
-  border-color: #25201c;
-  box-shadow: 0 0 0 1px #25201c;
-  background: #fff3df;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  background: var(--tint);
 }
 .guided .option b:last-child {
   white-space: nowrap;
@@ -180,11 +179,11 @@
 .guided .option:not([aria-pressed="true"]) small {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   overflow: hidden;
 }
 .guided .option[aria-pressed="true"] small {
-  color: #89370b;
+  color: var(--accent);
   text-decoration: underline;
 }
 .guided .option small {
@@ -207,7 +206,7 @@
   text-align: center;
   border: 1px dashed var(--line);
   border-radius: 12px;
-  background: #fbf9f3;
+  background: var(--soft);
 }
 .app-list {
   display: grid;
@@ -217,7 +216,7 @@
 }
 .app-list article {
   padding: 15px 17px;
-  background: #fbf9f3;
+  background: var(--soft);
   border: 1px solid var(--line);
   border-radius: 15px;
 }
@@ -227,7 +226,7 @@
 .app-list summary {
   font-size: 14px;
   justify-content: flex-start;
-  color: #80421e;
+  color: var(--accent);
 }
 .app-list details {
   margin-top: 14px;
@@ -240,7 +239,7 @@
 .versionline b {
   padding: 2px 7px;
   border-radius: 6px;
-  background: #ffe3b3;
+  background: var(--tint);
   font-size: 13px;
 }
 .versionline button {
@@ -253,7 +252,7 @@
 }
 .receipt-inputs:not(:empty) {
   margin: 6px 0;
-  background: #fffefb;
+  background: var(--card);
   border-radius: 8px;
   padding: 6px 10px;
 }
@@ -269,7 +268,7 @@
   font-weight: 630;
 }
 .versionline button {
-  color: #92320e;
+  color: var(--accent);
 }
 .offer {
   margin-top: 14px;
@@ -287,10 +286,10 @@
     gap: 12px;
   }
   .save-info {
-    flex-basis: 100%;
+    flex-basis: 170px;
   }
   .save-strip {
-    padding: 12px;
+    padding: 0 0 12px;
   }
   .save-actions {
     flex-wrap: wrap;
@@ -323,4 +322,26 @@
   .header-actions {
     gap: 8px;
   }
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 7px 0;
+}
+.choices button {
+  padding: 9px 15px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  font-size: 14px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.choices button:hover {
+  background: var(--tint);
+}
+.choices button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
 }

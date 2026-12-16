@@ -25,7 +25,7 @@ const rows = [1, 2, 3].map((i) => ({
 }));
 const view = {
   program:
-    'root = Workspace([Filters(), Facet("f4"), TimeBudget("f1"), Results("f2"), Shortlist()])',
+    'root = Workspace([Filters(), Facet("f4"), TimeBudget("f1"), QuickPicks("f2"), Results("f2"), Shortlist()])',
   minutes: 10,
   rows,
   viewToken: "stub",
@@ -74,6 +74,14 @@ try {
   await page.getByRole("button", { name: "South" }).press("Enter");
   assert.equal(await page.locator(".entry").count(), 2);
   await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.getByRole("button", { name: "Highest 3" }).click();
+  assert.match(await page.locator(".queued").first().innerText(), /Record 3/);
+  await page.getByLabel("Shortlist measure").selectOption("f1");
+  await page.getByRole("button", { name: "Shortest 3" }).click();
+  assert.match(await page.locator(".queued").first().innerText(), /Record 1/);
+  await page.getByRole("button", { name: "Undo picks" }).click();
+  assert.match(await page.locator(".queued").first().innerText(), /Record 3/);
+  await mobile();
   await mode("Timeline");
   await page.locator(".timeline").waitFor();
   await mobile();

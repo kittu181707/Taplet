@@ -124,3 +124,29 @@ test("presentation tokens are scoped to the current session and cannot start a t
   assert.throws(() => readView("x" + token, "a"));
   assert.throws(() => verify(token, "a"));
 });
+
+test("OpenUI can bind shortlist buttons only to meaningful sortable data", async () => {
+  const data = profile(
+    rows.map((row, i) => ({
+      ...row,
+      fields: {
+        delta: i - 1,
+        postalCode: i + 2,
+        repeated: 7,
+        when: "2026-03-0" + (i + 1),
+      },
+    })),
+  );
+  const rank = instructions(data).find((x) => x.name === "QuickPicks")!;
+  const names = rank.allowedFieldIds.map(
+    (id) => data.fields.find((f) => f.id === id)?.label,
+  );
+  assert.deepEqual(names, ["seconds", "views", "delta", "when"]);
+  const program =
+    'root = Workspace([Filters(), QuickPicks("f3"), Results(), Shortlist()])';
+  const view = await compose("rank", data, null, stub(program));
+  assert.equal(view.program, program);
+  assert.throws(() => validateView(program.replace("f3", "f4"), data, null));
+  assert.throws(() => validateView(program.replace("f3", "f3,f6"), data, null));
+  assert.match(fallback(data).program, /QuickPicks/);
+});

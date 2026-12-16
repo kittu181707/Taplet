@@ -1,64 +1,123 @@
-export function Bonfire() {
+"use client";
+import { useEffect, useRef } from "react";
+
+// Each slice is an oblique glass disc. Sweep the thickness and tilt along
+// a moving spine so the wave stays sharp even on a wide or high-DPI display.
+function paint(ctx: CanvasRenderingContext2D, right: boolean, t: number) {
+  const { sin, cos, PI } = Math;
+  ctx.clearRect(0, 0, 520, 580);
+  const colors = right
+    ? [263, 282, 311, 332, 349, 364, 380, 391]
+    : [222, 227, 245, 261, 281, 305, 332, 354];
+  for (let i = 0; i < 49; i++) {
+    const u = i / 48;
+    const k = u * (colors.length - 1);
+    const low = Math.min(Math.floor(k), colors.length - 2);
+    const h = colors[low] + (colors[low + 1] - colors[low]) * (k - low);
+    const phase = t + u * 4 + (right ? 1.8 : 0);
+    const x = right ? 540 - 11 * i : -20 + 11 * i;
+    const y =
+      290 +
+      (right ? 1 : -1) * Math.cos(u * PI * 1.26 - 0.26) * 75 +
+      16 * sin(phase);
+    const depth = right ? 1 - u : u;
+    const radius = 34 + 116 * (0.5 + 0.5 * cos(PI * u)) + 16 * sin(phase + 0.6);
+    const thickness = radius * (0.28 + 0.09 * sin(phase + u * 2));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(
+      0.14 + 0.36 * sin(3.8 * u - 1 + 0.32 * cos(phase)) + (right ? 0.05 : 0),
+    );
+    ctx.scale(thickness, radius);
+    const g = ctx.createLinearGradient(-0.84, -0.64, 0.81, 0.74);
+    const shift = 24 * sin(depth * 3.6 + t * 0.5);
+    g.addColorStop(0, `hsl(${h - 14} 96% 69% / .56)`);
+    g.addColorStop(0.13, `hsl(${h} 99% 86% / .85)`);
+    g.addColorStop(0.23, `hsl(${h + 5} 96% 76% / .65)`);
+    g.addColorStop(0.46, `hsl(${h + shift} 100% 59% / .6)`);
+    g.addColorStop(0.69, `hsl(${h + 15} 100% 58% / .79)`);
+    g.addColorStop(0.87, `hsl(${h + 32} 100% 79% / .91)`);
+    g.addColorStop(1, `hsl(${h + 50} 100% 87% / .87)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, 2 * PI);
+    ctx.fill();
+    const edge = ctx.createRadialGradient(0.02, 0, 0.57, 0, 0, 1);
+    edge.addColorStop(0, "#fff0");
+    edge.addColorStop(0.58, "#fff2");
+    edge.addColorStop(0.78, "#ffffffa8");
+    edge.addColorStop(0.91, `hsl(${h - 10} 90% 47% / .38)`);
+    edge.addColorStop(1, "#fffb");
+    ctx.fillStyle = edge;
+    ctx.fill();
+    ctx.restore();
+  }
+}
+export function Wave({ active }: { active: boolean }) {
+  const group = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const canvases = Array.from(group.current!.querySelectorAll("canvas"));
+    const contexts = canvases.map((canvas) => {
+      const ctx = canvas.getContext("2d")!;
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      return ctx;
+    });
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0,
+      start = performance.now(),
+      last = -Infinity;
+    function draw(now: number) {
+      if (now - last > 1000 / 25) {
+        last = now;
+        contexts.forEach((ctx, i) =>
+          paint(ctx, i === 1, (now - start) * 0.00065),
+        );
+      }
+      if (!reduced.matches) frame = requestAnimationFrame(draw);
+    }
+    function resume() {
+      cancelAnimationFrame(frame);
+      if (!document.hidden) draw(performance.now());
+    }
+    resume();
+    reduced.addEventListener("change", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      cancelAnimationFrame(frame);
+      reduced.removeEventListener("change", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, []);
   return (
-    <svg
-      className="bonfire"
+    <div
       aria-hidden="true"
-      viewBox="0 0 260 157"
-      fill="none"
+      className={"wave" + (active ? " building" : "")}
+      ref={group}
     >
-      <ellipse cx="131" cy="145" rx="67" ry="6" fill="#211d19" opacity=".09" />
-      <g stroke="#1f1d1a" strokeLinecap="round" strokeLinejoin="round">
-        <path
-          d="M90 132Q62 113 79 76Q79 96 93 93C74 61 119 44 104 15Q136 25 135 52Q155 38 145 4C180 26 186 65 167 82Q188 80 189 55Q211 94 182 130Z"
-          strokeWidth="3.5"
-          fill="#ff5827"
+      <canvas width={1040} height={1160} />
+      <canvas width={1040} height={1160} />
+    </div>
+  );
+}
+
+export function Pulse() {
+  return (
+    <div className="pulse" aria-hidden="true">
+      {Array.from({ length: 17 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            animationDelay: i * -75 + "ms",
+            height: 18 + 52 * Math.sin((Math.PI * i) / 16) + "%",
+            background:
+              "linear-gradient(160deg,#fff7,hsl(" +
+              (225 + i * 9) +
+              " 96% 72%),hsl(" +
+              (254 + i * 9) +
+              " 98% 60%) 73%, #ffe6c4)",
+          }}
         />
-        <path
-          d="M116 102Q83 86 116 53Q111 78 132 79Q152 65 161 42Q174 72 151 101M166 129Q181 100 193 90Q192 112 178 129"
-          fill="#ffcc35"
-          stroke="none"
-        />
-        <path
-          d="M67 59Q51 52 66 35Q63 44 71 48Q76 56 67 59ZM188 34Q183 27 194 19Q200 35 188 34Z"
-          fill="#ff6c21"
-          strokeWidth="2.5"
-        />
-        <g transform="rotate(-12 129 100)">
-          <path
-            d="M87 66L96 72L105 66L114 72L123 66L132 72L141 66L150 72L159 66L168 72L177 66V145L168 140L159 146L150 140L141 146L132 140L123 146L114 140L105 146L96 140L87 146Z"
-            fill="#211f1c"
-            strokeWidth="3"
-          />
-          <path
-            d="M82 61L91 67L100 61L109 67L118 61L127 67L136 61L145 67L154 61L163 67L172 61V140L163 134L154 140L145 134L136 140L127 134L118 140L109 134L100 140L91 134L82 140Z"
-            fill="#fffdf7"
-            strokeWidth="3.6"
-          />
-          <path
-            d="M93 78H111M148 78H161M93 115H161"
-            strokeWidth="2.2"
-            strokeDasharray="3 4"
-          />
-          <path d="M93 123H114M143 123H161" strokeWidth="3" />
-          <path d="M110 88V95M142 88V95" strokeWidth="5.5" />
-          <path d="M118 98Q126 109 134 98" strokeWidth="3.6" />
-          <path d="M97 99H102M150 99H155" stroke="#ff8a61" strokeWidth="5" />
-        </g>
-        <path
-          d="M82 145C70 138 59 123 63 102Q69 119 82 118Q95 129 82 145Z"
-          fill="#ff6522"
-          strokeWidth="3"
-        />
-        <path
-          d="M35 66Q36 81 48 82Q36 84 35 97Q34 84 22 82Q34 81 35 66ZM220 64Q221 77 232 78Q221 79 220 93Q219 79 208 78Q219 77 220 64Z"
-          fill="#ffd441"
-          strokeWidth="2.5"
-        />
-        <path
-          d="M212 112L227 106M210 120L218 122M46 116L36 121M47 126L42 132"
-          strokeWidth="3"
-        />
-      </g>
-    </svg>
+      ))}
+    </div>
   );
 }
