@@ -1,3 +1,4 @@
+import { Search, ArrowUpRight, Check } from "lucide-react";
 import { useState } from "react";
 import { dollars, type Guide } from "@/lib/workspace";
 import { Inputs } from "./library";
@@ -47,10 +48,8 @@ export function GuidedSearch({ flow }: { flow: ReturnType<typeof useFlow> }) {
           Go back
         </button>
       </div>
-      <h2>Choose a tool for this step</h2>
-      <p>
-        Automatic planning is unavailable. Search Monid by source or action.
-      </p>
+      <h2>Choose a tool</h2>
+      <p>OpenUI planning is unavailable. Search Monid by source or action.</p>
       {query !== (task.task ?? flow.goal) && (
         <blockquote>{task.task ?? flow.goal}</blockquote>
       )}
@@ -60,6 +59,7 @@ export function GuidedSearch({ flow }: { flow: ReturnType<typeof useFlow> }) {
           void search();
         }}
       >
+        <Search size={17} aria-hidden="true" />
         <input
           aria-label="Tool search"
           placeholder="Operation or source name"
@@ -104,6 +104,7 @@ export function GuidedSearch({ flow }: { flow: ReturnType<typeof useFlow> }) {
               <b>{dollars(o.price)}</b>
             </span>
             <small>{active ? "Change tool" : o.summary}</small>
+            {active ? <Check size={17} /> : <ArrowUpRight size={17} />}
           </button>
         ))}
       {active && (

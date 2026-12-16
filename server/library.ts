@@ -1,4 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
+import { resolveIcon } from "@/lib/dock-icon";
 import { z } from "zod";
 import { profile, value, validateView } from "@/lib/layout";
 import {
@@ -196,6 +197,7 @@ export async function listApps(
   return shared(dir, (db) => {
     const read =
       db.prepare(`SELECT json_extract(data,'$.ticket.source') AS source,json_extract(data,'$.ticket.input') AS input,
+  json_extract(data,'$.ticket.title') AS title, coalesce(json_extract(data,'$.ticket.icon'), json_extract(data,'$.result.icon')) AS icon,
   json_array_length(data,'$.result.rows') AS count,json_extract(data,'$.result.cost') AS cost,json_extract(data,'$.result.fetchedAt') AS fetchedAt
   FROM runs WHERE owner=? AND id=?`);
     return db
@@ -203,8 +205,14 @@ export async function listApps(
       .all(owner)
       .map((row) => {
         const v: Revision = JSON.parse(String(row.data));
-        const receipts = v.steps.map((s) => {
+        let icon: Summary["icon"];
+        const receipts = v.steps.map((s, i) => {
           const r = read.get(owner, s.id)!;
+          if (i === v.index)
+            icon = resolveIcon(
+              String(r.title ?? v.name),
+              r.icon && JSON.parse(String(r.icon)),
+            );
           return {
             source: String(r.source),
             input: JSON.parse(String(r.input)),
@@ -218,6 +226,7 @@ export async function listApps(
           version: v.version,
           name: v.name,
           savedAt: v.savedAt,
+          icon,
           receipts,
         };
       })

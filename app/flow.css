@@ -63,7 +63,7 @@
 }
 .progress [aria-current] span {
   background: var(--action);
-  color: white;
+  color: var(--on-action);
 }
 .progress div {
   min-width: 0;

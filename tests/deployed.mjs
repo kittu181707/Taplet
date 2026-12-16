@@ -51,7 +51,7 @@ try {
       .first()
       .click();
     await page
-      .locator(".input-fields label")
+      .locator(".session[data-front] .input-fields label")
       .filter({ hasText: /keyword/i })
       .locator("input")
       .fill("commuting");
@@ -69,7 +69,7 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth <= 390),
   );
   await page.getByRole("button", { name: "Compare", exact: true }).click();
-  await page.locator(".comparison").waitFor();
+  await page.locator(".session[data-front] .comparison").waitFor();
   const [file] = await Promise.all([
     page.waitForEvent("download"),
     click("Export CSV"),
@@ -80,15 +80,15 @@ try {
   const saved = await submit("Save to library", "save");
   assert.equal(saved.version, 1);
   await page
-    .locator(".save-info")
+    .locator(".session[data-front] .save-info")
     .getByText("Transport statistics", { exact: false })
     .waitFor();
   await page.reload();
-  await page.locator(".comparison").waitFor();
+  await page.locator(".session[data-front] .comparison").waitFor();
   await click("Start another task");
   await click("Saved apps");
   await submit("Open", "open");
-  await page.locator(".comparison").waitFor();
+  await page.locator(".session[data-front] .comparison").waitFor();
   const other = await browser.newContext();
   const blocked = await other.request.post(url.origin + "/api/workspace", {
     headers: { origin: url.origin },
@@ -102,7 +102,7 @@ try {
   console.log("CSV, save, restore, reopen, and cross-session isolation passed");
   await click("Run again");
   await page
-    .locator(".input-fields label")
+    .locator(".session[data-front] .input-fields label")
     .filter({ hasText: /keyword/i })
     .locator("input")
     .fill("housing vacancy");
@@ -114,7 +114,10 @@ try {
   assert.equal(second.saved.version, 2);
   assert.ok(second.rows.length);
   assert.notEqual(first.rows[0].title, second.rows[0].title);
-  await page.locator(".save-info").getByText(/V2/).waitFor();
+  await page
+    .locator(".session[data-front] .save-info")
+    .getByText(/V2/)
+    .waitFor();
   await page.setViewportSize({ width: 1360, height: 990 });
   if (process.env.CAPTURE_DIR)
     await page.screenshot({

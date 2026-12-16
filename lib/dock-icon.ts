@@ -47,6 +47,12 @@ export function iconProgram(design: unknown) {
   );
 }
 
+export function resolveIcon(title: string, design: unknown): IconDesign {
+  return design && iconSchema.safeParse(design).success
+    ? (design as IconDesign)
+    : offlineIcon(title);
+}
+
 // No new network dependency when the gateway is unavailable or a saved app
 // predates icons. The same title always receives the same OpenUI program.
 export function offlineIcon(title: string): IconDesign {

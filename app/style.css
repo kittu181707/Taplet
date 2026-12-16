@@ -7,12 +7,13 @@
   accent-color: var(--accent);
   --ink: #f5f5f7;
   --muted: #adadb6;
-  --accent: #70baff;
-  --action: #076acd;
+  --accent: #ffc697;
+  --action: #f1f1f3;
+  --on-action: #141416;
   --line: #38383d;
-  --card: #1c1c1e;
-  --soft: #28282b;
-  --tint: #142a42;
+  --card: #18181b;
+  --soft: #242428;
+  --tint: #32251e;
   --hover: #343437;
   --head:
     -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable",
@@ -213,7 +214,7 @@ textarea::placeholder {
   box-shadow:
     inset 0 1px #ffffff28,
     0 3px 6px #10102316;
-  color: white;
+  color: var(--on-action);
   font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -225,7 +226,7 @@ textarea::placeholder {
   transition: transform 0.4s var(--ease);
 }
 .primary:not(:disabled):hover {
-  background: #0879e5;
+  background: white;
   transform: translateY(-2px);
   box-shadow: 0 8px 17px -4px #13112945;
 }
@@ -490,11 +491,11 @@ a:hover,
   border: 1px solid #737378;
 }
 .select.on {
-  background: var(--action);
-  color: white;
+  background: var(--accent);
+  color: var(--on-action);
 }
 .icon.select.on:hover {
-  background: #0779ed;
+  background: #fff;
 }
 .queued {
   font-size: 14px;
@@ -848,5 +849,150 @@ button.help:first-child:hover {
   }
   header .brand {
     font-size: 13px;
+  }
+}
+
+/* Shared across the plan, OpenUI controls, and version dialogs. */
+.session {
+  --app-color: #fc772b;
+  --accent: color-mix(in srgb, var(--app-color) 48%, white);
+  --tint: color-mix(in srgb, var(--app-color) 13%, #131316);
+  --line: #ffffff1b;
+  --surface: linear-gradient(160deg, #222226f7, #121214fa 78%);
+  --rim: inset 0 1px #ffffff0f, 0 22px 62px #0008;
+  --focus: color-mix(in srgb, var(--accent) 32%, transparent);
+  accent-color: var(--accent);
+}
+.session :is(dialog, .panel:not(.loading)) {
+  border: 1px solid #ffffff29;
+  border-radius: 24px;
+  background:
+    radial-gradient(
+      ellipse at 0 0,
+      color-mix(in srgb, var(--app-color) 10%, transparent),
+      transparent 52%
+    ),
+    var(--surface);
+  box-shadow: var(--rim);
+  backdrop-filter: blur(26px);
+}
+dialog[open] {
+  max-height: 88dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+dialog[open]::backdrop {
+  background: #0009;
+  animation: dim-in 0.27s var(--ease);
+}
+@keyframes dim-in {
+  from {
+    opacity: 0;
+  }
+}
+.session
+  :is(
+    input:not([type="checkbox"], [type="range"]),
+    textarea,
+    select
+  ):focus-visible:not(.composer textarea, .rework input) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+.plan-heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+.plan-heading .app-mark {
+  font-size: 55px;
+  animation: unpack 0.56s var(--ease) backwards;
+}
+@keyframes unpack {
+  from {
+    transform: translateY(6px) rotate(-14deg) scale(0.7);
+    opacity: 0;
+  }
+}
+.plan-heading .eyebrow {
+  margin: 0 0 3px;
+  color: var(--muted);
+  font-weight: 520;
+}
+.plan-heading h2 {
+  font-size: clamp(20px, 2vw, 25px);
+  line-height: 1.16;
+  letter-spacing: -0.033em;
+}
+.quote .proposal {
+  background: #0d0d0f8f;
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 4px #0002;
+  margin: 20px 0 0;
+}
+.proposal > .between {
+  align-items: start;
+}
+.proposal > .between > b {
+  font-size: 17px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.proposal p,
+.funding p {
+  font-size: 13px;
+}
+.proposal .inputs:not(:empty) {
+  padding-top: 10px;
+  margin-top: 13px;
+  border-top: 1px dashed #ffffff2b;
+}
+.proposal .inputs > div {
+  align-items: baseline;
+  justify-content: space-between;
+}
+.proposal .inputs small {
+  margin: 0;
+}
+.quote .evidence {
+  margin: 12px 0 18px;
+  border-top: 0;
+}
+.evidence summary {
+  color: var(--muted);
+  font-size: 13px;
+}
+.evidence summary:hover {
+  color: var(--ink);
+}
+.session .primary:not(.launch),
+.session .save-button {
+  box-shadow:
+    inset 0 1px 0 #fff6,
+    0 3px 8px #0003;
+  background: linear-gradient(#fff, #dedee3);
+  color: var(--on-action);
+}
+.session :is(.primary:not(.launch), .save-button):not(:disabled):hover {
+  background: white;
+  box-shadow: 0 4px 16px #ffffff1c;
+}
+@media (max-width: 640px) {
+  .session .quote,
+  .session .guided {
+    padding: 18px;
+  }
+  .quote .proposal {
+    padding: 15px;
+  }
+  .plan-heading .app-mark {
+    font-size: 43px;
+  }
+  .plan-heading {
+    gap: 10px;
+  }
+  .quote > .between > .primary {
+    flex: 1;
   }
 }

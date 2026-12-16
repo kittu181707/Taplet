@@ -64,7 +64,7 @@
   line-height: 1.3;
   letter-spacing: -0.024em;
 }
-.window-title span {
+.window-title small {
   color: #b8b8bf;
   font-size: 12px;
   display: block;
@@ -238,5 +238,325 @@
 @media (prefers-reduced-motion: reduce) {
   .modes[data-ready]::before {
     transition: none;
+  }
+}
+
+/* The launcher icon and the controls share one accent across every OpenUI view. */
+.session .app-window {
+  background: var(--surface);
+  box-shadow: var(--rim);
+  border-color: #ffffff30;
+  border-radius: 22px;
+}
+.session .app-window[data-mode="zoomed"] {
+  border-radius: 0;
+  min-height: calc(100dvh - var(--dock-room));
+}
+.app-window .resulthead {
+  background: linear-gradient(120deg, var(--tint), #1d1d20ef 65%);
+  border-bottom: 1px solid var(--line);
+  box-shadow: inset 0 1px #ffffff0a;
+}
+.window-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: left;
+}
+.window-title .app-mark {
+  font-size: 35px;
+}
+.window-title div {
+  min-width: 0;
+}
+.window-title small {
+  margin: 1px 0 0;
+  line-height: 1.3;
+}
+.window-title h2 {
+  text-wrap: pretty;
+}
+.wide .window-title h2 {
+  font-size: 16px;
+  letter-spacing: -0.03em;
+}
+.app-window .desk {
+  --card: #1b1b1f;
+  --paper: #141417;
+  gap: 10px 14px;
+}
+.app-window .modes {
+  background: #0c0c0f94;
+  border: 1px solid #ffffff12;
+}
+.app-window .modes[data-ready]::before {
+  background: linear-gradient(#45454a, #323237);
+}
+.modes button {
+  color: var(--muted);
+}
+.modes button[aria-pressed="true"] {
+  color: var(--ink);
+}
+.modes button[aria-pressed="true"] svg {
+  color: var(--accent);
+}
+.app-window .rework {
+  background: #0c0c0f88;
+}
+.app-window .rework button:not(:disabled) {
+  color: var(--on-action);
+  background: var(--accent);
+}
+.app-window .rework:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+.app-window .rework:has(+ [role="status"]) {
+  animation: making-view 1s ease-in-out infinite alternate;
+}
+@keyframes making-view {
+  to {
+    box-shadow: 0 0 14px var(--focus);
+    border-color: var(--accent);
+  }
+}
+.app-window .workbench:has(.undos:not(:empty)) .undos {
+  margin-top: 6px;
+  color: var(--accent);
+}
+.app-window .desk aside {
+  background: linear-gradient(150deg, var(--tint), #1b1b1e 45%);
+  border-color: #ffffff1c;
+  box-shadow: inset 0 1px #ffffff0a;
+  padding: 15px;
+}
+.shortlist-items {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.app-window .desk .queued {
+  padding: 10px 0;
+  font-size: 13px;
+  gap: 1px;
+}
+.desk .queued .icon:not(:hover) {
+  color: var(--muted);
+}
+.desk .queued:hover .icon:not(:disabled) {
+  color: white;
+}
+.desk .queued .icon:last-child:hover {
+  color: #ff9095;
+}
+.app-window
+  .desk
+  .filters
+  :is(input, select, button:not([aria-pressed="true"])) {
+  background: #10101285;
+}
+.app-window .desk .facets {
+  padding: 3px 0;
+  gap: 6px;
+}
+.app-window .desk .facets b {
+  font-size: 13px;
+  color: var(--muted);
+}
+.app-window .desk .facets button {
+  font-weight: 550;
+  font-size: 12px;
+}
+.app-window .desk :is(.facets button, .picked)[aria-pressed="true"] {
+  border-color: var(--focus);
+  background: var(--tint);
+  color: var(--accent);
+}
+.app-window .desk .quick-picks {
+  border-radius: 13px;
+}
+.app-window .desk .quick-picks select {
+  color: var(--ink);
+}
+.app-window .desk .quick-picks button:not([aria-pressed="true"]):hover {
+  background: #ffffff19;
+}
+.app-window .desk .bars {
+  background:
+    radial-gradient(ellipse at 100% 0, var(--tint), transparent 72%),
+    var(--card);
+}
+.app-window .bar i {
+  border-radius: 6px;
+  height: 9px;
+}
+.app-window .bar > i {
+  background: #ffffff0b;
+}
+.app-window .bar b {
+  font-weight: 620;
+}
+.app-window .desk .entry {
+  gap: 12px;
+  padding: 14px 0;
+}
+.app-window .desk .entry .fieldTitle {
+  font-size: 14px;
+  line-height: 1.38;
+  font-weight: 620;
+}
+.app-window .desk .entry:focus-within .fieldTitle {
+  color: var(--accent);
+}
+.app-window .desk .pills span {
+  background: #ffffff0a;
+  border: 1px solid #ffffff09;
+}
+.app-window .desk .editor textarea:focus-visible {
+  box-shadow: 0 0 0 3px var(--focus);
+}
+.app-window .desk .comparison tbody tr:hover {
+  background: #ffffff05;
+}
+.app-window .desk .comparison td {
+  font-size: 13px;
+}
+.app-window .bill {
+  border-radius: 10px;
+}
+.wide .run-info {
+  padding-top: 6px;
+}
+.wide .reset {
+  margin: 16px auto;
+}
+.wide .progress {
+  margin-bottom: 12px;
+}
+.session .wide {
+  margin-top: 0;
+  padding-top: 0;
+  padding-bottom: 12px;
+}
+@media (min-width: 811px) {
+  [data-front] .app-window .desk aside {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - var(--dock-room) - 32px);
+    overflow: visible;
+  }
+  [data-front] .app-window[data-mode="zoomed"] .desk aside {
+    max-height: calc(100dvh - var(--dock-room) - 118px);
+  }
+  .shortlist-items {
+    padding-right: 4px;
+  }
+  .desk aside > :not(.shortlist-items) {
+    flex: none;
+  }
+  .session[data-front]:has(.wide) header {
+    padding-block: 12px;
+  }
+  .session .wide {
+    width: min(1150px, 94%);
+  }
+  .session
+    .wide:has([data-step]:not([hidden]) .app-window[data-mode="zoomed"]) {
+    width: 100%;
+  }
+}
+@media (max-width: 810px) {
+  .session[data-front]:has(.wide) header {
+    padding-block: 11px;
+  }
+  .app-window .resulthead {
+    padding: 5px 12px 10px;
+    gap: 4px;
+  }
+  .app-window .resulthead .window-title {
+    justify-content: start;
+    gap: 8px;
+  }
+  .wide .window-title h2 {
+    font-size: 15px;
+  }
+  .app-window .resulthead .subtle {
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+  .app-window .workbench {
+    margin: 0 0 9px;
+  }
+  .app-window .rework {
+    margin-top: 8px;
+    padding: 4px 5px 4px 12px;
+  }
+  .app-window .rework input {
+    font-size: 16px;
+  }
+  .app-window .modes {
+    padding: 3px;
+  }
+  .app-window .modes button {
+    padding-block: 6px;
+  }
+  .app-window .jump {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 9px;
+    font-size: 13px;
+  }
+  .app-window .jump svg {
+    flex: none;
+  }
+  .app-window .desk {
+    gap: 9px;
+  }
+  .app-window .desk .entry {
+    gap: 9px;
+  }
+  .app-window .desk .filters {
+    gap: 5px;
+  }
+  .app-window .filters :is(input, select) {
+    padding-inline: 8px;
+  }
+  .app-window .desk .select {
+    width: 31px;
+    height: 31px;
+  }
+  .app-window .desk .result-list {
+    padding: 0 12px;
+  }
+  .app-window .desk .quick-picks > div {
+    width: 100%;
+  }
+  .app-window .desk .quick-picks button {
+    flex: 1;
+    white-space: nowrap;
+  }
+  .shortlist-items {
+    max-height: 50dvh;
+  }
+  .desk aside {
+    scroll-margin-top: 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-window .desk .queued,
+  .app-window .desk .entry {
+    animation: slide 0.3s var(--ease) backwards;
+  }
+  .app-window .desk :is(.entry, .queued):nth-child(2) {
+    animation-delay: 0.035s;
+  }
+  .app-window .desk :is(.entry, .queued):nth-child(3) {
+    animation-delay: 0.07s;
+  }
+  .app-window .desk :is(.entry, .queued):nth-child(n + 4) {
+    animation-delay: 0.105s;
   }
 }

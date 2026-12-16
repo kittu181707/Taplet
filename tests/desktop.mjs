@@ -14,6 +14,18 @@ try {
   await page.route("**/api/workspace", (route) => {
     const { action, goal, token } = route.request().postDataJSON();
     calls.push(action);
+    if (action === "list")
+      return route.fulfill({
+        json: [
+          {
+            appId: "example",
+            name: "Saved Atlas",
+            savedAt: Date.now(),
+            version: 1,
+            receipts: [],
+          },
+        ],
+      });
     if (action === "plan")
       return route.fulfill({
         json: {
@@ -79,7 +91,12 @@ try {
     );
   }
   await build("Atlas");
-  await click("Minimize window");
+  // Open the library immediately, while the old app is flying into the dock.
+  await click("Start another task");
+  await click("Saved apps");
+  await page.getByRole("button", { name: "Open", exact: true }).waitFor();
+  assert.equal(await page.locator(".session[hidden] dialog[open]").count(), 0);
+  await click("Close saved apps");
   await page.locator(".hero").waitFor();
   await page.getByLabel("Describe your task").fill("Draft");
   assert.equal(
@@ -128,7 +145,7 @@ try {
   await click("Restore Atlas");
   await search.waitFor();
   assert.equal(await search.inputValue(), "Atlas 1");
-  assert.deepEqual(calls, ["plan", "approve", "plan", "approve"]);
+  assert.deepEqual(calls, ["plan", "approve", "list", "plan", "approve"]);
   assert.deepEqual(errors, []);
   console.log(
     "Passed minimize, draft recovery, two independent apps, narrow dock, reduced motion and no additional requests.",

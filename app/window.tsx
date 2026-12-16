@@ -3,10 +3,13 @@
 import { useState, useRef, useId, useEffect, type ReactNode } from "react";
 import { Maximize2, Minimize2, Minus, X, PanelsTopLeft } from "lucide-react";
 
+import { AppMark } from "./art";
+import type { IconDesign } from "@/lib/dock-icon";
 type Mode = "open" | "closed" | "zoomed";
 
 export function AppWindow({
   title,
+  design,
   source,
   count,
   edit,
@@ -14,6 +17,7 @@ export function AppWindow({
   children,
 }: {
   title: string;
+  design: IconDesign;
   source: string;
   count: number;
   edit: () => void;
@@ -102,10 +106,14 @@ export function AppWindow({
             </button>
           </div>
           <div className="window-title" onDoubleClick={toggleZoom}>
-            <h2>{title}</h2>
-            <span>
-              {source} · {count} {count === 1 ? "result" : "results"}
-            </span>
+            <AppMark design={design} />
+            <div>
+              <h2>{title}</h2>
+              <small>
+                {source !== title && source + " · "}
+                {count} {count === 1 ? "result" : "results"}
+              </small>
+            </div>
           </div>
           <button className="subtle" onClick={edit}>
             Edit task

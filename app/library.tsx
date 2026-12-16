@@ -14,6 +14,8 @@ import {
 import { dollars } from "@/lib/workspace";
 import type { Quote, VersionRef, ToolInput, Guide } from "@/lib/workspace";
 import type { Opened, Summary } from "@/lib/library";
+import { AppMark } from "./art";
+import { resolveIcon } from "@/lib/dock-icon";
 import { post, reference, type useFlow } from "./use-flow";
 
 export type Panel = "save" | "list" | "rerun" | null;
@@ -90,6 +92,7 @@ function History({
         return (
           <article key={app.appId}>
             <div className="between">
+              <AppMark design={resolveIcon(app.name, app.icon)} />
               <h3>{app.name}</h3>
               <button
                 className="icon"
@@ -451,7 +454,7 @@ export function Library({
             ) : (
               <span>
                 <Layers size={15} />
-                {result.adapted ? "Adaptive layout" : "Workspace"}
+                {result.adapted ? "Adaptive layout" : "OpenUI workspace"}
               </span>
             )}
             <small>

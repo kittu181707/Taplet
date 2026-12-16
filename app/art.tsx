@@ -7,7 +7,7 @@ import {
 import {
   iconProgram,
   iconSchema,
-  offlineIcon,
+  resolveIcon,
   type IconDesign,
 } from "@/lib/dock-icon";
 import type { DockApp } from "./desktop";
@@ -503,23 +503,28 @@ export const AppIcon = memo(function AppIcon({ design }: { design: unknown }) {
 
 // Legacy and offline sessions keep a stable, title-derived monogram.
 export function TaskIcon({ app }: { app: DockApp }) {
-  if (app.icon && iconSchema.safeParse(app.icon).success)
-    return <AppIcon design={app.icon} />;
-  return <AppIcon design={offlineIcon(app.title)} />;
+  return <AppIcon design={resolveIcon(app.title, app.icon)} />;
 }
 
-export function Activity() {
+export const AppMark = memo(function AppMark({
+  design,
+}: {
+  design: IconDesign;
+}) {
+  return (
+    <span aria-hidden="true" className="app-mark">
+      <AppIcon design={design} />
+    </span>
+  );
+});
+
+export function Activity({ design }: { design?: IconDesign }) {
   return (
     <div className="activity" aria-hidden="true">
-      {Array.from({ length: 12 }, (_, i) => (
-        <i
-          key={i}
-          style={{
-            rotate: i * 30 + "deg",
-            animationDelay: (i - 12) / 12 + "s",
-          }}
-        />
-      ))}
+      <i />
+      <i />
+      <i />
+      {design ? <AppMark design={design} /> : <span className="brand-mark" />}
     </div>
   );
 }

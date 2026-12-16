@@ -610,30 +610,6 @@
 .dock button:not(:disabled):active {
   transform: scale(0.94);
 }
-.activity {
-  position: relative;
-  width: 46px;
-  height: 46px;
-  margin: 0 auto 24px;
-}
-.activity i {
-  position: absolute;
-  left: calc(50% - 2px);
-  width: 4px;
-  height: 25%;
-  background: #eee;
-  border-radius: 3px;
-  transform-origin: 50% 200%;
-  animation: tick 1s steps(12) infinite;
-}
-@keyframes tick {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0.1;
-  }
-}
 @media (max-width: 860px) {
   .dock {
     --tile-size: min(8.4vw, 47px);
@@ -691,9 +667,6 @@
     --zoom: 1 !important;
     --dx: 0% !important;
     --lift: 0% !important;
-  }
-  .activity i:nth-child(even) {
-    opacity: 0.35;
   }
 }
 
@@ -843,5 +816,80 @@ html:has(.dock) {
   }
   .dock[data-running] button::after {
     bottom: -0.15em;
+  }
+}
+
+/* A small stack of app windows assembles around the same mark used by the dock. */
+.app-mark,
+.brand-mark {
+  display: block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  font-size: 38px;
+  --lift: 0%;
+  --zoom: 1;
+}
+.app-mark .tile {
+  transform: none;
+}
+.brand-mark {
+  background: center / contain no-repeat url("/icon.svg");
+}
+.activity {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 30px;
+  perspective: 400px;
+  animation: float-mark 2.3s ease-in-out infinite alternate;
+}
+.activity i {
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #39393d, #141416 70%);
+  border: 1px solid #ffffff38;
+  box-shadow:
+    inset 0 1px #ffffff24,
+    0 6px 14px #0009;
+  transform-origin: 50% 85%;
+  animation: fan 1.8s ease-in-out infinite;
+}
+.activity i:first-child {
+  --fan: -21deg;
+  background: linear-gradient(160deg, var(--accent), #452a21);
+}
+.activity i:nth-child(2) {
+  --fan: 21deg;
+  background: linear-gradient(160deg, #f5f5fa, #797982);
+}
+.activity i:nth-child(3) {
+  animation: none;
+}
+.activity span {
+  position: relative;
+}
+.activity :is(.brand-mark, .app-mark) {
+  font-size: 47px;
+  filter: drop-shadow(0 2px 7px #0006);
+}
+@keyframes fan {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px) rotate(var(--fan));
+  }
+}
+@keyframes float-mark {
+  from {
+    transform: translateY(3px) rotateX(-5deg);
+  }
+  to {
+    transform: translateY(-5px) rotateX(8deg);
   }
 }

@@ -528,7 +528,7 @@ const Results = defineComponent({
       (f) => f.key !== "seconds" && f.key !== "byline",
     );
     return (
-      <div>
+      <div className="result-list">
         {!visible.length && <Empty />}
         {visible.map((row) => (
           <div key={row.id} className="entry">
@@ -690,7 +690,10 @@ const Bars = defineComponent({
               title={r.title}
               aria-label={r.title + " · " + display(r, f) + " " + f.label}
             >
-              <span>{r.title}</span>
+              <span>
+                {selected.includes(r) && <Check aria-hidden size={12} />}{" "}
+                {r.title}
+              </span>
               <i>
                 <i style={{ width: (100 * n) / max + "%" }} />
               </i>
@@ -700,8 +703,7 @@ const Bars = defineComponent({
         </div>
         <small>
           Choose a bar to change your shortlist. {ranked.length} of{" "}
-          {visible.length} records have this measure. Orange marks selected
-          items.
+          {visible.length} records have this measure.
         </small>
       </div>
     );
@@ -855,46 +857,48 @@ const Shortlist = defineComponent({
             Use + to add a result{limit ? " that fits your time budget" : ""}.
           </p>
         )}
-        {selected.map((r, i) => (
-          <div className="queued" key={r.id}>
-            <div>
-              {r.url ? (
-                <a href={r.url} target="_blank" rel="noopener noreferrer">
+        <div className="shortlist-items">
+          {selected.map((r, i) => (
+            <div className="queued" key={r.id}>
+              <div>
+                {r.url ? (
+                  <a href={r.url} target="_blank" rel="noopener noreferrer">
+                    <span>
+                      {i + 1}. {r.title}
+                    </span>
+                  </a>
+                ) : (
                   <span>
                     {i + 1}. {r.title}
                   </span>
-                </a>
-              ) : (
-                <span>
-                  {i + 1}. {r.title}
-                </span>
-              )}
+                )}
+              </div>
+              <button
+                aria-label={"Move item " + (i + 1) + " up"}
+                className="icon"
+                disabled={i === 0}
+                onClick={() => move(i, i - 1)}
+              >
+                <ArrowUp size={15} />
+              </button>
+              <button
+                aria-label={"Move item " + (i + 1) + " down"}
+                className="icon"
+                disabled={i === selected.length - 1}
+                onClick={() => move(i, i + 1)}
+              >
+                <ArrowDown size={15} />
+              </button>
+              <button
+                aria-label={"Drop item " + (i + 1)}
+                className="icon"
+                onClick={() => toggle(r)}
+              >
+                <X size={15} />
+              </button>
             </div>
-            <button
-              aria-label={"Move item " + (i + 1) + " up"}
-              className="icon"
-              disabled={i === 0}
-              onClick={() => move(i, i - 1)}
-            >
-              <ArrowUp size={15} />
-            </button>
-            <button
-              aria-label={"Move item " + (i + 1) + " down"}
-              className="icon"
-              disabled={i === selected.length - 1}
-              onClick={() => move(i, i + 1)}
-            >
-              <ArrowDown size={15} />
-            </button>
-            <button
-              aria-label={"Drop item " + (i + 1)}
-              className="icon"
-              onClick={() => toggle(r)}
-            >
-              <X size={15} />
-            </button>
-          </div>
-        ))}
+          ))}
+        </div>
         <button
           className="primary"
           disabled={!selected.length}
@@ -904,7 +908,7 @@ const Shortlist = defineComponent({
         >
           <Download size={17} /> Export CSV
         </button>
-        <small role="status">{message}</small>
+        {message && <small role="status">{message}</small>}
       </aside>
     );
   },

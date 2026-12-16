@@ -85,6 +85,8 @@ export function useDesktop() {
   const sessions = [...parked, front].sort((a, b) => a.id - b.id);
 
   useLayoutEffect(() => {
+    const pane = document.querySelector<HTMLElement>("[data-front]");
+    if (pane) pane.inert = false;
     const app = incoming.current;
     incoming.current = null;
     switching.current = false;
@@ -133,9 +135,11 @@ export function useDesktop() {
     if (current && frame && icon) {
       const flight = fly(frame, icon, false);
       if (flight) {
-        frame.inert = true;
+        // A modal in a parked session would leave the new desktop inert.
+        // Lock the outgoing session, including its header, until it is hidden.
+        const pane = frame.closest<HTMLElement>("[data-front]")!;
+        pane.inert = true;
         await flight.finished.catch(() => {});
-        frame.inert = false;
       }
     }
     if (!current) draft.current = goal;

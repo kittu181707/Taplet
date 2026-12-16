@@ -7,7 +7,11 @@ export type Receipt = {
   cost: number | null;
   fetchedAt: number;
 };
-export type Summary = VersionRef & { savedAt: number; receipts: Receipt[] };
+export type Summary = VersionRef & {
+  icon?: Quote["icon"];
+  savedAt: number;
+  receipts: Receipt[];
+};
 export type Opened = {
   ref: VersionRef;
   goal: string;

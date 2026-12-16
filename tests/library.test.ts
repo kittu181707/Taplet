@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { offlineIcon } from "../lib/dock-icon";
 import { journal } from "../server/runs";
 import { guest, transaction } from "../server/store";
 import {
@@ -155,6 +156,14 @@ function setup(t: TestContext) {
   };
   return { dir, owner, cookie, ticket, calls, send, process, start };
 }
+test("saved apps without a supplied icon keep the window monogram after renaming", async (t) => {
+  const { dir, owner, ticket, start } = setup(t);
+  delete ticket.icon;
+  await start();
+  const [app] = await listApps(owner, dir);
+  assert.notEqual(app.name, ticket.title);
+  assert.deepEqual(app.icon, offlineIcon(ticket.title));
+});
 test("signed guest, saved results and restored view permissions survive reopening the database", async (t) => {
   const { dir, owner, cookie, ticket, calls, start } = setup(t);
   const ref = await start();
@@ -165,6 +174,7 @@ test("signed guest, saved results and restored view permissions survive reopenin
   assert.deepEqual(await listApps(other, dir), []);
   await assert.rejects(openApp(other, ref, dir));
   await assert.rejects(deleteApp(other, ref, dir));
+  assert.deepEqual((await listApps(owner, dir))[0].icon, ticket.icon);
   const step = (await openApp(owner, ref, dir)).steps[0];
   assert.equal(step.quote.token, "");
   assert.deepEqual(step.quote.icon, ticket.icon);

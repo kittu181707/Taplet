@@ -12,11 +12,11 @@ import {
   Square,
   Search,
   X,
-  Zap,
 } from "lucide-react";
 import { dollars } from "@/lib/workspace";
 import type { Quote, Result } from "@/lib/workspace";
-import { Activity } from "./art";
+import { Activity, AppMark } from "./art";
+import { resolveIcon } from "@/lib/dock-icon";
 import { AppWindow } from "./window";
 import { Desk } from "./desk";
 import { Library, type Panel } from "./library";
@@ -158,12 +158,13 @@ function Session({
     if (index > 0) visit(index - 1);
     else edit();
   }
+  const icon = resolveIcon(quote?.title || goal, quote?.icon ?? result?.icon);
   const current =
     quote || flow.guide
       ? {
           id,
           title: quote?.title || goal,
-          icon: quote?.icon ?? result?.icon,
+          icon,
         }
       : undefined;
   const apps = desktop.parked.map((p) => p.app);
@@ -180,14 +181,12 @@ function Session({
       root
         ?.querySelector<HTMLElement>(".app-window")
         ?.focus({ preventScroll: true });
-      document
-        .querySelector("[data-front]")
-        ?.scrollTo({
-          top: 0,
-          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? "instant"
-            : "smooth",
-        });
+      document.querySelector("[data-front]")?.scrollTo({
+        top: 0,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
       return;
     }
     void desktop.change(current, goal, target, starter);
@@ -205,6 +204,11 @@ function Session({
       className="session"
       hidden={!front}
       data-front={front ? "" : undefined}
+      style={
+        current
+          ? ({ "--app-color": icon.base } as React.CSSProperties)
+          : undefined
+      }
     >
       {front && (
         <header>
@@ -246,7 +250,7 @@ function Session({
         </header>
       )}
       <main className={result ? "wide" : "home"}>
-        <Library flow={flow} panel={panel} setPanel={setPanel} />
+        {front && <Library flow={flow} panel={panel} setPanel={setPanel} />}
         <Progress steps={steps} index={index} visit={visit} />
         {!quote && !busy && !flow.guide && (
           <>
@@ -353,7 +357,7 @@ function Session({
         )}
         {busy && (
           <section className="panel loading" role="status">
-            <Activity />
+            <Activity design={running ? icon : undefined} />
             <h2>
               {busy === "restore"
                 ? "Restoring your work"
@@ -402,11 +406,17 @@ function Session({
           !flow.guide &&
           stage.phase !== "waiting" && (
             <section className="panel quote">
-              <span className="eyebrow">
-                <Zap size={16} />{" "}
-                {stage.phase === "failed" ? "Step interrupted" : "Your plan"}
-              </span>
-              <h2>{quote.title}</h2>
+              <div className="plan-heading">
+                <AppMark design={icon} />
+                <div>
+                  <span className="eyebrow">
+                    {stage.phase === "failed"
+                      ? "Step interrupted"
+                      : "Review your app"}
+                  </span>
+                  <h2>{quote.title}</h2>
+                </div>
+              </div>
 
               {stage.phase === "failed" && index > 0 && (
                 <p>
@@ -423,7 +433,10 @@ function Session({
               <div className="proposal">
                 <div className="between">
                   <strong>
-                    <Search size={16} /> {quote.source}
+                    <Search size={16} />{" "}
+                    {quote.title === quote.source
+                      ? "Monid lookup"
+                      : quote.source}
                   </strong>
                   <b>{dollars(quote.price)}</b>
                 </div>
@@ -509,6 +522,7 @@ function Session({
                 data-step={i + 1}
               >
                 <AppWindow
+                  design={resolveIcon(quote.title, quote.icon ?? result.icon)}
                   title={quote.title}
                   source={quote.source}
                   count={result.rows.length}

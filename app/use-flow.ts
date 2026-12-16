@@ -296,9 +296,11 @@ export function useFlow(
           problem: message,
         });
       } else {
-        if (e instanceof Rejected && e.guided)
+        if (e instanceof Rejected && e.guided) {
           setGuide({ action, row, task, before });
-        setError(message);
+          // The inline guide already explains the provider outage.
+          setError("");
+        } else setError(message);
       }
     } finally {
       if (active.current === controller) {

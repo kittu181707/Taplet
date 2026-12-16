@@ -114,7 +114,7 @@
   outline-offset: 2px;
 }
 .rework button {
-  color: white;
+  color: var(--on-action);
   background: var(--action);
   border-radius: 10px;
   padding: 9px 13px;
@@ -235,6 +235,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.bar span svg {
+  color: var(--accent);
+  vertical-align: -1px;
+}
 .bar i {
   display: block;
   border-radius: 0 12px 12px 0;
@@ -245,7 +249,11 @@
   background: #888892;
 }
 .bar[aria-pressed="true"] i i {
-  background: linear-gradient(100deg, #0776f1, #50bcff);
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--accent) 57%, var(--app-color)),
+    var(--accent)
+  );
 }
 .bar b {
   text-align: right;
@@ -474,8 +482,8 @@
   padding: 9px 12px;
   border-radius: 18px;
   justify-content: space-between;
-  background: linear-gradient(110deg, #112437, #181e27);
-  border: 1px solid #27415a;
+  background: linear-gradient(110deg, var(--tint), #19191c);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
   font-size: 13px;
   font-weight: 570;
 }
@@ -497,7 +505,7 @@
   font-weight: 700;
 }
 .quick-picks button {
-  background: #313841;
+  background: #ffffff0b;
   padding: 7px 12px;
   border: 1px solid #ffffff24;
   border-radius: 34px;
@@ -505,8 +513,8 @@
   gap: 5px;
 }
 .quick-picks button[aria-pressed="true"] {
-  color: white;
-  background: var(--action);
+  color: var(--on-action);
+  background: var(--accent);
 }
 .quick-picks button:not(:disabled):hover {
   box-shadow: 0 4px 10px #0004;
@@ -523,7 +531,7 @@
   border-radius: 50%;
 }
 .desk .select.on {
-  background: var(--action);
+  background: var(--accent);
   border-color: transparent;
 }
 .desk .select.on svg {
