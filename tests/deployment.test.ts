@@ -7,7 +7,7 @@ test("conditional writes keep the stored digest on compressed responses", () => 
   assert.throws(() => writeTag(""));
 });
 import { transaction, guest } from "../server/store";
-import { judgePass, hasAccess, trustedOrigin } from "../server/access";
+import { trustedOrigin } from "../server/access";
 
 test("separate workers retry a colliding snapshot write without losing a transaction", async () => {
   let value: Buffer | undefined;
@@ -52,7 +52,7 @@ test("separate workers retry a colliding snapshot write without losing a transac
   assert.equal(await read(), 2);
   assert.equal(version, 2);
 });
-test("deployment credentials bind judge access, origin and guest sessions without local state", (t) => {
+test("deployment verifies origins and isolates guest sessions without local state", (t) => {
   const env = {
     VERCEL_ENV: "production",
     VERCEL_PROJECT_PRODUCTION_URL: "live.example",
@@ -74,11 +74,6 @@ test("deployment credentials bind judge access, origin and guest sessions withou
   assert.ok(!trustedOrigin("live.example", "http://live.example"));
   const user = guest();
   assert.equal(guest(user.cookie).owner, user.owner);
-  assert.ok(!hasAccess(user.cookie));
-  assert.ok(!hasAccess());
-  const pass = judgePass();
-  assert.ok(hasAccess(pass));
-  assert.ok(!hasAccess(pass + "x"));
-  process.env.VERCEL_ENV = "preview";
-  assert.ok(!hasAccess(pass));
+  assert.notEqual(guest().owner, user.owner);
+  assert.notEqual(guest(user.cookie + "x").owner, user.owner);
 });

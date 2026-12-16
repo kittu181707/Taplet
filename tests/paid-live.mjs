@@ -1,4 +1,4 @@
-// Opt-in only. One chargeable public forecast from a local preview.
+// Opt-in only. One chargeable forecast from a fresh, ordinary browser.
 // Set MONID_TEST_CHARGE to the approved dollar amount before running.
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
@@ -8,7 +8,10 @@ assert.ok(
   approved > 0,
   "A positive live test charge must be explicitly configured.",
 );
-const url = "http://127.0.0.1:" + Number(process.env.PORT || 3000);
+const url = process.env.LIVE_URL
+  ? new URL(process.env.LIVE_URL).origin
+  : "http://127.0.0.1:" + Number(process.env.PORT || 3000);
+if (process.env.LIVE_URL) assert.ok(url.startsWith("https://"));
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || "msedge",
   headless: true,
@@ -26,7 +29,7 @@ async function submit(name, action) {
     click(name),
   ]);
   const data = await res.json();
-  if (!res.ok()) throw Error(data.error);
+  if (!res.ok() && !data.guided) throw Error(data.error);
   return data;
 }
 const capture = async (name) => {
@@ -43,12 +46,36 @@ try {
     .fill(
       "Get a 3-day daily weather forecast for Lisbon, Portugal from Open-Meteo. Compare daily maximum and minimum temperatures and rain chances.",
     );
-  const quote = await submit("Build my app", "plan");
+  let quote = await submit("Build my app", "plan");
+  if (quote.guided) {
+    console.log("Using guided search in a fresh session.");
+    await page
+      .getByLabel("Tool search")
+      .fill("Open-Meteo daily weather forecast");
+    const guide = await submit("Find tools", "guide");
+    const index = guide.options.findIndex(
+      (o) => o.name === "Get Weather Forecast" && o.price === approved,
+    );
+    assert.ok(
+      index >= 0,
+      "The approved tool and price must still be available.",
+    );
+    await page.locator(".option").nth(index).click();
+    const field = (name) =>
+      page
+        .locator(".input-fields label")
+        .filter({ hasText: name })
+        .locator("input");
+    await field(/place/i).fill("Lisbon");
+    await field(/days/i).fill("3");
+    quote = await submit("Review fresh quote", "plan");
+  }
   console.log("Discovered", quote.source, quote.price, quote.input);
   assert.equal(quote.provider, "crawl4ai");
   assert.equal(quote.endpoint, "/open-meteo/forecast");
   assert.equal(quote.price, approved);
   assert.ok(quote.token);
+  assert.ok(quote.funding.available >= approved);
   assert.match(quote.input.body.place, /Lisbon/i);
   await page.locator(".quote .funding").waitFor();
   await capture("quote");
@@ -102,7 +129,7 @@ try {
     (await page.locator(".bill").innerText()).includes(String(approved)),
   );
   console.log(
-    "Passed verified price, approval, debit, mobile receipt and restore",
+    "Passed public price, approval, debit, mobile receipt and restore",
   );
 } finally {
   await browser.close();
