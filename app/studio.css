@@ -1,0 +1,216 @@
+.studio {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  text-align: left;
+  margin-top: 18px;
+}
+.studio fieldset {
+  display: block;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.studio .studio-controls,
+.studio .studio-field,
+.studio .outputs,
+.studio .asset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.studio .studio-controls {
+  gap: 18px;
+}
+.studio .studio-field {
+  gap: 7px;
+}
+.studio-field strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.studio-field strong span,
+.studio .change-input,
+.guided .change-input {
+  color: var(--accent);
+}
+.studio small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.studio :is(input:not([type="range"]), textarea, select) {
+  color: var(--ink);
+  background: #09090b88;
+  border-radius: 11px;
+  padding: 10px 12px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #ffffff24;
+  font: inherit;
+  font-size: 14px;
+}
+.studio textarea {
+  resize: vertical;
+  line-height: 1.55;
+}
+.studio summary,
+.change-input,
+.studio button,
+.studio a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 13px;
+}
+.studio :is(details, summary) {
+  width: 100%;
+}
+.studio summary {
+  cursor: pointer;
+  background: #ffffff08;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px;
+  color: var(--muted);
+}
+.studio details[open] > * + * {
+  margin-top: 14px;
+}
+.studio .file-box {
+  border: 1px dashed var(--focus);
+  background: radial-gradient(ellipse at 50% 0, var(--tint), #0003);
+  border-radius: 17px;
+  display: grid;
+  gap: 8px;
+  padding: 13px;
+  min-width: 0;
+}
+.studio .file-drop {
+  width: 100%;
+  flex-direction: column;
+  min-height: 108px;
+  border-radius: 11px;
+  font-weight: 600;
+}
+.studio .file-drop small {
+  font-weight: 400;
+}
+.studio .file-drop:hover,
+.studio summary:hover {
+  background: #ffffff0c;
+}
+.studio .file-row,
+.studio-pills,
+.studio-quantity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.studio .file-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  font-size: 14px;
+}
+.studio .studio-quantity input[type="range"] {
+  flex: 1;
+  min-width: 70px;
+}
+.studio .studio-quantity input + input {
+  max-width: 115px;
+}
+.studio .file-row button,
+.studio-pills button {
+  background: #ffffff0a;
+  border: 1px solid #ffffff12;
+  border-radius: 11px;
+  min-height: 35px;
+  padding: 6px 11px;
+}
+.studio .studio-pills button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: var(--focus);
+}
+.studio .change-input,
+.guided .change-input {
+  margin: 6px auto 0;
+  font-size: 12px;
+}
+.studio audio,
+.studio video,
+.studio img {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-height: 48vh;
+  object-fit: contain;
+  border-radius: 14px;
+}
+.studio audio {
+  height: 43px;
+}
+.studio-results {
+  max-width: 750px;
+  margin: 20px auto 28px;
+}
+.studio .asset {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px;
+  background: var(--surface);
+}
+.studio .asset a {
+  justify-self: end;
+  text-decoration: none;
+  min-height: 38px;
+}
+.studio .file-row {
+  justify-content: space-between;
+}
+.studio .asset > svg {
+  margin: 20px auto;
+  color: var(--accent);
+}
+.studio .primary {
+  margin: 0;
+}
+.studio [role="alert"] {
+  color: #ffae9e;
+}
+@media (max-width: 640px) {
+  .studio :is(input:not([type="range"]), textarea, select) {
+    font-size: 16px;
+  }
+  .studio .asset {
+    padding: 12px;
+  }
+  .studio .asset a {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studio .asset,
+  .studio .studio-field {
+    animation: slide 0.35s var(--ease) backwards;
+  }
+  .studio .studio-field:nth-child(2) {
+    animation-delay: 0.045s;
+  }
+  .studio .studio-field:nth-child(3) {
+    animation-delay: 0.09s;
+  }
+}
+/* The development inspector floats over the last app on narrow docks. */
+@media (max-width: 640px) {
+  [data-openui-devtools-root] {
+    display: none;
+  }
+}

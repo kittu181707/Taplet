@@ -1,3 +1,4 @@
+import { providerInput } from "./studio";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -262,7 +263,7 @@ export async function paidStep(p: Paid): Promise<Artifact> {
             provider: ticket.provider,
             endpoint: ticket.endpoint,
             maxCost: ticket.price,
-            input: ticket.input,
+            input: providerInput(ticket.input, ticket.studio),
           },
           id,
         );

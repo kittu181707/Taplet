@@ -4,6 +4,7 @@ import {
   type Quote,
   type Result,
   type Selection,
+  type Guide,
 } from "@/lib/workspace";
 import type { Opened } from "@/lib/library";
 import type { VersionRef, DeskState } from "@/lib/workspace";
@@ -73,6 +74,8 @@ export function useFlow(
     row?: string;
     task?: string;
     before: number;
+    tools?: Guide;
+    query?: string;
   }>();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -241,7 +244,7 @@ export function useFlow(
     window.scrollTo(0, 0);
     try {
       if (action === "plan" || action === "next") {
-        const planned = await post<Quote>(
+        const planned = await post<Quote | { tools: Guide; query: string }>(
           action === "plan"
             ? { action, goal, budget, selection }
             : {
@@ -256,6 +259,17 @@ export function useFlow(
           signal,
         );
         if (signal.aborted) return;
+        if ("tools" in planned) {
+          setGuide({
+            action,
+            before,
+            row,
+            task,
+            tools: planned.tools,
+            query: planned.query,
+          });
+          return;
+        }
         setGuide(undefined);
         setSteps((prev) => [
           ...prev.slice(0, before),

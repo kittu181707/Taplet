@@ -1,0 +1,130 @@
+// Exercise the production renderer with a schema created only in this test.
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  channel: process.env.BROWSER_CHANNEL || "msedge",
+});
+try {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  p.setDefaultTimeout(9000);
+  const failures = [];
+  p.on("pageerror", (e) => failures.push(e.message));
+  p.on("console", (m) => {
+    if (m.type() === "error" && m.text().includes("[openui]"))
+      failures.push(m.text().slice(0, 160));
+  });
+  const requests = [];
+  const studio = {
+    provider: "generic",
+    endpoint: "/transform",
+    program:
+      'root = Controls([Attachment("0"), Entry("1"), Quantity("2"), Choices("3")])',
+    rate: "$0.20 / minute",
+    metered: true,
+    fields: [
+      { key: "file_url", file: "document", kind: "string", section: "body" },
+      { key: "prompt", kind: "string", section: "body" },
+      { key: "count", kind: "integer", section: "body", min: 1, max: 20 },
+      { key: "watermark", kind: "boolean", section: "body", optional: true },
+    ],
+  };
+  const option = {
+    key: "1".repeat(64),
+    name: "New Tool",
+    price: 0.2,
+    studio,
+    parameters: [],
+    summary: "Process your file",
+  };
+  const output = {
+    rows: [],
+    assets: [
+      { kind: "audio", url: "https://media.example.org/sample.mp3" },
+      { kind: "text", text: "New text" },
+      { kind: "document", url: "https://media.example.org/download.pdf" },
+      { kind: "image", url: "https://media.example.org/output.jpg" },
+      { kind: "video", url: "https://media.example.org/output.mp4" },
+    ],
+    program: "root = Outputs([])",
+    cost: 0.2,
+    minutes: null,
+    fetchedAt: Date.now(),
+  };
+  await p.route("https://media.example.org/**", (r) => r.abort());
+  await p.route("**/api/*", async (r) => {
+    if (r.request().url().endsWith("/upload")) {
+      requests.push("upload");
+      return r.fulfill({ json: { url: "https://sfs.monid.ai/fixture.pdf" } });
+    }
+    const d = r.request().postDataJSON();
+    requests.push(d.action);
+    if (d.action === "approve") return r.fulfill({ json: output });
+    if (!d.selection)
+      return r.fulfill({
+        json: { tools: { options: [option] }, query: "new operation" },
+      });
+    assert.deepEqual(d.selection.input.body, {
+      file_url: "https://sfs.monid.ai/fixture.pdf",
+      prompt: "Hello",
+      count: 4,
+      watermark: true,
+    });
+    return r.fulfill({
+      json: {
+        studio,
+        step: 1,
+        price: 0.2,
+        input: d.selection.input,
+        provider: "generic",
+        source: option.name,
+        title: option.name,
+        token: "test",
+        rejected: [],
+        attempts: [],
+        id: "id",
+      },
+    });
+  });
+  const click = (name) => p.getByRole("button", { name, exact: true }).click();
+  await p.goto("http://127.0.0.1:" + (process.env.PORT || 3000), {
+    timeout: 60000,
+  });
+  await p.getByLabel("Describe your task").fill("new operation");
+  await click("Build my app");
+  await p
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "example.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("fixture"),
+    });
+  await p.getByLabel("Prompt", { exact: true }).fill("Hello");
+  await p.getByLabel("Count", { exact: true }).fill("4");
+  await p.locator(".studio summary").click();
+  await click("On");
+  assert.deepEqual(requests, ["plan"]);
+  await click("Review fresh quote");
+  await p.locator(".quote").waitFor();
+  assert.deepEqual(requests, ["plan", "upload", "plan"]);
+  await click("Approve $0.20 & run");
+  await p.getByLabel("Editable result").fill("Changed text");
+  await p.locator(".asset video").waitFor();
+  assert.equal(await p.locator(".asset").count(), 5);
+  assert.equal(await p.locator(".asset audio").count(), 1);
+  assert.deepEqual(requests, ["plan", "upload", "plan", "approve"]);
+  await click("Minimize window");
+  await click("Restore New Tool");
+  assert.equal(
+    await p.getByLabel("Editable result").inputValue(),
+    "Changed text",
+  );
+  assert.ok(
+    await p.evaluate(() => document.documentElement.scrollWidth <= 390),
+  );
+  assert.deepEqual(failures, []);
+  console.log(
+    "Passed schema-generated OpenUI controls, deferred upload, approval, mixed outputs and dock restoration.",
+  );
+} finally {
+  await browser.close();
+}

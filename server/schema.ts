@@ -108,7 +108,7 @@ export function publicScope(label: string, description = "") {
     )
   );
 }
-const unsafeKey =
+export const unsafeKey =
   /^(__proto__|prototype|constructor)$|password|authorization|api[_-]?key|credential|access[_-]?token|cookie|secret|webhook/i;
 export function checkData(value: unknown, depth = 0): void {
   if (depth > 8) throw new Problem("The proposed input is too deeply nested.");
@@ -149,7 +149,7 @@ export function checkData(value: unknown, depth = 0): void {
   }
 }
 
-export function validateInput(d: Detail, input: ToolInput) {
+export function validateInput(d: Pick<Detail, "input">, input: ToolInput) {
   checkData(input);
   if (JSON.stringify(input).length > 2800)
     throw new Problem("Please shorten the proposed inputs.");
@@ -204,6 +204,14 @@ export function validateInput(d: Detail, input: ToolInput) {
           validateFormats: true,
         }),
       );
+      // Provider file annotations describe media constraints, not JSON types.
+      // They are also checked when the uploaded metadata is available.
+      ajv.addVocabulary([
+        "maxDurationSeconds",
+        "maxSizeBytes",
+        "allowedMimeTypes",
+        "maxFileSizeBytes",
+      ]);
       const valid = ajv.compile(definition);
       if (!valid(data)) {
         const error = valid.errors?.[0];

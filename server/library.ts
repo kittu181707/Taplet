@@ -1,4 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
+import { refreshStudio } from "./studio";
 import { resolveIcon } from "@/lib/dock-icon";
 import { z } from "zod";
 import { profile, value, validateView } from "@/lib/layout";
@@ -10,7 +11,13 @@ import {
 } from "@/lib/workspace";
 import type { Opened, Summary } from "@/lib/library";
 import { Problem } from "./contracts";
-import { inspectAgain, sign, type Ticket, type Transport } from "./engine";
+import {
+  monid,
+  inspectAgain,
+  sign,
+  type Ticket,
+  type Transport,
+} from "./engine";
 import { issueView } from "./views";
 import { checkData, values } from "./schema";
 import {
@@ -351,7 +358,11 @@ export async function rerun(
   });
   // Reinspect the original capability. Never trust a browser-supplied provider,
   // schema, amount, binding, or old approval.
-  const current = await inspectAgain({ ...first, input }, send);
+  const studioPrice = first.studio
+    ? await refreshStudio({ ...first, input }, send ?? monid, true)
+    : undefined;
+  const current =
+    studioPrice ?? (await inspectAgain({ ...first, input }, send));
   const changed = JSON.stringify(input) !== JSON.stringify(first.input);
   const operation = changed
     ? "Display the new " +
@@ -362,6 +373,7 @@ export async function rerun(
     owner,
     {
       ...first,
+      ...studioPrice,
       library: { appId: ref.appId, base, from: ref.version },
       id: randomUUID(),
       input,

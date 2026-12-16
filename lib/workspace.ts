@@ -13,10 +13,16 @@ export type Row = {
 export type ToolInput = Partial<
   Record<"body" | "pathParams" | "queryParams", Record<string, unknown>>
 >;
-export type Selection = { query: string; key: string; input: ToolInput };
+export type Selection = {
+  studio?: { provider: string; endpoint: string };
+  query: string;
+  key: string;
+  input: ToolInput;
+};
 export type Guide = {
   options: {
     key: string;
+    studio?: import("./studio").Studio;
     name: string;
     summary: string;
     price: number;
@@ -51,6 +57,8 @@ export type ParamHint = {
   max?: number;
 };
 export type Quote = {
+  studio?: import("./studio").Studio;
+  basis?: string;
   icon?: import("./dock-icon").IconDesign;
   funding?: { available?: number; unavailable?: string };
   parameters?: ParamHint[];
@@ -78,6 +86,7 @@ export type Quote = {
 };
 
 export type Artifact = {
+  assets?: import("./studio").Asset[];
   rows: Row[];
   cost: number | null;
   receiptId?: string;

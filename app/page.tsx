@@ -1,4 +1,6 @@
 "use client";
+import { StudioResults } from "./studio";
+import { isTemporary } from "@/lib/studio";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   Bookmark,
@@ -52,7 +54,11 @@ function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
         </dd>
         <dt>Tool input</dt>
         <dd>
-          <code>{JSON.stringify(quote.input)}</code>
+          <code>
+            {JSON.stringify(quote.input, (_k, v) =>
+              isTemporary(v) ? "Temporary upload" : v,
+            )}
+          </code>
         </dd>
         {quote.rejected.length > 0 && (
           <>
@@ -65,7 +71,15 @@ function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
           </>
         )}
         <dt>Monid price</dt>
-        <dd>{dollars(quote.price)} per call</dd>
+        <dd>{quote.basis ?? dollars(quote.price) + " per call"}</dd>
+        {quote.studio && (
+          <>
+            <dt>OpenUI controls</dt>
+            <dd>
+              <code>{quote.studio.program}</code>
+            </dd>
+          </>
+        )}
         {result && (
           <>
             <dt>Monid charge</dt>
@@ -434,16 +448,29 @@ function Session({
                 <div className="between">
                   <strong>
                     <Search size={16} />{" "}
-                    {quote.title === quote.source
-                      ? "Monid lookup"
-                      : quote.source}
+                    {quote.studio
+                      ? quote.studio.provider
+                      : quote.title === quote.source
+                        ? "Monid lookup"
+                        : quote.source}
                   </strong>
-                  <b>{dollars(quote.price)}</b>
+                  <b>
+                    {quote.studio?.metered ? "Est. " : ""}
+                    {dollars(quote.price)}
+                  </b>
                 </div>
                 <p>
                   {quote.token ? "Send to" : "Proposed inputs for"}{" "}
                   {quote.provider} via Monid
                 </p>
+                {quote.basis && (
+                  <p>
+                    {quote.basis}
+                    {quote.studio?.metered
+                      ? " · Actual cost depends on provider usage."
+                      : ""}
+                  </p>
+                )}
                 <div className="inputs">
                   {Object.entries(quote.input).flatMap(([section, params]) =>
                     Object.entries(params).map(([key, v]) => (
@@ -453,7 +480,13 @@ function Session({
                             .replace(/([a-z])([A-Z])/g, "$1 $2")
                             .replace(/[._-]/g, " ")}
                         </small>
-                        <b>{typeof v === "string" ? v : JSON.stringify(v)}</b>
+                        <b>
+                          {isTemporary(v)
+                            ? "Temporary upload"
+                            : typeof v === "string"
+                              ? v
+                              : JSON.stringify(v)}
+                        </b>
                       </div>
                     )),
                   )}
@@ -489,7 +522,7 @@ function Session({
                 </button>
                 {stage.phase === "failed" ? (
                   <button className="primary" onClick={flow.replan}>
-                    Replan step
+                    {quote.studio ? "Change inputs" : "Replan step"}
                   </button>
                 ) : quote.token ? (
                   <button className="primary" onClick={submit}>
@@ -525,7 +558,7 @@ function Session({
                   design={resolveIcon(quote.title, quote.icon ?? result.icon)}
                   title={quote.title}
                   source={quote.source}
-                  count={result.rows.length}
+                  count={result.assets?.length ?? result.rows.length}
                   edit={() => edit()}
                   minimize={() => switchApp()}
                 >
@@ -563,7 +596,9 @@ function Session({
                     </div>
                   )}
                   {result.notice && <p className="notice">{result.notice}</p>}
-                  {result.rows.length > 0 ? (
+                  {result.assets?.length ? (
+                    <StudioResults result={result} quote={quote} />
+                  ) : result.rows.length > 0 ? (
                     <Desk
                       prioritizeNext={!!quote.remaining || !!steps[i + 1]}
                       capture={(fn) => {
@@ -649,8 +684,9 @@ function Session({
         </p>
         <h3>02 &nbsp; Check the price</h3>
         <p>
-          Review the inputs and approve each Monid lookup. Paid runs use the
-          shared wallet.
+          Review inputs before each run. Paid tools use the shared Monid wallet.
+          Uploads are staged for an hour when you request a quote. Download
+          generated files before provider links expire.
         </p>
         <h3>03 &nbsp; Make it yours</h3>
         <p>

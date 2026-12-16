@@ -4,6 +4,8 @@ import {
   timingSafeEqual,
   createHash,
 } from "node:crypto";
+import { assets } from "./assets";
+import { refreshStudio, studioTicket, providerInput } from "./studio";
 import { inference, GatewayUnavailable, throttled } from "./gateway";
 import { publicOffer, supplements } from "./offers";
 import { reported } from "./money";
@@ -252,7 +254,9 @@ export async function candidates(
   // Prefer free matches without imposing a separate app spending allowance.
   const ranked = items.filter((c) => {
     const p = price.safeParse(c.price).data;
-    if (c.metrics?.status === "outage")
+    if (c.provider === "sfs")
+      rejected.push(c.displayName + " — workspace storage");
+    else if (c.metrics?.status === "outage")
       rejected.push(c.displayName + " — provider outage");
     else if (
       !publicOffer(c) &&
@@ -590,6 +594,12 @@ export async function plan(
   library?: Ticket["library"],
   selection?: Selection,
 ): Promise<Quote> {
+  if (selection?.studio) {
+    if (parent) throw new Problem("Open this tool as a separate app.");
+    const ticket = await studioTicket(goal, selection, budget, monid);
+    const { schema, goal: task, ...quote } = ticket;
+    return { ...quote, token: sign(ticket, session) };
+  }
   const { quote, schema } = await discover(
     goal,
     budget,
@@ -610,11 +620,13 @@ export class Pending extends Error {
   }
 }
 function allowed(d: Detail, label: string) {
+  if (d.provider === "sfs") return false;
   if (publicOffer(d))
     return d.price.amount.value === 0 && !!d.tags?.includes("free");
   return publicScope(label, d.summary || d.description);
 }
 export async function inspectAgain(ticket: Ticket, send: Transport = monid) {
+  if (ticket.studio) return refreshStudio(ticket, send);
   const t = identity(ticket);
   const current = detail.safeParse(await send("inspect", t)).data;
   if (
@@ -641,7 +653,7 @@ export async function execute(
   const t = identity(ticket);
   const raw = await send(
     "run",
-    { ...t, maxCost: 0, input: ticket.input },
+    { ...t, maxCost: 0, input: providerInput(ticket.input, ticket.studio) },
     ticket.id,
   );
   return decode(raw, ticket);
@@ -659,7 +671,18 @@ export function decode(
       provider: z.string().optional(),
       endpoint: z.string().optional(),
       providerResponse: z
-        .object({ httpStatus: z.number().optional() })
+        .object({
+          httpStatus: z.number().optional(),
+          error: z
+            .object({
+              detail: z.object({
+                type: z.literal("validation_error"),
+                message: z.string().max(240),
+              }),
+            })
+            .optional()
+            .catch(undefined),
+        })
         .nullish(),
       output: z.unknown().optional(),
       billing: z.unknown().optional(),
@@ -689,12 +712,20 @@ export function decode(
   if (
     result.providerResponse?.httpStatus &&
     result.providerResponse.httpStatus >= 400
-  )
+  ) {
+    const reason = result.providerResponse.error?.detail.message;
+    if (
+      ticket.studio &&
+      reason &&
+      !/https?:|@|token|credential|secret|bearer|[a-z0-9_]{28}/i.test(reason)
+    )
+      throw new Terminal("Check your input. " + reason);
     throw new Terminal(
       "The source could not return a result (HTTP " +
         result.providerResponse.httpStatus +
         "). Try a different input or source.",
     );
+  }
   if (result.status === "BLOCKED")
     throw new Terminal("Monid blocked this run. Check the workspace limits.");
   if (result.status !== "COMPLETED")
@@ -707,6 +738,16 @@ export function decode(
     throw new Problem(
       "This result was empty or too large. Try a narrower request.",
     );
+  const files = ticket.studio ? assets(result.output) : [];
+  if (files.length) {
+    return {
+      rows: [],
+      assets: files,
+      receiptId: result.runId,
+      cost: actual === null ? null : actual / 1e6,
+      fetchedAt: Date.now(),
+    };
+  }
   const { rows, notice } = project(JSON.parse(sourceJSON));
   return {
     rows,

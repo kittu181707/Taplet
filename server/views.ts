@@ -1,3 +1,4 @@
+import { resultSurface } from "@/lib/studio";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { iconSchema } from "@/lib/dock-icon";
 import { designPrompt } from "./icon-design";
@@ -136,6 +137,15 @@ export async function present(
   session: string,
   needsIcon = true,
 ): Promise<Result> {
+  if (artifact.assets?.length)
+    return {
+      ...artifact,
+      program: resultSurface(artifact.assets),
+      viewToken: "",
+      minutes: null,
+      adapted: false,
+      repaired: false,
+    };
   const p = profile(artifact.rows);
   if (!p.count) return { ...artifact, ...fallback(p), viewToken: "" };
   const view = await compose(goal, p, minutes, model, undefined, needsIcon);

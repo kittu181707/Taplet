@@ -1,3 +1,5 @@
+import { StudioForm } from "./studio";
+import { isTemporary } from "@/lib/studio";
 import { useEffect, useRef, useState } from "react";
 import {
   Bookmark,
@@ -48,7 +50,11 @@ function Version({ v, onOpen }: { v: Summary; onOpen: () => void }) {
               <div key={section + "." + key}>
                 <small>{label(key)}</small>
                 <span>
-                  {typeof value === "string" ? value : JSON.stringify(value)}
+                  {isTemporary(value)
+                    ? "Temporary upload"
+                    : typeof value === "string"
+                      ? value
+                      : JSON.stringify(value)}
                 </span>
               </div>
             ))}
@@ -454,7 +460,9 @@ export function Library({
             ) : (
               <span>
                 <Layers size={15} />
-                {result.adapted ? "Adaptive layout" : "OpenUI workspace"}
+                {result.adapted && !result.assets
+                  ? "Adaptive layout"
+                  : "OpenUI workspace"}
               </span>
             )}
             <small>
@@ -485,6 +493,12 @@ export function Library({
         className="library"
         aria-labelledby="library-title"
         ref={dialog}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && !pending) {
+            event.preventDefault();
+            setPanel(null);
+          }
+        }}
         onCancel={(e) => {
           e.preventDefault();
           if (!pending) setPanel(null);
@@ -566,9 +580,18 @@ export function Library({
             <>
               <p>
                 Edit the inputs for <b>{first.source}</b>. Each successful run
-                saves a fresh version. Choose a new record for later steps.
+                saves a fresh version.{" "}
+                {steps.length > 1 && "Choose a new record for later steps."}
               </p>
-              <Inputs quote={first} onReview={review} />
+              {first.studio ? (
+                <StudioForm
+                  studio={first.studio}
+                  input={first.input}
+                  onReview={review}
+                />
+              ) : (
+                <Inputs quote={first} onReview={review} />
+              )}
             </>
           )}
         </fieldset>

@@ -12,7 +12,9 @@ import {
   rerun,
 } from "@/server/library";
 import { z } from "zod";
-import { plan, verify, guide } from "@/server/engine";
+import { assets } from "@/server/assets";
+import { findStudios } from "@/server/studio";
+import { plan, verify, guide, monid } from "@/server/engine";
 import { values } from "@/server/schema";
 import { GatewayUnavailable, RateLimited } from "@/server/gateway";
 import { runs, continueFrom, PollInterrupted } from "@/server/runs";
@@ -29,7 +31,17 @@ const budget = z
   .transform((mode) => (mode === "free" ? 0 : Infinity));
 const query = z.string().trim().min(2).max(120);
 const selection = z
-  .object({ query, key: z.string().regex(/^[a-f0-9]{64}$/), input: values })
+  .object({
+    query,
+    studio: z
+      .object({
+        provider: z.string().min(1).max(200),
+        endpoint: z.string().min(1).max(200),
+      })
+      .optional(),
+    key: z.string().regex(/^[a-f0-9]{64}$/),
+    input: values,
+  })
   .strict()
   .optional();
 const body = z.discriminatedUnion("action", [
@@ -61,6 +73,7 @@ const body = z.discriminatedUnion("action", [
     })
     .strict(),
   z.object({ action: z.literal("status"), id: z.uuid() }).strict(),
+  z.object({ action: z.literal("links"), id: z.uuid() }).strict(),
   z.object({ action: z.literal("restore"), id: z.uuid() }).strict(),
   z
     .object({
@@ -127,7 +140,16 @@ export async function POST(request: NextRequest) {
       const parent = data.origin
         ? await runs.parent(session, data.origin.parent, data.origin.row)
         : undefined;
-      return success(await guide(data.query, data.budget, parent));
+      if (parent) return success(await guide(data.query, data.budget, parent));
+      const [normal, creative] = await Promise.all([
+        guide(data.query, data.budget).catch(() => undefined),
+        findStudios(data.query, data.budget, monid).catch(() => undefined),
+      ]);
+      if (!normal && !creative)
+        throw new Problem("Monid search is unavailable. Please retry.");
+      return success({
+        options: [...(creative?.options ?? []), ...(normal?.options ?? [])],
+      });
     }
     if (data.action === "list") return success(await listApps(session));
     if (data.action === "save") return success(await saveApp(session, data));
@@ -166,6 +188,29 @@ export async function POST(request: NextRequest) {
     }
     if (data.action === "status")
       return reply(await runs.run(session, data.id));
+    if (data.action === "links") {
+      const { ticket, result } = await runs.completed(session, data.id);
+      if (!ticket.studio || !result.receiptId || !result.assets?.length)
+        throw new Problem("No file to refresh.");
+      const run = z
+        .object({
+          status: z.literal("COMPLETED"),
+          runId: z.literal(result.receiptId),
+          output: z.unknown(),
+        })
+        .parse(
+          await monid(
+            "runs/" + encodeURIComponent(result.receiptId),
+            undefined,
+          ),
+        );
+      const files = assets(run.output);
+      if (!files.length)
+        throw new Problem(
+          "The provider no longer has this result. Run again with new inputs.",
+        );
+      return reply({ assets: files });
+    }
     if (data.action === "restore")
       return reply((await runs.completed(session, data.id)).result);
     if (data.action === "approve") {
@@ -173,6 +218,14 @@ export async function POST(request: NextRequest) {
       if (ticket.price > 0 && data.approvedPrice !== ticket.price)
         throw new Problem("Approve the exact current price first.");
       return success(await runs.run(session, ticket.id, ticket));
+    }
+    if (!data.selection) {
+      const search = data.goal.slice(0, 120);
+      const choices = await findStudios(search, data.budget, monid, true).catch(
+        () => undefined,
+      );
+      if (choices?.options.length)
+        return success({ tools: choices, query: search });
     }
     return success(
       await funded(

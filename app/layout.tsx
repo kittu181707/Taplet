@@ -7,6 +7,7 @@ import "./flow.css";
 import "./library.css";
 import "./launcher.css";
 import "./window.css";
+import "./studio.css";
 
 export const viewport: Viewport = {
   colorScheme: "dark",
