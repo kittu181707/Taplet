@@ -311,8 +311,8 @@
   flex-direction: row;
   text-align: left;
   min-height: 110px;
-  gap: 26px;
-  padding: 16px 22px;
+  gap: 41px;
+  padding: 16px 26px 16px 33px;
 }
 .studio .file-drop > * {
   pointer-events: none;
@@ -382,11 +382,11 @@
 }
 .file-drop:is(:hover, :focus-visible) .fan i:first-child,
 .file-box[data-over="true"] .fan i:first-child {
-  transform: rotate(-26deg) translate(-10px, 0);
+  transform: rotate(-21deg) translate(-7px, 0);
 }
 .file-drop:is(:hover, :focus-visible) .fan i:nth-child(2),
 .file-box[data-over="true"] .fan i:nth-child(2) {
-  transform: rotate(30deg) translate(10px, -3px);
+  transform: rotate(24deg) translate(7px, -3px);
 }
 .file-drop:is(:hover, :focus-visible) .fan i:last-child,
 .file-box[data-over="true"] .fan i:last-child {
@@ -582,8 +582,8 @@
     font-size: 11px;
   }
   .studio .file-drop {
-    gap: 19px;
-    padding: 13px;
+    gap: 30px;
+    padding: 13px 8px 13px 24px;
     min-height: 96px;
   }
   .studio .file-drop b {

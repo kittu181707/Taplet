@@ -221,7 +221,7 @@ export async function POST(request: NextRequest) {
           output: z.unknown(),
         })
         .parse(
-          await studioTransport(
+          await (ticket.studio.readOnly ? monid : studioTransport)(
             "runs/" + encodeURIComponent(result.receiptId),
             undefined,
           ),
