@@ -58,10 +58,14 @@ try {
     const frames = () =>
       page.locator(".landscape, .flame canvas").evaluateAll((nodes) =>
         nodes.map((node) => {
-          const ctx = node.getContext("2d");
-          const data = ctx.getImageData(0, 0, node.width, node.height).data;
+          // Read a thumbnail so repeated pixel checks don't force the live
+          // animation canvas into software rendering.
+          const copy = new OffscreenCanvas(96, 64);
+          const ctx = copy.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(node, 0, 0, copy.width, copy.height);
+          const data = ctx.getImageData(0, 0, copy.width, copy.height).data;
           let sum = 0;
-          for (let i = 0; i < data.length; i += 100)
+          for (let i = 0; i < data.length; i += 4)
             sum += data[i] + data[i + 1] + data[i + 2];
           return sum;
         }),
@@ -97,14 +101,28 @@ try {
     await input.fill("My own request");
     await press(brand);
     assert.equal(await input.inputValue(), "My own request");
+    // Check the clicked tile after React handles the click, before a slow
+    // browser round trip can outlast the bounce.
+    const launches = await page.evaluateHandle(() => {
+      const started = [];
+      window.addEventListener("click", (event) => {
+        const button = event.target.closest(".dock button");
+        if (!button) return;
+        const animations = button.querySelector(".tile").getAnimations();
+        started.push(
+          animations.some(
+            (a) => a.id === "launch" && a.playState === "running",
+          ),
+        );
+      });
+      return started;
+    });
     const choices = new Set();
     for (let i = 0; i < (await icons.count()); i++) {
       await press(icons.nth(i));
-      assert.ok(
-        await icons
-          .nth(i)
-          .locator(".tile")
-          .evaluate((el) => el.getAnimations().some((a) => a.id === "launch")),
+      assert.equal(
+        await launches.evaluate((list, index) => list[index], i),
+        true,
       );
       choices.add(await input.inputValue());
       assert.equal(await icons.nth(i).getAttribute("aria-pressed"), "true");
@@ -126,6 +144,11 @@ try {
         .evaluate((el) => el.getAnimations().length),
       0,
     );
+    assert.deepEqual(await launches.evaluate((list) => list.slice(-2)), [
+      true,
+      false,
+    ]);
+    await launches.dispose();
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
     await page.close();
