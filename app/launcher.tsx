@@ -1,12 +1,10 @@
 "use client";
 
 import { useState, useLayoutEffect, useRef } from "react";
-import type { DockApp } from "./desktop";
+import type { RecentDockApp } from "./desktop";
 import { product, tagline } from "./identity";
-import { starters } from "@/lib/starters";
 import { Flame } from "./scene";
-import { AppIcon, TaskIcon } from "./art";
-import designs from "@/lib/starter-icons.json";
+import { TaskIcon } from "./art";
 
 export function Brand({
   disabled,
@@ -77,27 +75,21 @@ export function Dock({
   apps,
   active,
   open,
-  goal,
   ready,
-  preview,
-  choose,
 }: {
-  apps: DockApp[];
+  apps: RecentDockApp[];
   active: number;
-  open: (id: number) => void;
-  goal: string;
+  open: (app: RecentDockApp) => void;
   ready: boolean;
-  preview: (text: string) => void;
-  choose: (text: string) => void;
 }) {
-  const [draft, saveDraft] = useState("");
   const bar = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const rail = bar.current;
     if (!rail) return;
     function size() {
       if (!rail) return;
-      const last = rail.querySelector<HTMLElement>("button:last-child")!;
+      const last = rail.querySelector<HTMLElement>("button:last-child");
+      if (!last) return;
       const overflow = last.offsetLeft + last.offsetWidth > rail.clientWidth;
       rail.toggleAttribute("data-overflow", overflow);
       if (!overflow) return;
@@ -113,14 +105,14 @@ export function Dock({
     observer.observe(rail);
     return () => observer.disconnect();
   }, [active, apps.length]);
-  const picked = starters.some((x) => x.goal === goal);
+  if (!apps.length) return null;
   return (
     <div
       role="group"
       ref={bar}
-      aria-label={apps.length ? "Dock" : "Task ideas"}
-      data-running={apps.length || undefined}
-      style={{ "--count": apps.length + 8.2 } as React.CSSProperties}
+      aria-label="Recent apps"
+      data-running={apps.length}
+      style={{ "--count": apps.length } as React.CSSProperties}
       className="dock"
       onPointerMove={(e) => {
         if (e.pointerType === "touch" || !(e.target instanceof Element)) return;
@@ -133,48 +125,25 @@ export function Dock({
         button.style.setProperty("--turn", x * 34 + "deg");
         button.style.setProperty("--pitch", -y * 32 + "deg");
       }}
-      onPointerLeave={() => preview("")}
-      onBlur={() => preview("")}
     >
-      {starters.map((item) => (
-        <button
-          type="button"
-          key={item.icon}
-          disabled={!ready}
-          aria-label={item.name}
-          aria-pressed={goal === item.goal}
-          onPointerEnter={(e) => {
-            if (e.pointerType !== "touch") preview(item.preview);
-          }}
-          onFocus={(e) => {
-            if (e.currentTarget.matches(":focus-visible"))
-              preview(item.preview);
-          }}
-          onClick={(e) => {
-            bounce(e.currentTarget);
-            if (!picked) saveDraft(goal);
-            preview("");
-            choose(item.goal === goal ? draft : item.goal);
-          }}
-        >
-          <AppIcon design={designs[item.icon]} />
-          <span className="dock-label" aria-hidden="true">
-            {item.name}
-          </span>
-        </button>
-      ))}
-      {apps.length > 0 && <i aria-hidden="true" className="dock-divider" />}
       {apps.map((app) => (
         <button
-          key={app.id}
+          key={app.saved ? "saved:" + app.saved.appId : "live:" + app.id}
           data-app={app.id}
+          data-reopen={app.id === undefined ? "" : undefined}
           aria-pressed={active === app.id}
-          aria-label={(active === app.id ? "Show " : "Restore ") + app.title}
+          aria-label={
+            (active === app.id
+              ? "Show "
+              : app.id === undefined
+                ? "Reopen "
+                : "Restore ") + app.title
+          }
           type="button"
           disabled={!ready}
           onClick={(e) => {
             bounce(e.currentTarget);
-            open(app.id);
+            open(app);
           }}
         >
           <TaskIcon app={app} />

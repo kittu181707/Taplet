@@ -1,13 +1,53 @@
 "use client";
 
-import { useRef, useState, useLayoutEffect } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useLayoutEffect,
+} from "react";
+import type { Opened } from "@/lib/library";
+import type { VersionRef } from "@/lib/workspace";
 
 export type DockApp = {
   id: number;
   title: string;
   icon?: import("@/lib/dock-icon").IconDesign;
+  saved?: VersionRef;
 };
-type Session = { id: number; initialGoal: string };
+export type RecentDockApp = Omit<DockApp, "id"> & { id?: number };
+type Session = { id: number; initialGoal: string; opened?: Opened };
+
+const dockLimit = 5;
+const recentKey = "cinderkit-recent-dock-v1";
+
+function savedEntries(value: unknown): RecentDockApp[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  return value
+    .flatMap((entry): RecentDockApp[] => {
+      if (!entry || typeof entry !== "object") return [];
+      const { appId, version, name } = entry as Partial<VersionRef>;
+      if (
+        typeof appId !== "string" ||
+        !appId ||
+        appId.length > 128 ||
+        !Number.isSafeInteger(version) ||
+        Number(version) < 1 ||
+        typeof name !== "string" ||
+        !name.trim() ||
+        name.length > 80 ||
+        seen.has(appId)
+      )
+        return [];
+      seen.add(appId);
+      return [
+        { title: name, saved: { appId, version: Number(version), name } },
+      ];
+    })
+    .slice(0, dockLimit);
+}
 type Parked = Session & { app: DockApp; scroll: number };
 
 const frameSelector =
@@ -90,6 +130,88 @@ function fly(frame: HTMLElement, icon: HTMLElement, opening: boolean) {
 export function useDesktop() {
   const [front, setFront] = useState<Session>({ id: 0, initialGoal: "" });
   const [parked, setParked] = useState<Parked[]>([]);
+  const [recent, setRecent] = useState<RecentDockApp[]>([]);
+  const [historyReady, setHistoryReady] = useState(false);
+  useLayoutEffect(() => {
+    try {
+      const initial = savedEntries(
+        JSON.parse(sessionStorage.getItem(recentKey) ?? "[]"),
+      );
+      setRecent((live) =>
+        [
+          ...live,
+          ...initial.filter(
+            (saved) =>
+              !live.some((entry) => entry.saved?.appId === saved.saved?.appId),
+          ),
+        ].slice(0, dockLimit),
+      );
+    } catch {
+      // The current tab still keeps live workspaces when storage is unavailable.
+    }
+    setHistoryReady(true);
+  }, []);
+  useEffect(() => {
+    if (!historyReady) return;
+    try {
+      // Store only saved-app pointers, never drafts, quote tokens, or results.
+      const pointers = recent.flatMap((entry) =>
+        entry.saved ? [entry.saved] : [],
+      );
+      sessionStorage.setItem(recentKey, JSON.stringify(pointers));
+    } catch {
+      // Keep in-memory history.
+    }
+  }, [historyReady, recent]);
+
+  const removedSaved = useRef(new Set<string>());
+  const isRemoved = useCallback(
+    (appId: string) => removedSaved.current.has(appId),
+    [],
+  );
+  const remember = useCallback((candidate: DockApp, promote: boolean) => {
+    const app =
+      candidate.saved && removedSaved.current.has(candidate.saved.appId)
+        ? { ...candidate, saved: undefined }
+        : candidate;
+    setRecent((list) => {
+      const matches = (entry: RecentDockApp) =>
+        app.id === entry.id ||
+        (!!app.saved && app.saved.appId === entry.saved?.appId);
+      if (promote)
+        return [app, ...list.filter((entry) => !matches(entry))].slice(
+          0,
+          dockLimit,
+        );
+      if (!list.some((entry) => entry.id === app.id)) return list;
+      return list.flatMap((entry) =>
+        entry.id === app.id ? [app] : matches(entry) ? [] : [entry],
+      );
+    });
+  }, []);
+  const detach = useCallback((id: number) => {
+    setRecent((list) => {
+      if (!list.some((entry) => entry.id === id)) return list;
+      return list.flatMap((entry) =>
+        entry.id !== id
+          ? [entry]
+          : entry.saved
+            ? [{ title: entry.title, saved: entry.saved, icon: entry.icon }]
+            : [],
+      );
+    });
+  }, []);
+  const forgetSaved = useCallback((appId: string) => {
+    removedSaved.current.add(appId);
+    setParked((list) =>
+      list.map((entry) =>
+        entry.app.saved?.appId === appId
+          ? { ...entry, app: { ...entry.app, saved: undefined } }
+          : entry,
+      ),
+    );
+    setRecent((list) => list.filter((entry) => entry.saved?.appId !== appId));
+  }, []);
   const next = useRef(1);
   const draft = useRef("");
   const switching = useRef(false);
@@ -105,11 +227,11 @@ export function useDesktop() {
     switching.current = false;
     if (!app) {
       if (minimizedId.current !== undefined) {
-        document
-          .querySelector<HTMLElement>(
+        (
+          document.querySelector<HTMLElement>(
             '[data-app="' + minimizedId.current + '"]',
-          )
-          ?.focus({ preventScroll: true });
+          ) ?? document.querySelector<HTMLElement>(".open-windows > summary")
+        )?.focus({ preventScroll: true });
         minimizedId.current = undefined;
       }
       return;
@@ -121,9 +243,9 @@ export function useDesktop() {
       '[data-app="' + front.id + '"]',
     );
     const frame = document.querySelector<HTMLElement>(frameSelector);
-    if (frame && icon) {
+    if (frame) {
       frame.focus({ preventScroll: true });
-      fly(frame, icon, true);
+      if (icon) fly(frame, icon, true);
     }
   }, [front]);
 
@@ -132,6 +254,7 @@ export function useDesktop() {
     goal: string,
     target?: number,
     starter?: string,
+    opened?: Opened,
   ) {
     if (switching.current) return;
     const destination = parked.find((p) => p.id === target);
@@ -164,16 +287,29 @@ export function useDesktop() {
     ) {
       rest.push({ ...front, app: current, scroll });
       if (!destination) minimizedId.current = current.id;
+    } else if (current) {
+      detach(current.id);
     }
     setParked(rest);
     incoming.current = destination ?? null;
     setFront(
       destination ?? {
         id: next.current++,
-        initialGoal: starter ?? draft.current,
+        initialGoal: opened?.goal ?? starter ?? draft.current,
+        opened,
       },
     );
     window.scrollTo(0, 0);
   }
-  return { front, parked, sessions, change };
+  return {
+    front,
+    parked,
+    sessions,
+    recent,
+    remember,
+    detach,
+    forgetSaved,
+    isRemoved,
+    change,
+  };
 }

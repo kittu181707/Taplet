@@ -1,7 +1,8 @@
 "use client";
 import { StudioResults } from "./studio";
 import { isTemporary, measurementScale, inputLabel } from "@/lib/studio";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { Opened } from "@/lib/library";
 import {
   Bookmark,
   ArrowRight,
@@ -14,6 +15,7 @@ import {
   Square,
   ReceiptText,
   Search,
+  PanelsTopLeft,
   X,
 } from "lucide-react";
 import { AssetHandoff } from "./asset-handoff";
@@ -24,13 +26,13 @@ import { resolveIcon } from "@/lib/dock-icon";
 import { AppWindow } from "./window";
 import { Desk } from "./desk";
 import { Library, type Panel } from "./library";
-import { useFlow } from "./use-flow";
+import { post, reference, Rejected, useFlow } from "./use-flow";
 import { GuidedSearch } from "./guided";
 import { Progress, Origin, Handoff } from "./chain";
 
 import { useDictation } from "./use-dictation";
 import { Landscape } from "./scene";
-import { useDesktop } from "./desktop";
+import { useDesktop, type RecentDockApp } from "./desktop";
 import { Brand, Dock } from "./launcher";
 
 function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
@@ -114,8 +116,14 @@ export default function Home() {
   return (
     <>
       <Landscape />
-      {desktop.sessions.map(({ id, initialGoal }) => (
-        <Session key={id} id={id} initialGoal={initialGoal} desktop={desktop} />
+      {desktop.sessions.map(({ id, initialGoal, opened }) => (
+        <Session
+          key={id}
+          id={id}
+          initialGoal={initialGoal}
+          opened={opened}
+          desktop={desktop}
+        />
       ))}
     </>
   );
@@ -124,15 +132,18 @@ export default function Home() {
 function Session({
   id,
   initialGoal,
+  opened,
   desktop,
 }: {
   id: number;
   initialGoal: string;
+  opened?: Opened;
   desktop: ReturnType<typeof useDesktop>;
 }) {
   const front = desktop.front.id === id;
-  const flow = useFlow(initialGoal, id === 0, front);
-  const [preview, setPreview] = useState("");
+  const flow = useFlow(initialGoal, id === 0, front, opened);
+  const [opening, setOpening] = useState(false);
+  const pendingRestore = useRef(false);
   const [panel, setPanel] = useState<Panel>(null);
   const {
     goal,
@@ -166,7 +177,6 @@ function Session({
     return () => window.removeEventListener("resize", fit);
   }, [goal, voice.partial, voice.active, quote, busy, flow.guide, front]);
   function edit(clear = false) {
-    setPreview("");
     flow.reset(clear);
     requestAnimationFrame(() => input.current?.focus());
   }
@@ -181,9 +191,11 @@ function Session({
   const tool =
     manual && manual.guide === flow.guide
       ? manual.option
-      : flow.guide?.tools?.choose
-        ? undefined
-        : flow.guide?.tools?.options[0];
+      : !flow.guide?.tools?.choose &&
+          flow.guide?.tools?.options.length === 1 &&
+          flow.guide.tools.options[0].studio
+        ? flow.guide.tools.options[0]
+        : undefined;
   const currentTitle = quote?.title || tool?.name || goal;
   const icon = resolveIcon(
     currentTitle,
@@ -197,12 +209,51 @@ function Session({
           icon,
         }
       : undefined;
-  const apps = desktop.parked.map((p) => p.app);
-  if (current) apps.push(current);
-  apps.sort((a, b) => a.id - b.id);
+  const first = steps[0];
+  const removed = flow.savedApp && desktop.isRemoved(flow.savedApp.appId);
+  const saved = removed ? undefined : flow.savedApp;
+  useEffect(() => {
+    if (removed) flow.setSavedApp(undefined);
+  }, [removed, flow.setSavedApp]);
+  const actualApp = Boolean(first?.result || first?.quote.studio || tool);
+  const dockTitle = saved?.name ?? first?.quote.title ?? tool?.name;
+  const dockIcon =
+    first?.quote.icon ?? first?.result?.icon ?? tool?.studio?.icon;
+  const hadWindow = useRef(false);
+  useEffect(() => {
+    if (!front) {
+      hadWindow.current = false;
+      return;
+    }
+    if (!flow.ready || busy) return;
+    if (actualApp && dockTitle) {
+      desktop.remember(
+        { id, title: dockTitle, icon: dockIcon, saved },
+        !hadWindow.current,
+      );
+      hadWindow.current = true;
+    } else if (!first) {
+      desktop.detach(id);
+      hadWindow.current = false;
+    }
+  }, [
+    front,
+    flow.ready,
+    busy,
+    actualApp,
+    dockTitle,
+    dockIcon,
+    saved,
+    id,
+    first,
+    desktop.remember,
+    desktop.detach,
+  ]);
+  const older = desktop.parked.filter(
+    ({ id }) => !desktop.recent.some((app) => app.id === id),
+  );
   function switchApp(target?: number, starter?: string) {
     voice.reset();
-    setPreview("");
     if (target === id) {
       const root = document.querySelector(
         "[data-front] [data-step]:not([hidden])",
@@ -219,7 +270,67 @@ function Session({
       });
       return;
     }
-    void desktop.change(current, goal, target, starter);
+    void desktop.change(
+      current ? { ...current, saved } : undefined,
+      goal,
+      target,
+      starter,
+    );
+  }
+  async function openSaved(data: Opened) {
+    if (!current) {
+      flow.openApp(data);
+      requestAnimationFrame(() => {
+        document
+          .querySelector<HTMLElement>(
+            "[data-front] [data-step]:not([hidden]) .app-window",
+          )
+          ?.focus({ preventScroll: true });
+      });
+      return;
+    }
+    const existing = desktop.parked.find(
+      ({ app }) =>
+        app.saved?.appId === data.ref.appId &&
+        app.saved?.version === data.ref.version,
+    );
+    if (saved?.appId === data.ref.appId && saved.version === data.ref.version) {
+      switchApp(id);
+      return;
+    }
+    await desktop.change(
+      { ...current, saved },
+      goal,
+      existing?.id,
+      undefined,
+      data,
+    );
+  }
+  async function restoreDock(app: RecentDockApp) {
+    if (app.id !== undefined) return switchApp(app.id);
+    if (!app.saved || pendingRestore.current || busy) return;
+    pendingRestore.current = true;
+    voice.reset();
+    setOpening(true);
+    try {
+      await openSaved(
+        await post<Opened>({ action: "open", ref: reference(app.saved) }),
+      );
+    } catch (err) {
+      if (
+        err instanceof Rejected &&
+        (err.status === 404 ||
+          err.status === 410 ||
+          (err.status === 422 &&
+            err.message === "This saved app is unavailable in this browser."))
+      ) {
+        desktop.forgetSaved(app.saved.appId);
+        setError("That saved app is no longer available.");
+      } else setError("Could not reopen this app. Try again.");
+    } finally {
+      pendingRestore.current = false;
+      setOpening(false);
+    }
   }
   const running = busy === "approve" || busy === "status";
   const message = error || (!busy && stage?.problem);
@@ -243,20 +354,41 @@ function Session({
       {front && (
         <header>
           <Brand
-            disabled={!!busy || !flow.ready}
+            disabled={!!busy || opening || !flow.ready}
             home={() => {
               voice.reset();
-              if (result) switchApp();
-              else if (quote || flow.guide) {
-                setPreview("");
-                flow.reset(true);
-              }
+              if (actualApp) switchApp();
+              else if (quote || flow.guide) flow.reset(true);
             }}
           />
           <div className="header-actions">
+            {older.length > 0 && (
+              <details className="open-windows">
+                <summary className="help" aria-label="Open windows">
+                  <PanelsTopLeft size={16} aria-hidden="true" />
+                  <span>{older.length}</span>
+                </summary>
+                <div
+                  className="open-windows-list"
+                  aria-label="More open app windows"
+                >
+                  <strong>Open windows</strong>
+                  {older.map(({ app }) => (
+                    <button
+                      key={app.id}
+                      type="button"
+                      disabled={!!busy || opening}
+                      onClick={() => switchApp(app.id)}
+                    >
+                      Restore {app.title}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
             <button
               className="help"
-              disabled={!!busy || !flow.ready}
+              disabled={!!busy || opening || !flow.ready}
               onClick={() => {
                 voice.reset();
                 setPanel("list");
@@ -269,6 +401,7 @@ function Session({
               aria-label="How it works"
               className="help about"
               title="How it works"
+              disabled={opening}
               onClick={() => {
                 voice.reset();
                 help.current?.showModal();
@@ -279,8 +412,19 @@ function Session({
           </div>
         </header>
       )}
-      <main className={result ? "wide" : "home"}>
-        {front && <Library flow={flow} panel={panel} setPanel={setPanel} />}
+      <span className="sr-only" role="status">
+        {opening ? "Reopening saved app…" : ""}
+      </span>
+      <main className={result ? "wide" : "home"} inert={opening}>
+        {front && (
+          <Library
+            flow={flow}
+            panel={panel}
+            setPanel={setPanel}
+            onOpen={openSaved}
+            onDelete={desktop.forgetSaved}
+          />
+        )}
         <Progress steps={steps} index={index} visit={visit} />
         {!quote && !busy && !flow.guide && (
           <>
@@ -292,7 +436,7 @@ function Session({
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (!voice.active) void submit();
+                    if (!voice.active && !pendingRestore.current) void submit();
                   }}
                 >
                   <textarea
@@ -300,10 +444,9 @@ function Session({
                     readOnly={voice.active}
                     placeholder={
                       voice.active
-                        ? "Listening…"
-                        : preview || "What tool do you need today?"
+                        ? "Listening."
+                        : "What tool do you need today?"
                     }
-                    onFocus={() => setPreview("")}
                     aria-label="Describe your task"
                     maxLength={500}
                     ref={input}
@@ -323,7 +466,8 @@ function Session({
                         !e.nativeEvent.isComposing
                       ) {
                         e.preventDefault();
-                        if (!voice.active) void submit();
+                        if (!voice.active && !pendingRestore.current)
+                          void submit();
                       }
                     }}
                   />
@@ -341,7 +485,6 @@ function Session({
                     disabled={!flow.ready}
                     onClick={() => {
                       setError("");
-                      setPreview("");
                       voice.toggle();
                     }}
                   >
@@ -784,18 +927,10 @@ function Session({
       </dialog>
       {front && (
         <Dock
-          apps={apps}
+          apps={desktop.recent}
           active={id}
-          open={switchApp}
-          goal={current ? "" : goal}
-          ready={flow.ready && !busy}
-          preview={setPreview}
-          choose={(text) => {
-            if (current) return switchApp(undefined, text);
-            voice.reset();
-            setError("");
-            setGoal(text);
-          }}
+          open={(app) => void restoreDock(app)}
+          ready={flow.ready && !busy && !opening}
         />
       )}
     </div>
