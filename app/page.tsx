@@ -163,7 +163,7 @@ function Session({
       ? {
           id,
           title: quote?.title || goal,
-          view: result?.program || "",
+          icon: quote?.icon ?? result?.icon,
         }
       : undefined;
   const apps = desktop.parked.map((p) => p.app);

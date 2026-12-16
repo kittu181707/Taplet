@@ -1,20 +1,61 @@
 import { memo, useId } from "react";
+import {
+  createLibrary,
+  defineComponent,
+  Renderer,
+} from "@openuidev/react-lang";
+import {
+  iconProgram,
+  iconSchema,
+  offlineIcon,
+  type IconDesign,
+} from "@/lib/dock-icon";
 import type { DockApp } from "./desktop";
 
-// Shared lighting for the small objects, with a separate paint server per SVG.
-// A dock can appear in multiple mounted sessions at the same time.
-const finishes = {
-  silver: ["#ffffff", "#e6e9f0", "#adb1bc", "#6c707d"],
-  edge: ["#9a9ba4", "#ffffff", "#838692", "#32343b", "#737680"],
-  shadow: ["#51525c", "#22242c", "#101116"],
-  ink: ["#191922", "#53555f", "#2a2b34", "#08090e", "#272831"],
-  heat: ["#ffdf91", "#ff9a38", "#ff611b", "#e23108"],
-  copper: ["#a52603", "#ff7723", "#fd4507", "#922100", "#ee4607"],
-  pearl: ["#fafbfc", "#e6e7ed", "#777b88", "#d5d7dd", "#60616d"],
-};
-type Paint = Record<keyof typeof finishes, string>;
+// Derive the edge, face and reflected-light colors from the two OpenUI inks.
+function tint(hex: string, amount: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return (
+    "rgb(" +
+    [16, 8, 0]
+      .map((shift) => {
+        const c = (n >> shift) & 255;
+        return Math.round(c + (amount > 0 ? 255 - c : c) * amount);
+      })
+      .join(" ") +
+    ")"
+  );
+}
 
-function Books({ silver, edge, ink, heat, copper }: Paint) {
+const surfaces = {
+  paper: [0.18, 0, -0.06, -0.22],
+  glass: [0.85, 0.25, 0, -0.23, 0.44],
+  neon: [0.52, 0, -0.05, -0.45],
+  candy: [0.79, 0.08, 0, -0.17, -0.36],
+  satin: [0.48, 0.04, -0.21, -0.35],
+  chrome: [0.86, 0.28, -0.49, 0.1, -0.58],
+  ceramic: [0.95, 0.58, 0.12, -0.08],
+};
+function finishes({ subject, base, accent, finish }: IconDesign) {
+  const face = (color: string) => surfaces[finish].map((v) => tint(color, v));
+  const bevel = (color: string) =>
+    [-0.42, 0.38, 0, -0.33, -0.57].map((v) => tint(color, v));
+  const paper = subject === "books" ? "#f8e8bf" : accent;
+  return {
+    silver: face(paper),
+    edge: bevel(accent),
+    shadow: [tint(accent, -0.25), tint(accent, -0.83)],
+    ink: face(accent),
+    heat: face(base),
+    copper: bevel(base),
+    pearl: bevel("#ebf2ff"),
+    highlight: [tint(base, 0.8), tint(base, 0.32)],
+    third: [tint(base, 0.86), tint(base, 0.4), tint(accent, -0.3)],
+  };
+}
+type Paint = Record<keyof ReturnType<typeof finishes>, string>;
+
+function Books({ silver, edge, ink, heat, copper, highlight }: Paint) {
   return (
     <>
       <path
@@ -34,21 +75,21 @@ function Books({ silver, edge, ink, heat, copper }: Paint) {
         />
         <path d="M48 48 91 27Q86 36 90 45L48 65Z" fill={silver} />
         <path d="M50 56 87 38" stroke="#999ba4" strokeWidth="1.6" />
-        <path d="M65 45 77 39V60L71 58 65 66Z" fill="#fe5213" />
+        <path d="M65 45 77 39V60L71 58 65 66Z" fill={ink} />
         <path
           d="M11 25 54 6 94 26 49 48Z"
           fill={heat}
-          stroke="#ffbb8d"
+          stroke={highlight}
           strokeWidth="1.6"
         />
-        <path d="M19 22 57 43" stroke="#9b300f" strokeWidth="2" />
-        <path d="M40 21 58 13 71 20 53 28Z" fill="#fff2d9" />
+        <path d="M19 22 57 43" stroke="#3e16066b" strokeWidth="2" />
+        <path d="M40 21 58 13 71 20 53 28Z" fill="#ffefd0" />
       </g>
     </>
   );
 }
 
-function Discussion({ silver, edge, heat, copper }: Paint) {
+function Discussion({ silver, edge, heat, copper, highlight }: Paint) {
   return (
     <>
       <g className="reply">
@@ -64,7 +105,7 @@ function Discussion({ silver, edge, heat, copper }: Paint) {
         />
         <path
           d="M23 28H52M23 39H38"
-          stroke="#646571"
+          stroke="#155541"
           strokeLinecap="round"
           strokeWidth="5"
         />
@@ -73,24 +114,17 @@ function Discussion({ silver, edge, heat, copper }: Paint) {
       <path
         d="M32 58C32 28 95 26 95 57Q95 68 84 75L88 88 71 81C52 84 32 76 32 58Z"
         fill={heat}
-        stroke="#ff9c5a"
+        stroke={highlight}
         strokeWidth="1.5"
       />
       {[48, 63, 78].map((x) => (
-        <circle
-          key={x}
-          className="word"
-          cx={x}
-          cy="59"
-          r="4.5"
-          fill="#fff6e7"
-        />
+        <circle key={x} className="word" cx={x} cy="59" r="4.5" fill="#fff" />
       ))}
     </>
   );
 }
 
-function Weather({ heat, silver, edge }: Paint) {
+function Weather({ heat, silver, edge, highlight }: Paint) {
   const cloud =
     "M21 83C-1 80 0 50 20 48C25 20 65 18 70 49C100 44 103 83 78 83Z";
   return (
@@ -101,7 +135,7 @@ function Weather({ heat, silver, edge }: Paint) {
           cy="36"
           r="22"
           fill={heat}
-          stroke="#ffcf70"
+          stroke={highlight}
           strokeWidth="2"
         />
         {Array.from({ length: 12 }, (_, i) => (
@@ -109,7 +143,7 @@ function Weather({ heat, silver, edge }: Paint) {
             key={i}
             transform={"rotate(" + i * 30 + " 62 36)"}
             d="M62 4V9"
-            stroke="#ff8b30"
+            stroke="#ffad23"
             strokeWidth="5"
             strokeLinecap="round"
           />
@@ -131,30 +165,25 @@ function Weather({ heat, silver, edge }: Paint) {
   );
 }
 
-function Watchlist({ silver, edge, shadow, ink, heat, copper }: Paint) {
+function Watchlist({ edge, shadow, ink, heat, copper, highlight }: Paint) {
   return (
     <>
       <g className="frames">
-        <rect
-          x="22"
-          y="9"
-          width="60"
-          height="41"
-          rx="8"
-          fill={edge}
-          stroke="#9799a2"
-          strokeWidth="2"
-        />
-        <rect
-          x="13"
-          y="18"
-          width="75"
-          height="48"
-          rx="10"
-          fill={silver}
-          stroke="#eaeaf3"
-          strokeWidth="2"
-        />
+        <g transform="rotate(-8 7 27)">
+          <rect
+            x="6"
+            y="12"
+            width="89"
+            height="17"
+            rx="4"
+            fill={shadow}
+            stroke="#ccc8dc"
+            strokeWidth="2"
+          />
+          {[13, 34, 55, 76].map((x) => (
+            <path key={x} d={`M${x} 13h11l7 15h-11Z`} fill="#fff5f1" />
+          ))}
+        </g>
       </g>
       <rect
         x="5"
@@ -177,6 +206,15 @@ function Watchlist({ silver, edge, shadow, ink, heat, copper }: Paint) {
         strokeWidth="2.5"
       />
       <rect x="11" y="33" width="78" height="45" rx="8" fill={shadow} />
+      {[15, 85].map((x) => (
+        <path
+          key={x}
+          d={`M${x} 38v36`}
+          strokeWidth="5"
+          stroke="#ffede8"
+          strokeDasharray="5 5"
+        />
+      ))}
       <g className="playhead">
         <path
           d="M36 41Q36 35 43 38L70 54Q76 60 70 64L43 78Q36 82 36 75Z"
@@ -185,7 +223,7 @@ function Watchlist({ silver, edge, shadow, ink, heat, copper }: Paint) {
         <path
           d="M36 40Q36 34 42 37L69 52Q75 55 69 59L42 73Q36 76 36 70Z"
           fill={heat}
-          stroke="#ffb875"
+          stroke={highlight}
           strokeWidth="1.6"
         />
       </g>
@@ -193,7 +231,7 @@ function Watchlist({ silver, edge, shadow, ink, heat, copper }: Paint) {
   );
 }
 
-function Compare({ edge, copper, heat, silver }: Paint) {
+function Compare({ edge, heat, silver, third, highlight }: Paint) {
   return (
     <g>
       {[44, 76, 57].map((height, i) => {
@@ -203,15 +241,15 @@ function Compare({ edge, copper, heat, silver }: Paint) {
             <g className="column">
               <path
                 d={`M0 ${top}H25V84C25 95 0 95 0 84Z`}
-                fill={i === 1 ? copper : edge}
+                fill={[edge, heat, third][i]}
               />
               <ellipse
                 cx="12.5"
                 cy={top}
                 rx="12.5"
                 ry="6.5"
-                fill={i === 1 ? heat : silver}
-                stroke={i === 1 ? "#ffbe83" : "white"}
+                fill={i === 1 ? highlight : silver}
+                stroke="white"
                 strokeWidth="1.3"
               />
               <path
@@ -253,7 +291,7 @@ function Tutorial({ silver, ink, edge, heat, copper }: Paint) {
       <path
         d="M4 33 50 10 96 33 50 57Z"
         fill={silver}
-        stroke="#f3f3fc"
+        stroke="#c2d2ff"
         strokeWidth="2"
       />
       <path d="M5 33H95L50 57Z" fill={edge} opacity=".6" />
@@ -285,7 +323,7 @@ function Podcasts({ edge, pearl, ink, copper }: Paint) {
       <path
         d="M7 53V46C7 -7 93 -7 93 46V53"
         fill="none"
-        stroke="#ecedf0"
+        stroke="#cdc3ff"
         strokeWidth="2.5"
       />
       {[false, true].map((flip) => (
@@ -301,7 +339,7 @@ function Podcasts({ edge, pearl, ink, copper }: Paint) {
             width="18"
             height="42"
             fill={copper}
-            stroke="#ff9752"
+            stroke="#ffe0f9"
             strokeWidth="2"
           />
           <rect
@@ -321,7 +359,7 @@ function Podcasts({ edge, pearl, ink, copper }: Paint) {
           <path
             className="sound"
             key={h}
-            stroke={i === 2 ? "#ff7c32" : "#fff4e8"}
+            stroke={i === 2 ? "#ff86d9" : "#eee5ff"}
             d={`M${36 + i * 7} ${61 - h / 2}v${h}`}
           />
         ))}
@@ -339,35 +377,48 @@ const glyphs = {
   tutorial: Tutorial,
   podcasts: Podcasts,
 };
-type Glyph = keyof typeof glyphs;
 
-function ObjectArt({
-  children,
-}: {
-  children: (paint: Paint) => React.ReactNode;
-}) {
+// The frame and the subject are independent. New tasks can use a pictograph
+// even when there is no dedicated articulated model for their topic.
+const frames = {
+  free: "",
+  disc: "M50 6a44 44 0 1 0 .01 0",
+  ticket:
+    "M6 23Q6 14 15 14H85Q94 14 94 23V38A12 12 0 0 0 94 62V75Q94 84 85 84H15Q6 84 6 75V62A12 12 0 0 0 6 38Z",
+  gem: "M50 3 92 26V73L50 95 8 73V26Z",
+  stack: "M8 22Q8 11 20 11H80Q92 11 92 22V76Q92 87 80 87H20Q8 87 8 76Z",
+  seal: "M50 3 63 12 79 10 85 26 97 36 92 51 96 67 82 76 76 91 60 89 48 97 35 88 20 89 14 73 3 63 8 49 4 32 18 23 24 9 39 12Z",
+};
+
+function Illustration({ design }: { design: IconDesign }) {
   const id = useId();
+  const colors = finishes(design);
   const paints = Object.fromEntries(
-    Object.keys(finishes).map((key) => [key, `url(#${id}-${key})`]),
+    Object.keys(colors).map((key) => [key, `url(#${id}-${key})`]),
   ) as Paint;
+  const { subject, shape, base, accent } = design;
+  const Model = Object.hasOwn(glyphs, subject)
+    ? glyphs[subject as keyof typeof glyphs]
+    : null;
+  const outline = frames[shape];
   return (
     <svg viewBox="0 0 100 100" fill="none" strokeLinejoin="round">
       <defs>
-        {Object.entries(finishes).map(([key, colors]) => {
-          const side = key === "edge" || key === "ink" || key === "copper";
+        {Object.entries(colors).map(([key, stops]) => {
+          const side = key === "edge" || key === "copper" || key === "pearl";
           return (
             <linearGradient
               key={key}
               id={id + "-" + key}
               x1="0"
               y1="0"
-              x2={side ? 1 : 0.23}
+              x2={side ? 1 : 0.25}
               y2={side ? 0.08 : 1}
             >
-              {colors.map((color, i) => (
+              {stops.map((color, i) => (
                 <stop
                   key={i}
-                  offset={i / (colors.length - 1)}
+                  offset={i / (stops.length - 1)}
                   stopColor={color}
                 />
               ))}
@@ -375,68 +426,86 @@ function ObjectArt({
           );
         })}
       </defs>
-      {children(paints)}
+      {outline && (
+        <g transform={shape === "ticket" ? "rotate(-9 50 50)" : undefined}>
+          {shape === "stack" && (
+            <path
+              d={outline}
+              fill={paints.silver}
+              transform="rotate(-12 50 50)"
+            />
+          )}
+          <path d={outline} fill={paints.edge} transform="translate(0 5)" />
+          <path
+            d={outline}
+            fill={paints.heat}
+            stroke={tint(base, 0.68)}
+            strokeWidth="2"
+          />
+          <path
+            d={outline}
+            transform="translate(4 4) scale(.92)"
+            stroke={accent}
+            strokeWidth="3"
+            strokeDasharray={shape === "ticket" ? "5 4" : undefined}
+          />
+        </g>
+      )}
+      <g transform={outline ? "translate(16 16) scale(.68)" : undefined}>
+        {Model ? (
+          <Model {...paints} />
+        ) : (
+          <text
+            className={/^[A-Z0-9]$/.test(subject) ? "initial" : "pictograph"}
+            x="50"
+            y="77"
+            fontSize="80"
+            textAnchor="middle"
+            fill={accent}
+          >
+            {subject}
+          </text>
+        )}
+      </g>
     </svg>
   );
 }
 
-export const AppIcon = memo(function AppIcon({ icon }: { icon: Glyph }) {
-  const Model = glyphs[icon];
+const DockIcon = defineComponent({
+  name: "DockIcon",
+  description:
+    "Draw a task object with its own silhouette, surface, colors and motion.",
+  props: iconSchema,
+  component: ({ props }) => <Illustration design={props} />,
+});
+const iconLibrary = createLibrary({ components: [DockIcon], root: "DockIcon" });
+
+export const AppIcon = memo(function AppIcon({ design }: { design: unknown }) {
+  const icon = iconSchema.parse(design);
   return (
-    <span className={"tile " + icon} aria-hidden="true">
-      <ObjectArt>{(paint) => <Model {...paint} />}</ObjectArt>
+    <span
+      className="tile"
+      data-finish={icon.finish}
+      data-motion={icon.motion}
+      style={{ "--glint": icon.base } as React.CSSProperties}
+      aria-hidden="true"
+    >
+      <span className="miniature">
+        <Renderer
+          library={iconLibrary}
+          response={iconProgram(icon)}
+          isStreaming={false}
+        />
+      </span>
     </span>
   );
 });
 
-// A generated app gets a folder with its own OpenUI view symbol and initial.
-const symbols = {
-  Bars: "M25 66V55M35 66V45M45 66V50",
-  Editor: "M25 63 42 46 47 51 30 68 24 69Z",
-  Timeline: "M23 47H48V68H23ZM23 54H48M29 43V50M41 43V50",
-  Compare: "M23 46H31V67H23ZM39 46H47V67H39Z",
-  Results: "M24 48H46M24 57H46M24 66H39",
-};
+// Legacy and offline sessions keep a stable, title-derived monogram.
 export function TaskIcon({ app }: { app: DockApp }) {
-  const symbol =
-    Object.entries(symbols).find(([kind]) =>
-      app.view.includes(kind + "("),
-    )?.[1] ?? "M22 45H48V67H22ZM22 53H48";
-  return (
-    <span className="tile task-tile" aria-hidden="true">
-      <ObjectArt>
-        {({ heat, ink, silver }) => (
-          <>
-            <path
-              d="M8 78V22Q8 13 18 13H39L48 22H82Q90 22 90 30V78Z"
-              fill={heat}
-            />
-            <rect x="14" y="27" width="69" height="47" rx="6" fill={silver} />
-            <g className="folder">
-              <rect
-                x="6"
-                y="34"
-                width="88"
-                height="51"
-                rx="10"
-                fill={ink}
-                stroke="#dedfe7"
-                strokeWidth="2"
-              />
-              <path
-                d={symbol}
-                fill="none"
-                stroke="white"
-                strokeWidth="4"
-                strokeLinecap="round"
-              />
-            </g>
-          </>
-        )}
-      </ObjectArt>
-      <b>{Array.from(app.title.trim())[0]?.toUpperCase()}</b>
-    </span>
-  );
+  if (app.icon && iconSchema.safeParse(app.icon).success)
+    return <AppIcon design={app.icon} />;
+  return <AppIcon design={offlineIcon(app.title)} />;
 }
 
 export function Activity() {

@@ -2,7 +2,11 @@
 
 import { useRef, useState, useLayoutEffect } from "react";
 
-export type DockApp = { id: number; title: string; view: string };
+export type DockApp = {
+  id: number;
+  title: string;
+  icon?: import("@/lib/dock-icon").IconDesign;
+};
 type Session = { id: number; initialGoal: string };
 type Parked = Session & { app: DockApp; scroll: number };
 

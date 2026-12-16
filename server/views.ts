@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { iconSchema } from "@/lib/dock-icon";
+import { designPrompt } from "./icon-design";
 import { z } from "zod";
 import {
   fallback,
@@ -16,6 +18,7 @@ import { deployed, deploymentSecret } from "./access";
 
 const output = z
   .object({
+    icon: iconSchema.optional().catch(undefined),
     program: z.string().max(650),
     minutes: z.number().int().min(1).max(720).nullable().optional(),
   })
@@ -34,6 +37,7 @@ export async function compose(
   requiredMinutes: number | null,
   infer: Infer = model,
   previous?: string,
+  needsIcon = !previous,
 ): Promise<View> {
   checkData(goal);
   const context = {
@@ -53,7 +57,11 @@ export async function compose(
   let feedback = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const draft = await infer(direction, { ...context, feedback }, output);
+      const draft = await infer(
+        needsIcon ? direction + "\n" + designPrompt : direction,
+        { ...context, feedback },
+        output,
+      );
       try {
         const result = validateView(
           draft.program,
@@ -61,7 +69,11 @@ export async function compose(
           draft.minutes ?? null,
           requiredMinutes,
         );
-        return { ...result, repaired: attempt > 0 };
+        return {
+          ...result,
+          repaired: attempt > 0,
+          ...(needsIcon && draft.icon && { icon: draft.icon }),
+        };
       } catch (e) {
         feedback = (e as Error).message;
       }
@@ -122,9 +134,10 @@ export async function present(
   goal: string,
   minutes: number | null,
   session: string,
+  needsIcon = true,
 ): Promise<Result> {
   const p = profile(artifact.rows);
   if (!p.count) return { ...artifact, ...fallback(p), viewToken: "" };
-  const view = await compose(goal, p, minutes);
+  const view = await compose(goal, p, minutes, model, undefined, needsIcon);
   return { ...artifact, ...view, viewToken: issueView(p, session) };
 }

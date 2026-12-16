@@ -14,6 +14,7 @@ export type Field = {
 };
 export type Profile = { count: number; fields: Field[] };
 export type View = {
+  icon?: import("./dock-icon").IconDesign;
   program: string;
   minutes: number | null;
   adapted: boolean;

@@ -361,6 +361,25 @@
   transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.31, 1.22);
   pointer-events: none;
 }
+.miniature {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.miniature > div {
+  width: 100%;
+  height: 100%;
+}
+.tile[data-finish="neon"] .miniature {
+  filter: drop-shadow(
+    0 0 0.06em color-mix(in srgb, var(--glint) 55%, transparent)
+  );
+}
+.tile .pictograph {
+  font-family:
+    "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  filter: drop-shadow(0 3px 2px #0005);
+}
 .tile svg {
   display: block;
   width: 100%;
@@ -379,7 +398,10 @@
   z-index: 2;
 }
 .dock button[aria-pressed="true"] .tile svg {
-  filter: drop-shadow(0 0.035em 0.09em #ff6a214f) brightness(1.12);
+  filter: drop-shadow(
+      0 0.035em 0.09em color-mix(in srgb, var(--glint) 40%, transparent)
+    )
+    brightness(1.12);
 }
 .dock-label {
   pointer-events: none;
@@ -438,7 +460,7 @@
       rotateY(var(--turn, -9deg));
     filter: drop-shadow(0 0.11em 0.08em #0009) brightness(1.1);
   }
-  .tile :is(.book-top, .reply, .cloud, .frames, .playhead, .folder) {
+  .tile :is(.book-top, .reply, .cloud, .frames, .playhead) {
     transition: transform 0.46s var(--ease);
   }
   .dock button:is([data-tilt]:hover, :focus-visible, [data-bouncing]) {
@@ -462,7 +484,8 @@
       transform: translate(-7px, 6px);
     }
     .frames {
-      transform: translateY(-11px);
+      transform-origin: 7px 27px;
+      transform: rotate(-13deg);
     }
     .playhead {
       transform: translateX(5px);
@@ -481,18 +504,86 @@
       animation: swing 0.63s infinite alternate ease-in-out;
       transform-origin: 84px 51px;
     }
-    .folder {
-      transform: skewX(-6deg) scaleY(0.85);
-      transform-origin: 50% 85%;
+    [data-motion] .miniature {
+      animation: var(--gesture) 0.56s var(--ease) both;
+    }
+    [data-motion="swing"] {
+      --gesture: icon-swing;
+    }
+    [data-motion="rock"] {
+      --gesture: icon-rock;
+    }
+    [data-motion="pop"] {
+      --gesture: icon-pop;
+    }
+    [data-motion="pulse"] {
+      --gesture: icon-pulse;
+    }
+    [data-motion="flip"] {
+      --gesture: icon-flip;
+    }
+    [data-motion="float"] {
+      --gesture: icon-float;
+    }
+    [data-motion="spin"] {
+      --gesture: icon-spin;
     }
     :is(.word, .sound):nth-child(even),
-    .compare g:nth-child(2) > .column {
+    .tile g:nth-child(2) > .column {
       animation-delay: -0.39s;
     }
     :is(.word, .sound):nth-child(3),
-    .compare g:nth-child(3) > .column {
+    .tile g:nth-child(3) > .column {
       animation-delay: -0.67s;
     }
+  }
+}
+@keyframes icon-swing {
+  35% {
+    rotate: -9deg;
+  }
+  75% {
+    rotate: 4deg;
+  }
+}
+@keyframes icon-rock {
+  42% {
+    rotate: 7deg;
+  }
+}
+@keyframes icon-pop {
+  20% {
+    scale: 0.9 1.08;
+  }
+  60% {
+    scale: 1.08 0.95;
+  }
+}
+@keyframes icon-pulse {
+  33%,
+  75% {
+    scale: 1.08;
+  }
+  55% {
+    scale: 0.98;
+  }
+}
+@keyframes icon-flip {
+  45% {
+    transform: perspective(150px) rotateY(-37deg);
+  }
+}
+@keyframes icon-float {
+  48% {
+    translate: 0 -10%;
+  }
+}
+@keyframes icon-spin {
+  40% {
+    transform: perspective(150px) rotateY(30deg) rotateZ(-10deg);
+  }
+  75% {
+    rotate: 5deg;
   }
 }
 @keyframes sundial {
@@ -697,18 +788,15 @@ html:has(.dock) {
   height: 0.97em;
   margin-inline: 0.13em;
 }
-.task-tile b {
-  position: absolute;
-  right: 5%;
-  bottom: 7%;
-  background: linear-gradient(#ffe0ac, #ff7626);
-  color: #151517;
+.tile .initial {
+  fill: #fff;
   font-weight: 750;
-  font-size: 0.28em;
-  line-height: 1.38;
-  width: 1.38em;
-  border-radius: 36%;
-  box-shadow: 0 1px 3px #0005;
+  font-family: var(--head);
+  filter: drop-shadow(0 2px 2px #0008);
+}
+.dock button[aria-pressed="true"]::after {
+  background: #fff;
+  box-shadow: 0 0 5px #fff7;
 }
 .dock [data-app]::after {
   opacity: 1;

@@ -18,6 +18,17 @@ try {
       return route.fulfill({
         json: {
           title: goal,
+          icon:
+            goal === "Beacon"
+              ? {
+                  subject: "🔭",
+                  base: "#7246df",
+                  accent: "#85dafa",
+                  finish: "glass",
+                  shape: "gem",
+                  motion: "pulse",
+                }
+              : undefined,
           token: goal,
           id: goal,
           step: 1,
@@ -72,7 +83,7 @@ try {
   await page.locator(".hero").waitFor();
   await page.getByLabel("Describe your task").fill("Draft");
   assert.equal(
-    await page.locator(".dock [data-app] .task-tile b").first().innerText(),
+    await page.locator(".dock [data-app] .initial").first().textContent(),
     "A",
   );
   await click("Restore Atlas");
@@ -86,6 +97,10 @@ try {
   );
   await build("Beacon");
   assert.equal(await page.locator(".dock [data-app]").count(), 2);
+  assert.equal(
+    await page.locator(".dock [data-app] .pictograph").textContent(),
+    "🔭",
+  );
   await click("Restore Atlas");
   await active.getByRole("heading", { name: "Atlas" }).waitFor();
   assert.equal(await search.inputValue(), "Atlas 1");
@@ -94,6 +109,10 @@ try {
   await click("Restore Beacon");
   await active.getByRole("heading", { name: "Beacon" }).waitFor();
   assert.equal(await search.inputValue(), "Beacon 1");
+  assert.equal(
+    await page.locator(".dock [data-app] .pictograph").textContent(),
+    "🔭",
+  );
   assert.equal(
     await page.evaluate(() =>
       document.getAnimations().some((a) => a.id === "dock-flight"),

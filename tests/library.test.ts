@@ -83,6 +83,14 @@ function setup(t: TestContext) {
   const ticket: Ticket = {
     id: randomUUID(),
     title: "Inventory",
+    icon: {
+      subject: "📦",
+      base: "#6057de",
+      accent: "#ffca49",
+      finish: "paper",
+      shape: "ticket",
+      motion: "pop",
+    },
     goal: "Find inventory",
     operation: "Find inventory",
     step: 1,
@@ -159,6 +167,7 @@ test("signed guest, saved results and restored view permissions survive reopenin
   await assert.rejects(deleteApp(other, ref, dir));
   const step = (await openApp(owner, ref, dir)).steps[0];
   assert.equal(step.quote.token, "");
+  assert.deepEqual(step.quote.icon, ticket.icon);
   assert.equal(step.result.rows[0].title, "west");
   assert.equal(readView(step.result.viewToken, owner).count, 1);
   assert.throws(() => readView(step.result.viewToken, other));
@@ -172,6 +181,7 @@ test("two concurrent tabs and independent workers share an approval, preserve ea
     rerun(owner, ref, changed, send, dir),
   ]);
   assert.equal(a.id, b.id);
+  assert.deepEqual(a.icon, ticket.icon);
   assert.deepEqual(calls, [ticket.id]);
   const first = process().run(owner, a.id, verify(a.token, owner));
   const second = await process().run(owner, b.id, verify(b.token, owner));

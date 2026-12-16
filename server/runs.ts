@@ -96,7 +96,12 @@ export function journal({ send, render, directory: dir }: Dependencies) {
                 p,
                 previous.desk?.limit ?? original.result.minutes,
               );
-              return { ...artifact, ...view, viewToken: issueView(p, session) };
+              return {
+                ...artifact,
+                ...view,
+                icon: original.result.icon,
+                viewToken: issueView(p, session),
+              };
             } catch {
               return;
             }
@@ -104,7 +109,13 @@ export function journal({ send, render, directory: dir }: Dependencies) {
         : undefined;
       const result =
         reused ??
-        (await render(artifact, ticket.operation, ticket.minutes, session));
+        (await render(
+          artifact,
+          ticket.operation,
+          ticket.minutes,
+          session,
+          !ticket.icon,
+        ));
       await finish(dir, session, id, nonce, {
         ...base,
         status: "done",

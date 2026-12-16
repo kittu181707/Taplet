@@ -51,6 +51,7 @@ export type ParamHint = {
   max?: number;
 };
 export type Quote = {
+  icon?: import("./dock-icon").IconDesign;
   funding?: { available?: number; unavailable?: string };
   parameters?: ParamHint[];
   offer?: { label: string; limits: string };

@@ -1,0 +1,58 @@
+{
+  "books": {
+    "subject": "books",
+    "base": "#e8522b",
+    "accent": "#147b78",
+    "finish": "paper",
+    "shape": "free",
+    "motion": "rock"
+  },
+  "discussion": {
+    "subject": "discussion",
+    "base": "#14b787",
+    "accent": "#7ada46",
+    "finish": "candy",
+    "shape": "free",
+    "motion": "pop"
+  },
+  "weather": {
+    "subject": "weather",
+    "base": "#ffb514",
+    "accent": "#b8eaff",
+    "finish": "ceramic",
+    "shape": "free",
+    "motion": "float"
+  },
+  "watchlist": {
+    "subject": "watchlist",
+    "base": "#fa234c",
+    "accent": "#372337",
+    "finish": "chrome",
+    "shape": "free",
+    "motion": "flip"
+  },
+  "compare": {
+    "subject": "compare",
+    "base": "#7d5aff",
+    "accent": "#25d5ef",
+    "finish": "glass",
+    "shape": "free",
+    "motion": "pulse"
+  },
+  "tutorial": {
+    "subject": "tutorial",
+    "base": "#ffb32a",
+    "accent": "#4052d5",
+    "finish": "satin",
+    "shape": "free",
+    "motion": "swing"
+  },
+  "podcasts": {
+    "subject": "podcasts",
+    "base": "#ff57c6",
+    "accent": "#7534e7",
+    "finish": "neon",
+    "shape": "free",
+    "motion": "spin"
+  }
+}

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { iconSchema } from "@/lib/dock-icon";
 import { z } from "zod";
 import Ajv2020 from "ajv/dist/2020";
 import Ajv from "ajv";
@@ -69,6 +70,7 @@ const question = z.string().trim().min(1).max(500);
 export const intent = z.union([
   z.object({ clarification: question }),
   z.object({
+    icon: iconSchema.optional().catch(undefined),
     operation: z.string().trim().min(3).max(500).nullish(),
     remaining: z.string().trim().min(3).max(500).nullish(),
     title: z.string().min(1).max(90),
