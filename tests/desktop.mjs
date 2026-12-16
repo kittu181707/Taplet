@@ -71,6 +71,10 @@ try {
   await click("Minimize window");
   await page.locator(".hero").waitFor();
   await page.getByLabel("Describe your task").fill("Draft");
+  assert.equal(
+    await page.locator(".dock [data-app] .task-tile b").first().innerText(),
+    "A",
+  );
   await click("Restore Atlas");
   await search.waitFor();
   assert.equal(await search.inputValue(), "Atlas 1");

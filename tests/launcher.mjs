@@ -24,6 +24,14 @@ try {
     );
     const input = page.getByLabel("Describe your task");
     const brand = page.locator(".brand");
+    const product = await page.evaluate(
+      () => document.querySelector('meta[name="application-name"]').content,
+    );
+    assert.equal(await brand.getAttribute("aria-label"), product + " home");
+    assert.equal(
+      await brand.locator("small").innerText(),
+      "Burn the subscription",
+    );
     const icons = page.locator(".dock button");
     const press = (loc) => (touch ? loc.tap() : loc.click());
     await page.locator(".dock button:enabled").first().waitFor();
@@ -89,8 +97,19 @@ try {
       assert.match(await input.getAttribute("placeholder"), /Lisbon/);
       assert.equal(await input.inputValue(), "");
       await page.mouse.move(0, 0);
+      // Each object has a moving part independent of the dock's zoom.
       for (const icon of await icons.all()) {
-        await icon.hover();
+        await icon.hover({ position: { x: 12, y: 16 } });
+        await page.waitForFunction(
+          (svg) =>
+            Array.from(svg.querySelectorAll("g, path")).some(
+              (part) =>
+                part.classList.length &&
+                getComputedStyle(part).transform !== "none",
+            ),
+          await icon.locator(".tile svg").elementHandle(),
+          { timeout: 2000 },
+        );
         assert.equal(
           await input.evaluate((el) => el.scrollHeight <= el.clientHeight),
           true,

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { product, tagline } from "./identity";
 import "@fontsource-variable/dm-sans";
 import "./style.css";
 import "./workspace.css";
@@ -13,9 +14,10 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Burn the Subscription",
+  title: `${product} — ${tagline}`,
+  applicationName: product,
   description:
-    "Build a one-time tool from a public search, choose the results you want and take them with you.",
+    "Describe a task to build an interactive app. Use it once, save it, or run it again with different inputs.",
 };
 export default function RootLayout({
   children,

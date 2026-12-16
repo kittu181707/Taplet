@@ -5,18 +5,35 @@
   width: 17px;
   height: 17px;
 }
+.brand strong {
+  display: grid;
+  text-align: left;
+  gap: 0;
+  font:
+    730 1.31em/1.1 "DM Sans Variable",
+    var(--head);
+  letter-spacing: -0.052em;
+}
+.brand small {
+  font-size: 0.56em;
+  line-height: 1.25;
+  margin-top: 1px;
+  font-weight: 500;
+  letter-spacing: 0.005em;
+  color: #b7b6bc;
+}
 .flame canvas {
-  width: 139%;
-  height: 135%;
+  width: 54%;
+  height: 60%;
   position: absolute;
-  left: -19.5%;
-  bottom: -9%;
-  filter: drop-shadow(0 0 5px #ff45017a);
+  left: 26%;
+  bottom: 21%;
+  filter: drop-shadow(0 0 4px #ff4b00b3);
 }
 .flame::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 19%;
   z-index: -1;
   border-radius: 50%;
   background: linear-gradient(#ff7622, #ff5019 48%, #ff4d06);
@@ -89,7 +106,7 @@
   .flame::before {
     animation: none;
   }
-  .brand:hover span {
+  .brand:hover .flame {
     transform: none;
   }
 }
@@ -291,12 +308,13 @@
   margin: auto;
   width: max-content;
   padding: 0.175em 0.21em;
-  gap: 0.108em;
-  border-radius: 0.36em;
-  background: linear-gradient(180deg, #3c3c40bb, #19191de0);
-  border: 1px solid #ffffff40;
+  gap: 0.15em;
+  border-radius: 0.48em;
+  background: linear-gradient(178deg, #232326db, #0e0e11ee 70%);
+  border: 1px solid #ffffff2b;
   box-shadow:
-    inset 0 1px 1px #ffffff16,
+    inset 0 1px #ffffff1f,
+    inset 0 -3px 5px #0009,
     0 10px 40px #000a;
   backdrop-filter: blur(24px) saturate(165%);
   animation: appear 0.62s var(--ease) backwards;
@@ -318,12 +336,13 @@
 .dock button:after {
   content: "";
   position: absolute;
-  width: max(4px, 0.046em);
-  height: max(4px, 0.046em);
+  width: 0.24em;
+  height: 3px;
   bottom: -0.135em;
   opacity: 0;
-  background: white;
-  border-radius: 50%;
+  background: #ff8b42;
+  box-shadow: 0 0 6px #ff6c1b;
+  border-radius: 5px;
   scale: 0;
   transition:
     opacity 0.18s,
@@ -338,89 +357,29 @@
   position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 25%;
-  background: linear-gradient(180deg, var(--lit), var(--deep));
-  box-shadow:
-    inset 0 0.012em 0.026em #ffffffbc,
-    inset 0.005em 0.006em 0.012em #fff6,
-    inset 0 -0.012em 0.025em #0002,
-    0 0.024em 0.056em #0006;
   transform: translate(var(--dx, 0%), var(--lift)) scale(var(--zoom));
-  transition:
-    transform 0.32s cubic-bezier(0.2, 0.9, 0.31, 1.22),
-    box-shadow 0.24s;
+  transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.31, 1.22);
   pointer-events: none;
 }
 .tile svg {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: inherit;
   stroke-width: revert;
-}
-.tile:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 1px solid #ffffff30;
-  border-radius: inherit;
-  box-shadow: inset 0 1px 2px #fff4;
-  pointer-events: none;
-}
-.tile.notes,
-.tile.flower {
-  --lit: #fff;
-  --deep: #e9e9ec;
-}
-.tile.chat,
-.tile.camera {
-  --lit: #56f46e;
-  --deep: #08bd2d;
-}
-.tile.levels {
-  --lit: #323234;
-  --deep: #0c0c0c;
-}
-.tile.podcast {
-  --lit: #b855d9;
-  --deep: #792ab0;
-}
-.tile .symbol {
-  filter: drop-shadow(0 2px 2px #0002);
-}
-.tile .petals {
-  transform-origin: center;
-  transition: transform 0.7s var(--ease);
-}
-.tile.play {
-  --lit: #ff3e57;
-  --deep: #ff203f;
-  border-radius: 50%;
-  scale: 1.015;
-  box-shadow:
-    0 0 0 0.018em #230b10,
-    0 0 0 0.039em #ee2841,
-    0 0 0.11em 0.03em #ff1b4266,
-    inset 0 0.015em 0.055em #ffa6b64a;
-}
-.tile.play:before {
-  position: absolute;
-  content: "";
-  inset: -0.06em;
-  border-radius: 50%;
-  border: 0.026em solid #ff375a78;
-  opacity: 0.48;
+  overflow: visible;
+  filter: drop-shadow(0 0.055em 0.04em #0009);
+  transform: perspective(190px);
   transition:
-    scale 0.32s var(--ease),
-    opacity 0.32s;
-}
-.dock button:has(.play) {
-  z-index: 1;
+    transform 0.32s var(--ease),
+    filter 0.25s;
 }
 .dock button:is(:focus-visible, [aria-pressed="true"]) {
-  --lift: -10%;
-  --zoom: 1.08;
+  --lift: -8%;
+  --zoom: 1.07;
   z-index: 2;
+}
+.dock button[aria-pressed="true"] .tile svg {
+  filter: drop-shadow(0 0.035em 0.09em #ff6a214f) brightness(1.12);
 }
 .dock-label {
   pointer-events: none;
@@ -428,8 +387,8 @@
   bottom: calc(177% + 12px);
   opacity: 0;
   transform: translateY(5px);
-  color: #f5f5f7;
-  background: #262628ed;
+  color: #faf9f8;
+  background: #1d1d20f5;
   border: 1px solid #ffffff2e;
   padding: 6px 11px;
   font-size: 12px;
@@ -448,30 +407,18 @@
 @media (hover: hover) and (pointer: fine) {
   .dock button:hover {
     z-index: 4;
-    --lift: -21%;
-    --zoom: 1.24;
+    --lift: -22%;
+    --zoom: 1.26;
   }
   .dock button:has(+ button:hover) {
-    --lift: -8%;
-    --zoom: 1.075;
-    --dx: -16%;
+    --dx: -10%;
+    --lift: -5%;
+    --zoom: 1.04;
   }
   .dock button:hover + button {
-    --lift: -8%;
-    --zoom: 1.075;
-    --dx: 16%;
-  }
-  .dock button:hover + button + button {
-    --dx: 15%;
-  }
-  .dock button:has(+ button + button:hover) {
-    --dx: -15%;
-  }
-  .dock button:hover + button + button + button {
     --dx: 10%;
-  }
-  .dock button:has(+ button + button + button:hover) {
-    --dx: -10%;
+    --lift: -5%;
+    --zoom: 1.04;
   }
   .dock button:hover .dock-label {
     opacity: 1;
@@ -481,44 +428,92 @@
   .dock:has(button:hover) button:not(:hover) .dock-label {
     opacity: 0;
   }
-  .dock button:hover + button + button + button + button {
-    --dx: 5%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dock
+    button:is([data-tilt]:hover, :focus-visible, [data-bouncing])
+    .tile
+    svg {
+    transform: perspective(190px) rotateX(var(--pitch, 6deg))
+      rotateY(var(--turn, -9deg));
+    filter: drop-shadow(0 0.11em 0.08em #0009) brightness(1.1);
   }
-  .dock button:has(+ button + button + button + button:hover) {
-    --dx: -5%;
+  .tile :is(.book-top, .reply, .cloud, .frames, .playhead, .folder) {
+    transition: transform 0.46s var(--ease);
   }
-  .dock button:hover .play:before {
-    scale: 1.16;
-    opacity: 0.78;
-  }
-  .dock button:hover .petals {
-    transform: rotate(45deg);
-  }
-  .dock button:hover .level {
-    animation: meter 0.44s ease-in-out infinite alternate;
-    transform-origin: 50% 50%;
-  }
-  .dock button:hover .broadcast {
-    animation: broadcast 1.4s ease-in-out infinite alternate;
-    transform-origin: 50% 45%;
+  .dock button:is([data-tilt]:hover, :focus-visible, [data-bouncing]) {
+    .book-top {
+      transform: translateY(-13px) rotate(-6deg);
+      transform-origin: 50% 40%;
+    }
+    .reply {
+      transform: translate(-4px, -9px);
+    }
+    .word {
+      animation: chime 0.58s infinite alternate ease-in-out;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .sun {
+      animation: sundial 6s infinite linear;
+      transform-origin: 62px 36px;
+    }
+    .cloud {
+      transform: translate(-7px, 6px);
+    }
+    .frames {
+      transform: translateY(-11px);
+    }
+    .playhead {
+      transform: translateX(5px);
+    }
+    .column,
+    .sound {
+      animation: chime 0.52s infinite alternate ease-in-out;
+      transform-box: fill-box;
+      transform-origin: bottom;
+    }
+    .sound {
+      animation-duration: 0.33s;
+      transform-origin: center;
+    }
+    .tassel {
+      animation: swing 0.63s infinite alternate ease-in-out;
+      transform-origin: 84px 51px;
+    }
+    .folder {
+      transform: skewX(-6deg) scaleY(0.85);
+      transform-origin: 50% 85%;
+    }
+    :is(.word, .sound):nth-child(even),
+    .compare g:nth-child(2) > .column {
+      animation-delay: -0.39s;
+    }
+    :is(.word, .sound):nth-child(3),
+    .compare g:nth-child(3) > .column {
+      animation-delay: -0.67s;
+    }
   }
 }
-@keyframes meter {
-  from {
-    transform: scaleY(0.5);
-  }
+@keyframes sundial {
   to {
-    transform: scaleY(1.2);
+    transform: rotate(360deg);
   }
 }
-@keyframes broadcast {
+@keyframes chime {
   from {
-    opacity: 0.6;
-    transform: scale(0.88);
+    transform: scaleY(0.54);
   }
   to {
-    opacity: 1;
-    transform: scale(1.07);
+    transform: scaleY(1.12);
+  }
+}
+@keyframes swing {
+  from {
+    transform: rotate(17deg);
+  }
+  to {
+    transform: rotate(-21deg);
   }
 }
 .dock button:not(:disabled):active {
@@ -605,13 +600,6 @@
     --zoom: 1 !important;
     --dx: 0% !important;
     --lift: 0% !important;
-  }
-  .dock button:after,
-  .tile.play:before {
-    transition: none;
-  }
-  .dock button:hover .petals {
-    transform: none;
   }
   .activity i:nth-child(even) {
     opacity: 0.35;
@@ -709,35 +697,28 @@ html:has(.dock) {
   height: 0.97em;
   margin-inline: 0.13em;
 }
-.dock .task-tile {
-  display: grid;
-  place-items: center;
-}
-.task-tile svg {
-  width: 64%;
-  height: 64%;
-  stroke-width: 2.1;
-  filter: drop-shadow(0 0.02em 0.04em #0004);
-}
 .task-tile b {
   position: absolute;
-  right: -4%;
-  bottom: -4%;
-  background: #fff;
+  right: 5%;
+  bottom: 7%;
+  background: linear-gradient(#ffe0ac, #ff7626);
   color: #151517;
   font-weight: 750;
   font-size: 0.28em;
   line-height: 1.38;
   width: 1.38em;
-  border-radius: 50%;
+  border-radius: 36%;
   box-shadow: 0 1px 3px #0005;
 }
 .dock [data-app]::after {
-  opacity: 0.72;
+  opacity: 1;
+  background: #93929c;
+  box-shadow: none;
   scale: 1;
 }
 .dock [data-app][aria-pressed="true"]::after {
-  opacity: 1;
+  background: #ff8b42;
+  box-shadow: 0 0 6px #ff6c1b;
 }
 .dock [data-app] .dock-label {
   max-width: min(230px, 50vw);

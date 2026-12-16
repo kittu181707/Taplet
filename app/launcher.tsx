@@ -2,16 +2,9 @@
 
 import { useState, useLayoutEffect, useRef } from "react";
 import type { DockApp } from "./desktop";
-import {
-  List,
-  ChartColumn,
-  CalendarDays,
-  Columns3,
-  PencilLine,
-  PanelsTopLeft,
-} from "lucide-react";
+import { product, tagline } from "./identity";
 import { Flame } from "./scene";
-import { AppIcon } from "./art";
+import { AppIcon, TaskIcon } from "./art";
 
 export function Brand({
   disabled,
@@ -26,7 +19,7 @@ export function Brand({
       className="brand"
       type="button"
       disabled={disabled}
-      aria-label="Burn the Subscription home"
+      aria-label={product + " home"}
       onClick={() => {
         ignite((n) => n + 1);
         home();
@@ -48,7 +41,10 @@ export function Brand({
           </i>
         )}
       </span>
-      Burn the Subscription
+      <strong>
+        {product}
+        <small>{tagline}</small>
+      </strong>
     </button>
   );
 }
@@ -57,43 +53,43 @@ export function Brand({
 const starters = [
   {
     name: "Explore books",
-    icon: "notes",
+    icon: "books",
     preview: "Sort design books by year",
     goal: "Find books about the history of design and sort them by publication year.",
   },
   {
     name: "Find discussions",
-    icon: "chat",
+    icon: "discussion",
     preview: "Find Reddit posts about standing desks",
     goal: "Make a shortlist of Reddit discussions about standing desks.",
   },
   {
     name: "Check the weather",
-    icon: "flower",
+    icon: "weather",
     preview: "Check Lisbon’s five-day forecast",
     goal: "Compare the next 5 days of weather in Lisbon for outdoor photography.",
   },
   {
     name: "Build a watchlist",
-    icon: "play",
+    icon: "watchlist",
     preview: "Build a 20-minute Excel watchlist",
     goal: "Find Excel pivot table tutorials on YouTube that fit into 20 minutes.",
   },
   {
     name: "Compare videos",
-    icon: "levels",
+    icon: "compare",
     preview: "Compare views and likes on baking videos",
     goal: "Compare views and likes on YouTube videos about baking sourdough.",
   },
   {
     name: "Find tutorials",
-    icon: "camera",
+    icon: "tutorial",
     preview: "Find portrait lighting tutorials",
     goal: "Find beginner video tutorials on framing and lighting a portrait.",
   },
   {
     name: "Explore podcasts",
-    icon: "podcast",
+    icon: "podcasts",
     preview: "Find podcasts about design",
     goal: "Find podcast episodes about designing everyday objects.",
   },
@@ -106,47 +102,19 @@ function bounce(button: HTMLButtonElement) {
       .getAnimations()
       .find((a) => a.id === "launch")
       ?.cancel();
-    tile.animate(
-      ["0%", "-52%", "0%", "-19%", "0%", "-5%", "0%"].map((y, i) => ({
+    button.toggleAttribute("data-bouncing", true);
+    const motion = tile.animate(
+      ["0%", "-40%", "0%", "-15%", "0%", "-5%", "0%"].map((y, i) => ({
         translate: "0 " + y,
+        rotate: [0, -10, 4, -3, 1, 0, 0][i] + "deg",
+        scale: [0.9, 1.08, 0.93, 1.04, 0.99, 1, 1][i].toString(),
         offset: [0, 0.28, 0.53, 0.69, 0.84, 0.92, 1][i],
         easing: i % 2 ? "ease-in" : "ease-out",
       })),
       { duration: 730, id: "launch" },
     );
+    motion.onfinish = () => button.removeAttribute("data-bouncing");
   }
-}
-
-function TaskIcon({ app }: { app: DockApp }) {
-  const View = app.view.includes("Bars(")
-    ? ChartColumn
-    : app.view.includes("Editor(")
-      ? PencilLine
-      : app.view.includes("Timeline(")
-        ? CalendarDays
-        : app.view.includes("Compare(")
-          ? Columns3
-          : app.view.includes("Results(")
-            ? List
-            : PanelsTopLeft;
-  const hue = (210 + app.id * 137.5) % 360;
-  return (
-    <span
-      className="tile task-tile"
-      aria-hidden="true"
-      style={{
-        background:
-          "linear-gradient(150deg,hsl(" +
-          hue +
-          " 98% 71%),hsl(" +
-          (hue + 22) +
-          " 85% 44%))",
-      }}
-    >
-      <View />
-      <b>{Array.from(app.title.trim())[0]?.toUpperCase()}</b>
-    </span>
-  );
 }
 
 export function Dock({
@@ -198,6 +166,17 @@ export function Dock({
       data-running={apps.length || undefined}
       style={{ "--count": apps.length + 8.2 } as React.CSSProperties}
       className="dock"
+      onPointerMove={(e) => {
+        if (e.pointerType === "touch" || !(e.target instanceof Element)) return;
+        const button = e.target.closest("button");
+        if (!button) return;
+        button.toggleAttribute("data-tilt", true);
+        const rect = button.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width - 0.5;
+        const y = (e.clientY - rect.top) / rect.height - 0.5;
+        button.style.setProperty("--turn", x * 34 + "deg");
+        button.style.setProperty("--pitch", -y * 32 + "deg");
+      }}
       onPointerLeave={() => preview("")}
       onBlur={() => preview("")}
     >
