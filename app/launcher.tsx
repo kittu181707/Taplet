@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Print } from "./art";
+import { AppIcon } from "./art";
 
 export function Brand({
   disabled,
@@ -71,34 +71,46 @@ export function Brand({
 // Prompt starters only. Each choice uses the ordinary task input and planner.
 const starters = [
   {
-    name: "Build a watchlist",
-    icon: "video",
-    label: "Watchlist",
-    goal: "Find Excel pivot table tutorials on YouTube that fit into 20 minutes.",
-  },
-  {
-    name: "Check the weather",
-    icon: "sky",
-    label: "Weather",
-    goal: "Compare the next 5 days of weather in Lisbon for an outdoor picnic.",
+    name: "Explore books",
+    icon: "notes",
+    preview: "Sort design books by year",
+    goal: "Find books about the history of design and sort them by publication year.",
   },
   {
     name: "Find discussions",
     icon: "chat",
-    label: "Discussions",
+    preview: "Find Reddit posts about standing desks",
     goal: "Make a shortlist of Reddit discussions about standing desks.",
   },
   {
+    name: "Check the weather",
+    icon: "flower",
+    preview: "Check Lisbon’s five-day forecast",
+    goal: "Compare the next 5 days of weather in Lisbon for outdoor photography.",
+  },
+  {
+    name: "Build a watchlist",
+    icon: "play",
+    preview: "Build a 20-minute Excel watchlist",
+    goal: "Find Excel pivot table tutorials on YouTube that fit into 20 minutes.",
+  },
+  {
     name: "Compare videos",
-    icon: "stats",
-    label: "Compare",
+    icon: "levels",
+    preview: "Compare views and likes on baking videos",
     goal: "Compare views and likes on YouTube videos about baking sourdough.",
   },
   {
-    name: "Explore books",
-    icon: "books",
-    label: "Books",
-    goal: "Find books about the history of design and sort them by publication year.",
+    name: "Find tutorials",
+    icon: "camera",
+    preview: "Find portrait lighting tutorials",
+    goal: "Find beginner video tutorials on framing and lighting a portrait.",
+  },
+  {
+    name: "Explore podcasts",
+    icon: "podcast",
+    preview: "Find podcasts about design",
+    goal: "Find podcast episodes about designing everyday objects.",
   },
 ] as const;
 
@@ -123,7 +135,7 @@ export function Dock({
       onPointerLeave={() => preview("")}
       onBlur={() => preview("")}
     >
-      {starters.map((item, index) => (
+      {starters.map((item) => (
         <button
           type="button"
           key={item.icon}
@@ -131,10 +143,11 @@ export function Dock({
           aria-label={item.name}
           aria-pressed={goal === item.goal}
           onPointerEnter={(e) => {
-            if (e.pointerType !== "touch") preview(item.goal);
+            if (e.pointerType !== "touch") preview(item.preview);
           }}
           onFocus={(e) => {
-            if (e.currentTarget.matches(":focus-visible")) preview(item.goal);
+            if (e.currentTarget.matches(":focus-visible"))
+              preview(item.preview);
           }}
           onClick={() => {
             if (!picked) saveDraft(goal);
@@ -142,15 +155,9 @@ export function Dock({
             choose(item.goal === goal ? draft : item.goal);
           }}
         >
-          <span className="ticket" aria-hidden="true">
-            <span className="stub">
-              <b>0{index + 1}</b>
-              <i />
-            </span>
-            <strong>{item.label}</strong>
-            <Print icon={item.icon} />
-            <span className="tear" />
-            <span className="barcode" />
+          <AppIcon icon={item.icon} />
+          <span className="dock-label" aria-hidden="true">
+            {item.name}
           </span>
         </button>
       ))}

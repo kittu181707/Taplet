@@ -1,132 +1,158 @@
-// Original two-ink illustrations, printed directly onto the ticket stock.
-const drawings = {
-  video: (
-    <g transform="translate(6 4) rotate(-7 54 42)">
-      <path d="M14 33h80v43H14z" fill="var(--ink)" />
-      <path d="M14 33h80v12H14z" fill="var(--paper)" />
-      <path d="M15 32 12 21 88 3l3 11z" fill="var(--paper)" />
-      <path
-        d="m23 18 10 8 9-2-10-8zm22-5 10 8 9-2-10-8zm22-5 10 8 9-2-10-8zM22 34l-6 10h10l6-10zm21 0-6 10h10l6-10zm21 0-6 10h10l6-10zm21 0-6 10h10l5-10z"
-        fill="var(--ink)"
-        stroke="none"
-      />
-      <path d="M49 51v19l17-10z" fill="var(--paper)" stroke="none" />
-      <path d="m98 19 8-4m-8 10 9 2m-12-14 3-8" />
-    </g>
-  ),
-  sky: (
-    <g>
-      <g className="sun-rays">
-        {Array.from({ length: 18 }, (_, i) => (
-          <path
-            d="M69 1v7"
-            key={i}
-            transform={"rotate(" + i * 20 + " 69 34)"}
+import { useId } from "react";
+
+const petals = [
+  "#ff8c00",
+  "#ffce00",
+  "#88ca22",
+  "#00b681",
+  "#298fff",
+  "#8945df",
+  "#f23890",
+  "#ff464f",
+];
+const levels = [
+  4, 15, 8, 30, 77, 39, 55, 28, 63, 9, 14, 20, 9, 25, 14, 8, 4, 2, 1,
+];
+
+function Artwork({ icon }: { icon: Glyph }) {
+  const id = useId();
+  if (icon === "notes")
+    return (
+      <>
+        <path d="M0 0h100v26H0z" fill="#ffd62c" />
+        <path
+          d="M6 29H94"
+          stroke="#b49947"
+          strokeWidth="2"
+          opacity=".5"
+          strokeLinecap="round"
+          strokeDasharray=".2 5"
+        />
+        <path
+          d="M13 50h74M13 75h74"
+          stroke="#c4c4c6"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </>
+    );
+  if (icon === "flower")
+    return (
+      <g className="petals">
+        {petals.map((color, i) => (
+          <rect
+            transform={"rotate(" + i * 45 + " 50 50)"}
+            key={color}
+            x="39"
+            y="9"
+            rx="11"
+            width="22"
+            height="37"
+            fill={color}
+            opacity=".91"
+            style={{ mixBlendMode: "multiply" }}
           />
         ))}
       </g>
-      <circle cx="69" cy="34" r="19" fill="var(--ink)" />
+    );
+  if (icon === "play")
+    return (
       <path
-        d="M28 66c-20 0-21-27-1-28 7-22 38-18 40 2 22-2 24 26 4 26Z"
-        fill="var(--paper)"
+        d="M38 29 Q38 23 44 26 L77 46 Q83 50 77 54 L44 74 Q38 77 38 71Z"
+        fill="#fff"
       />
-      <path d="M22 60h54m-56-5h59m-58-5h53" strokeWidth="1.25" />
-      <path className="rain" d="m32 73-4 6m19-6-6 9m21-9-4 6" />
-    </g>
-  ),
-  chat: (
-    <g>
-      <path
-        d="M48 40h44a13 13 0 0 1 13 13v7a13 13 0 0 1-13 13h-2l4 11-19-11H48a16 16 0 0 1 0-33Z"
-        fill="var(--paper)"
-      />
-      <path d="M58 64h36m-26-5h26m-21-5h21m-18-5h14" strokeWidth="1.6" />
-      <path
-        d="M13 33C13 3 85 2 85 33c0 16-18 25-38 25L25 70l5-16Q13 48 13 33Z"
-        fill="var(--ink)"
-      />
-      {[35, 49, 63].map((x) => (
-        <circle
-          key={x}
-          cx={x}
-          cy="34"
-          r="4.5"
-          fill="var(--paper)"
-          stroke="none"
-        />
-      ))}
-      <path d="m90 20 9-6m-16-1 4-9m6 25 11-2" />
-    </g>
-  ),
-  stats: (
-    <g>
-      {[0, 1, 2].map((i) => (
-        <g key={i} transform={"translate(" + (15 + i * 29) + " 0)"}>
-          <path
-            d={`M0 74v-${17 + i * 16}l10-6 18 5v${17 + i * 16}l-10 7Z`}
-            fill="var(--paper)"
-          />
-          <path
-            d={`M18 80v-${17 + i * 16}l10-7v${17 + i * 16}z`}
-            fill="var(--ink)"
-          />
-          <path d={`M0 ${57 - i * 16}l18 6`} />
-          {Array.from({ length: 4 + i * 4 }, (_, j) => (
-            <path key={j} d={`M3 ${72 - j * 4}l12 4`} strokeWidth="1.3" />
+    );
+  if (icon === "levels")
+    return (
+      <>
+        <g strokeLinecap="round">
+          {levels.map((height, i) => (
+            <path
+              className="level"
+              key={i}
+              style={{ animationDelay: -i * 0.093 + "s" }}
+              d={`M${9 + i * 4.55} ${50 - height / 2}v${height}`}
+              strokeWidth="1.6"
+              stroke={i < 9 ? "#ff5b47" : "#fff"}
+            />
           ))}
         </g>
-      ))}
-      <path d="M14 40 60 11m-16-2 17 1-5 16" strokeWidth="4" />
-    </g>
-  ),
-  books: (
-    <g transform="rotate(5 60 44)">
-      {[2, 1, 0].map((i) => (
-        <g key={i} transform={`translate(${i === 1 ? 5 : 0} ${i * 19 + 4})`}>
-          <path d="M17 17 63 1l36 9-48 18Z" fill="var(--ink)" />
-          <path
-            d="m17 17 34 11q-4 5 0 11L17 29q-6-5 0-12Z"
-            fill="var(--paper)"
-          />
-          <path
-            d="m51 28 48-18q-5 6-1 12L51 39q-4-6 0-11Z"
-            fill="var(--paper)"
-          />
-          <path d="m54 31 40-15M54 35l40-15" strokeWidth="1" />
-          <path d="m20 22 23 7" strokeWidth="2" />
-        </g>
-      ))}
-    </g>
-  ),
-};
-export type Illustration = keyof typeof drawings;
-export function Print({ icon }: { icon: Illustration }) {
+        <path d="M48 11v78" stroke="#4eabff" strokeWidth="1.5" />
+        <circle cx="48" cy="11" r="3" fill="#4eabff" />
+        <circle cx="48" cy="89" r="3" fill="#4eabff" />
+      </>
+    );
   return (
-    <svg
-      className={"print " + icon}
-      aria-hidden="true"
-      viewBox="0 0 120 90"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {drawings[icon]}
-    </svg>
+    <>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2=".06" y2="1">
+          <stop stopColor="#f4f8f8" />
+          <stop offset=".27" stopColor="#fff" />
+          <stop offset=".61" stopColor="#f7fcfa" />
+          <stop
+            offset=".88"
+            stopColor={icon === "podcast" ? "#dfbbff" : "#b6efbf"}
+          />
+          <stop offset="1" stopColor="#fff" />
+        </linearGradient>
+      </defs>
+      {icon === "podcast" && (
+        <g
+          className="broadcast"
+          fill="#fff"
+          fillOpacity=".16"
+          stroke="#f9e5ff"
+          strokeOpacity=".58"
+          strokeWidth="1"
+        >
+          <circle cx="50" cy="45" r="35" />
+          <circle cx="50" cy="45" r="22" />
+        </g>
+      )}
+      <g className="symbol" fill={"url(#" + id + ")"}>
+        {icon === "podcast" ? (
+          <>
+            <circle cx="50" cy="45" r="9" />
+            <path d="M41 65Q41 56 50 56T59 65L55 85Q54 90 50 90T45 85Z" />
+          </>
+        ) : icon === "chat" ? (
+          <path d="M13 47C13 29 29 17 50 17S87 29 87 47C87 65 69 78 48 78L31 85Q26 88 28 82L31 73Q13 64 13 47Z" />
+        ) : (
+          <>
+            <rect x="14" y="29" width="48" height="43" rx="10" />
+            <path d="M65 45 79 33Q84 29 84 36L85 65Q85 72 79 67L65 56Z" />
+          </>
+        )}
+      </g>
+    </>
   );
 }
 
-export function Printer() {
+export type Glyph =
+  "notes" | "chat" | "flower" | "play" | "levels" | "camera" | "podcast";
+
+export function AppIcon({ icon }: { icon: Glyph }) {
   return (
-    <div className="printer" aria-hidden="true">
-      <div>
-        <span>Burn the Subscription</span>
-        <i />
-        <i />
-        <i />
-        <b className="barcode" />
-      </div>
+    <span className={"tile " + icon} aria-hidden="true">
+      <svg viewBox="0 0 100 100" fill="none">
+        <Artwork icon={icon} />
+      </svg>
+    </span>
+  );
+}
+
+export function Activity() {
+  return (
+    <div className="activity" aria-hidden="true">
+      {Array.from({ length: 12 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            rotate: i * 30 + "deg",
+            animationDelay: (i - 12) / 12 + "s",
+          }}
+        />
+      ))}
     </div>
   );
 }

@@ -35,6 +35,13 @@ try {
         document.documentElement.scrollWidth - innerWidth,
         document.querySelector("form").getBoundingClientRect().top,
       ]);
+    assert.equal(
+      await page
+        .locator("body")
+        .evaluate((b) => getComputedStyle(b).backgroundColor),
+      "rgb(0, 0, 0)",
+    );
+    assert.equal(await page.locator(".dock .tile svg").count(), 7);
     const before = await bounds();
     assert.equal(before[2], 0);
     await press(brand);
@@ -46,9 +53,17 @@ try {
     await page.waitForTimeout(900);
     assert.deepEqual(await bounds(), before);
     if (!touch) {
-      await icons.nth(1).hover();
+      await page.getByRole("button", { name: "Check the weather" }).hover();
       assert.match(await input.getAttribute("placeholder"), /Lisbon/);
       assert.equal(await input.inputValue(), "");
+      await page.mouse.move(0, 0);
+      for (const icon of await icons.all()) {
+        await icon.hover();
+        assert.equal(
+          await input.evaluate((el) => el.scrollHeight <= el.clientHeight),
+          true,
+        );
+      }
       await page.mouse.move(0, 0);
     }
     await input.fill("My own request");
@@ -60,7 +75,7 @@ try {
       choices.add(await input.inputValue());
       assert.equal(await icons.nth(i).getAttribute("aria-pressed"), "true");
     }
-    assert.equal(choices.size, 5);
+    assert.equal(choices.size, 7);
     await press(icons.last());
     assert.equal(await input.inputValue(), "My own request");
     assert.deepEqual(await bounds(), before);

@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { dollars } from "@/lib/workspace";
 import type { Quote, Result } from "@/lib/workspace";
-import { Printer } from "./art";
+import { Activity } from "./art";
 import { Desk } from "./desk";
 import { Library, type Panel } from "./library";
 import { useFlow } from "./use-flow";
@@ -199,17 +199,7 @@ export default function Home() {
               />
 
               <h1>
-                One task.{" "}
-                <em>
-                  One app.
-                  <svg
-                    viewBox="0 0 240 19"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                  >
-                    <path d="M4 14Q89 -1 235 9Q142 6 60 16" />
-                  </svg>
-                </em>
+                One task. <span>One app.</span>
               </h1>
               <div className="composer">
                 <form
@@ -310,7 +300,7 @@ export default function Home() {
         )}
         {busy && (
           <section className="panel loading" role="status">
-            <Printer />
+            <Activity />
             <h2>
               {busy === "restore"
                 ? "Restoring your work"
