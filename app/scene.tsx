@@ -101,86 +101,93 @@ export function Flame() {
   return <canvas ref={ref} width="80" height="96" />;
 }
 
-// Broad, radiused folds frame a quiet center. On a phone, route the
-// returns above and below the composer instead of behind its edges.
-function graphite(width: number, height: number) {
-  const sheet = document.createElement("canvas");
-  sheet.width = width;
-  sheet.height = height;
-  const ctx = sheet.getContext("2d")!;
-  const portrait = width < height * 1.16;
-  const r = min(
-    width * (portrait ? 0.113 : 0.069),
-    height * (portrait ? 0.073 : 0.091),
-  );
-  const path = new Path2D();
-  const shadow = new Path2D();
-  const pi = Math.PI;
-  const top = height * (portrait ? 0.149 : 0.139);
-  const left = width * (portrait ? 0.62 : 0.237);
-  const side = width * 0.077;
-  const upper = new Path2D();
-  upper.moveTo(-r, top);
-  upper.arc(left, top + r, r, -pi / 2, pi / 2);
-  if (portrait) {
-    upper.lineTo(-r, top + 2 * r);
-  } else {
-    upper.arcTo(side, top + 2 * r, side, height + r, r * 1.7);
-    upper.lineTo(side, height + r);
-  }
-  path.addPath(upper);
-  if (!portrait) upper.lineTo(-r, height + r);
-  shadow.addPath(upper);
-
-  if (!portrait) {
-    const right = width * 0.825;
-    const fold = new Path2D();
-    fold.moveTo(width + r, height * 0.735);
-    fold.arcTo(right, height * 0.735, right, 0, r * 1.55);
-    fold.arc(right + r, height * 0.28, r, pi, 2 * pi);
-    fold.arcTo(right + 2 * r, height * 0.51, width + r, height * 0.51, r * 0.7);
-    fold.lineTo(width + r, height * 0.51);
-    path.addPath(fold);
-    shadow.addPath(fold);
-  }
-
-  const low = height * (portrait ? 0.645 : 0.647);
-  const x = side + 2 * r;
-  const bottom = new Path2D();
-  if (portrait) {
-    bottom.moveTo(width + r, low);
-    bottom.arc(width * 0.34, low + r, r, -pi / 2, pi / 2, true);
-    bottom.arcTo(width * 0.72, low + 2 * r, width * 0.72, height + r, r);
-    bottom.lineTo(width * 0.72, height + r);
-  } else {
-    bottom.moveTo(x, height + r);
-    bottom.arcTo(x, low, width, low, r * 1.18);
-    bottom.arc(width * 0.545, low + r, r, -pi / 2, pi / 2);
-    bottom.arcTo(x + 2 * r, low + 2 * r, x + 2 * r, height + r, r * 0.95);
-    bottom.lineTo(x + 2 * r, height + r);
-  }
-  path.addPath(bottom);
-  if (portrait) bottom.lineTo(width + r, height + r);
-  shadow.addPath(bottom);
-
-  // Bake the bevel and sharp rim once. Only the reflection moves per frame.
-  ctx.fillStyle = "#000";
-  ctx.fillRect(0, 0, width, height);
-  const samples = Math.min(96, Math.ceil(r));
-  for (let i = samples; i > 0; i--) {
-    const t = i / samples;
-    const brightness = floor(186 * (1 - t) ** 1.44);
-    ctx.strokeStyle =
-      "rgb(" + brightness + "," + brightness + "," + brightness * 1.08 + ")";
-    ctx.lineWidth = t * r * 2;
+// Each fin twists about its spine as it rises. Project both long edges
+// through the same camera and paint from the rear of the stack forward.
+function plume(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  time: number,
+  px: number,
+  py: number,
+  phase: number,
+) {
+  const count = 29;
+  const yaw = 0.25 * sin(time * 0.47 + phase) + px * 0.44;
+  const pitch = 0.15 * cos(time * 0.38 + phase) + py * 0.22;
+  const cy = cos(yaw),
+    sy = sin(yaw),
+    cx = cos(pitch),
+    sx = sin(pitch);
+  const arc = sin(time * 0.54 + phase);
+  const steps = 62;
+  // Each row stores projected left and right points as x0, y0, x1, y1.
+  const edge = new Float32Array(4 * (steps + 1));
+  for (let i = 0; i < count; i++) {
+    const u = i / (count - 1);
+    const spread = u - 0.5;
+    const length = 1.31 - 0.29 * u + 0.035 * sin(time * 0.58 + u * 5 + phase);
+    const tilt = phase * 0.06 + u * 0.45 + arc * 0.16;
+    for (let j = 0; j <= steps; j++) {
+      const v = j / steps;
+      const angle = tilt + 0.75 * sin(v * 6 + u * 2 + arc * 0.4);
+      const taper = (0.65 + 0.35 * sin(Math.PI * v)) * (1 - v ** 8);
+      const bend = sin(v * 6.3 + spread * 1.23 + 0.46 * arc - 0.83);
+      const x = 0.15 + 0.31 * u + 0.153 * bend + 0.045 * arc * v - 0.205 * v;
+      const y = v * length;
+      const z = 0.42 * spread + 0.13 * sin(v * 4 + u * 2 + time * 0.37 + phase);
+      for (let k = 0; k < 2; k++) {
+        const d = (k - 0.5) * 0.145 * taper;
+        const a = x + d * cos(angle),
+          b = z + d * sin(angle);
+        const rx = a * cy + b * sy;
+        const rz = b * cy - a * sy;
+        const ry = (y - 0.5) * cx - rz * sx;
+        const depth = (y - 0.5) * sx + rz * cx;
+        const projection = 2.8 / (2.8 - depth);
+        const idx = j * 4 + k * 2;
+        edge[idx] = rx * projection;
+        edge[idx + 1] = ry * projection + 0.5;
+      }
+    }
+    const path = new Path2D();
+    path.moveTo(edge[0], edge[1]);
+    for (let j = 1; j <= steps; j++) path.lineTo(edge[4 * j], edge[4 * j + 1]);
+    for (let j = steps; j >= 0; j--)
+      path.lineTo(edge[4 * j + 2], edge[4 * j + 3]);
+    path.closePath();
+    const heat = (0.5 + 0.5 * cos(u * 6 + time * 0.56 + phase)) ** 4;
+    const shine = 0.5 + 0.5 * sin(u * 9 + time * 0.47 + phase + px);
+    const band = 0.48 + 0.14 * sin(u * 4 + 0.45 * time + phase) - py * 0.09;
+    const reflection = 84 * shine;
+    const grad = ctx.createLinearGradient(0.15, 0, -0.08, length);
+    grad.addColorStop(0, "#000");
+    grad.addColorStop(band - 0.19, "#08090c");
+    grad.addColorStop(band - 0.04, "#26262b");
+    grad.addColorStop(
+      band,
+      `rgb(${40 + reflection} ${41 + reflection} ${45 + reflection})`,
+    );
+    grad.addColorStop(band + 0.13, "#17191f");
+    grad.addColorStop(band + 0.22, "#070709");
+    grad.addColorStop(0.89, `rgb(${27 + 70 * heat} ${18 + 20 * heat} 16)`);
+    grad.addColorStop(1, "#000");
+    ctx.fillStyle = grad;
+    ctx.fill(path);
+    const light = ctx.createLinearGradient(0.15, 0, -0.08, length);
+    light.addColorStop(0, "#111217");
+    light.addColorStop(band - 0.2, "#393a42");
+    light.addColorStop(band, `rgb(248 249 255 / ${0.35 + 0.65 * shine})`);
+    light.addColorStop(
+      band + 0.12,
+      `rgb(${71 + 172 * heat} ${72 + 24 * heat} ${82 - 44 * heat})`,
+    );
+    light.addColorStop(0.83, `rgb(254 97 24 / ${0.11 + 0.88 * heat})`);
+    light.addColorStop(0.94, `rgb(255 124 60 / ${0.08 + 0.72 * heat})`);
+    light.addColorStop(1, "#0000");
+    ctx.lineWidth = min(1.5, devicePixelRatio) / size;
+    ctx.strokeStyle = light;
     ctx.stroke(path);
   }
-  ctx.fillStyle = "#000000c0";
-  ctx.fill(shadow);
-  ctx.strokeStyle = "#fcfeff";
-  ctx.lineWidth = max(1, r * 0.015);
-  ctx.stroke(path);
-  return sheet;
 }
 
 export function Landscape() {
@@ -190,51 +197,39 @@ export function Landscape() {
     const context = canvas.getContext("2d", { alpha: false });
     if (!context) return;
     const ctx = context;
-    let sheet: HTMLCanvasElement | undefined;
-    let elapsed = 0,
-      x = 0,
+    let x = 0,
       y = 0,
       tx = 0,
-      ty = 0;
+      ty = 0,
+      elapsed = 0;
     function lean(event: PointerEvent) {
-      tx = event.clientX / innerWidth - 0.5;
-      ty = event.clientY / innerHeight - 0.5;
+      tx = clamp(event.clientX / innerWidth) - 0.5;
+      ty = clamp(event.clientY / innerHeight) - 0.5;
+    }
+    function center() {
+      tx = ty = 0;
     }
     function draw(time: number) {
       elapsed = time;
-      if (!sheet) return;
       const w = canvas.width,
         h = canvas.height;
-      x += (tx - x) * 0.07;
-      y += (ty - y) * 0.07;
-      // Ease back from the opening close-up, then keep a slow studio-light sweep.
-      const zoom =
-        1.032 + 0.012 * cos(time * 0.31) + 0.105 * Math.exp(-time * 2.45);
-      ctx.drawImage(
-        sheet,
-        ((1 - zoom) * w) / 2 - x * w * 0.016,
-        ((1 - zoom) * h) / 2 - y * h * 0.016,
-        w * zoom,
-        h * zoom,
-      );
-      ctx.globalCompositeOperation = "multiply";
-      const sweep = ctx.createLinearGradient(
-        0,
-        0,
-        w,
-        h * (0.52 + 0.14 * sin(time * 0.29)),
-      );
-      const phase = 0.5 + 0.116 * sin(time * 0.41) + x * 0.12;
-      sweep.addColorStop(0, "#0a0b0d");
-      sweep.addColorStop(phase - 0.276, "#d6d7e0");
-      sweep.addColorStop(phase - 0.15, "#4b4b50");
-      sweep.addColorStop(phase, "#24252b");
-      sweep.addColorStop(phase + 0.18, "#82848e");
-      sweep.addColorStop(phase + 0.27, "#dcdee5");
-      sweep.addColorStop(1, "#1a1b24");
-      ctx.fillStyle = sweep;
+      x += (tx - x) * 0.08;
+      y += (ty - y) * 0.08;
+      ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, w, h);
-      ctx.globalCompositeOperation = "source-over";
+      // In portrait, anchor the sculptures to opposite corners to keep the input clear.
+      const narrow = w < h * 1.06;
+      const size = narrow ? min(w * 1.05, h * 0.43) : min(h * 1.04, w * 0.65);
+      ctx.save();
+      ctx.translate(-size * 0.19, h + size * 0.16);
+      ctx.scale(size, -size);
+      plume(ctx, size, time, x, y, 0);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(w + size * 0.171, -size * 0.135);
+      ctx.scale(-size, size);
+      plume(ctx, size, time, -x, -y, 3);
+      ctx.restore();
     }
     function resize() {
       const scale = min(
@@ -242,17 +237,8 @@ export function Landscape() {
         2048 / canvas.clientWidth,
         1600 / canvas.clientHeight,
       );
-      const width = Math.round(canvas.clientWidth * scale);
-      const height = Math.round(canvas.clientHeight * scale);
-      if (
-        !width ||
-        !height ||
-        (sheet && width === canvas.width && height === canvas.height)
-      )
-        return;
-      canvas.width = width;
-      canvas.height = height;
-      sheet = graphite(width, height);
+      canvas.width = Math.round(canvas.clientWidth * scale);
+      canvas.height = Math.round(canvas.clientHeight * scale);
       draw(elapsed);
     }
     resize();
@@ -260,11 +246,15 @@ export function Landscape() {
     observer.observe(canvas);
     canvas.dataset.ready = "";
     window.addEventListener("pointermove", lean);
+    document.documentElement.addEventListener("pointerleave", center);
+    window.addEventListener("pointercancel", center);
     const stop = animate(draw);
     return () => {
       stop();
       observer.disconnect();
       window.removeEventListener("pointermove", lean);
+      document.documentElement.removeEventListener("pointerleave", center);
+      window.removeEventListener("pointercancel", center);
     };
   }, []);
   return <canvas className="landscape" ref={ref} aria-hidden="true" />;

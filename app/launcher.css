@@ -625,18 +625,15 @@
   height: 100%;
   pointer-events: none;
   z-index: -1;
-  mask-image: linear-gradient(transparent, #000 17%, #000 76%, #0004 95%);
-  transition: opacity 0.65s var(--ease);
-}
-@media (max-height: 550px) {
-  .landscape {
-    mask-image: linear-gradient(
-      transparent 6%,
-      #0009 22%,
-      #0007 65%,
-      transparent 94%
+  mask-image:
+    linear-gradient(transparent, #0003 8%, #000 24%, #000 81%, #0004),
+    radial-gradient(
+      ellipse min(46vw, 330px) 22% at 50% 46%,
+      transparent 50%,
+      black
     );
-  }
+  mask-composite: intersect;
+  transition: opacity 0.65s var(--ease);
 }
 body:not(:has([data-front] .hero)) .landscape {
   opacity: 0.28;
