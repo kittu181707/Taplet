@@ -206,6 +206,8 @@ export function validateInput(d: Pick<Detail, "input">, input: ToolInput) {
       );
       // Provider file annotations describe media constraints, not JSON types.
       // They are also checked when the uploaded metadata is available.
+      ajv.addFormat("color", /^#[0-9a-f]{6}$/i);
+      ajv.addFormat("hex-color", /^#[0-9a-f]{6}$/i);
       ajv.addVocabulary([
         "maxDurationSeconds",
         "maxSizeBytes",
@@ -248,6 +250,7 @@ export function parameters(input: Detail["input"]) {
       const field = z
         .object({
           type: z.enum(["string", "boolean", "integer", "number"]),
+          format: z.string().optional(),
           minimum: z.number().optional(),
           maximum: z.number().optional(),
           enum: z
@@ -262,6 +265,7 @@ export function parameters(input: Detail["input"]) {
         section,
         key,
         kind: field.type,
+        ...(field.format ? { format: field.format } : {}),
         optional:
           !Array.isArray(schema.required) || !schema.required.includes(key),
         min: field.minimum,

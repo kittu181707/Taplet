@@ -12,6 +12,7 @@ import {
   ArrowUp,
   Mic,
   Square,
+  ReceiptText,
   Search,
   X,
 } from "lucide-react";
@@ -172,11 +173,21 @@ function Session({
     if (index > 0) visit(index - 1);
     else edit();
   }
-  const currentTitle =
-    quote?.title ||
-    flow.guide?.tools?.options.find((o) => o.studio)?.name ||
-    goal;
-  const icon = resolveIcon(currentTitle, quote?.icon ?? result?.icon);
+  const [manual, setManual] = useState<{
+    guide: typeof flow.guide;
+    option?: import("@/lib/workspace").Guide["options"][number];
+  }>();
+  const tool =
+    manual && manual.guide === flow.guide
+      ? manual.option
+      : flow.guide?.tools?.choose
+        ? undefined
+        : flow.guide?.tools?.options[0];
+  const currentTitle = quote?.title || tool?.name || goal;
+  const icon = resolveIcon(
+    currentTitle,
+    quote?.icon ?? result?.icon ?? tool?.studio?.icon,
+  );
   const current =
     quote || flow.guide
       ? {
@@ -370,7 +381,11 @@ function Session({
         )}
         {flow.guide && (
           <div hidden={!!busy}>
-            <GuidedSearch flow={flow} />
+            <GuidedSearch
+              flow={flow}
+              minimize={() => switchApp()}
+              selected={(option) => setManual({ guide: flow.guide, option })}
+            />
           </div>
         )}
         {busy && (
@@ -451,9 +466,13 @@ function Session({
               <div className="proposal">
                 <div className="between">
                   <strong>
-                    <Search size={16} />{" "}
+                    {quote.studio ? (
+                      <ReceiptText size={16} />
+                    ) : (
+                      <Search size={16} />
+                    )}{" "}
                     {quote.studio
-                      ? quote.studio.provider
+                      ? "One run"
                       : quote.title === quote.source
                         ? "Monid lookup"
                         : quote.source}

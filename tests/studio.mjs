@@ -19,7 +19,7 @@ try {
     provider: "generic",
     endpoint: "/transform",
     program:
-      'root = Controls([Attachment("0"), Entry("1"), Quantity("2"), Choices("3")])',
+      'root = Controls([Attachment("0"), Entry("1"), Quantity("2"), Choices("3"), Collection("4"), Group("5"), Calendar("6"), Swatches("7")])',
     rate: "$0.20 / minute",
     metered: true,
     fields: [
@@ -27,6 +27,36 @@ try {
       { key: "prompt", kind: "string", section: "body" },
       { key: "count", kind: "integer", section: "body", min: 1, max: 20 },
       { key: "watermark", kind: "boolean", section: "body", optional: true },
+      {
+        key: "keywords",
+        kind: "array",
+        section: "body",
+        optional: true,
+        item: { key: "item", kind: "string", section: "body" },
+      },
+      {
+        key: "position",
+        kind: "object",
+        section: "body",
+        optional: true,
+        entries: [
+          { key: "offset", kind: "number", section: "body", min: 0, max: 1 },
+        ],
+      },
+      {
+        key: "start",
+        kind: "string",
+        section: "body",
+        optional: true,
+        format: "date",
+      },
+      {
+        key: "shade",
+        kind: "string",
+        section: "body",
+        optional: true,
+        format: "color",
+      },
     ],
   };
   const option = {
@@ -69,6 +99,10 @@ try {
       prompt: "Hello",
       count: 4,
       watermark: true,
+      keywords: ["two words"],
+      position: { offset: 0.4 },
+      start: "2026-12-15",
+      shade: "#efa202",
     });
     return r.fulfill({
       json: {
@@ -101,6 +135,24 @@ try {
   await p.getByLabel("Count", { exact: true }).fill("4");
   await p.locator(".studio summary").click();
   await click("On");
+  await click("Add item");
+  await p.getByLabel("Keywords 1", { exact: true }).fill("two words");
+  await click("Add item");
+  await click("Remove item 2");
+  await p.getByLabel("Offset", { exact: true }).fill("0.4");
+  await p.getByLabel("Start", { exact: true }).fill("2026-12-15");
+  await p.getByLabel("Shade", { exact: true }).fill("#efa202");
+  assert.ok(
+    await p.evaluate(() => document.documentElement.scrollWidth <= 390),
+  );
+  assert.deepEqual(requests, ["plan"]);
+  await click("Minimize window");
+  await click("Restore New Tool");
+  assert.equal(
+    await p.getByLabel("Keywords 1", { exact: true }).inputValue(),
+    "two words",
+  );
+  assert.equal(await p.locator(".file-preview").count(), 1);
   assert.deepEqual(requests, ["plan"]);
   await click("Review fresh quote");
   await p.locator(".quote").waitFor();

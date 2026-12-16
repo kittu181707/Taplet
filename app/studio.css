@@ -214,3 +214,678 @@
     display: none;
   }
 }
+/* Surfaces share the active app's dock color, including when switching tools. */
+.session .guided.instrument {
+  --accent: color-mix(in srgb, var(--app-color) 42%, white);
+  --tint: color-mix(in srgb, var(--app-color) 15%, #131316);
+  --focus: color-mix(in srgb, var(--accent) 32%, transparent);
+  width: min(556px, 100%);
+  padding: 22px;
+  background:
+    radial-gradient(
+      ellipse at 15% -12%,
+      color-mix(in srgb, var(--app-color) 23%, transparent),
+      transparent 52%
+    ),
+    linear-gradient(149deg, #222226f9, #111114f7 77%);
+  box-shadow:
+    inset 0 1px 0 #ffffff15,
+    0 30px 94px #000b;
+}
+.instrument > .between .eyebrow {
+  color: #fffb;
+  font-size: 12px;
+  margin: 0;
+}
+.instrument > .between .subtle {
+  min-height: 30px;
+  font-size: 12px;
+  padding: 4px 10px;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.tool-header {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0 18px;
+}
+.tool-header .app-mark {
+  font-size: 52px;
+  flex: none;
+  animation: unpack 0.5s var(--ease) backwards;
+}
+.tool-header div {
+  min-width: 0;
+}
+.guided .tool-header h2 {
+  margin: 0;
+  line-height: 1.13;
+  letter-spacing: -0.04em;
+  font-size: clamp(19px, 2vw, 24px);
+  text-wrap: balance;
+}
+.tool-header p {
+  margin: 4px 0 0;
+  font-weight: 520;
+  font-size: 13px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.tool-header .change-input {
+  margin: 0 0 0 auto;
+  flex: none;
+  gap: 4px;
+  min-height: 34px;
+  color: var(--muted);
+}
+.tool-header .change-input:hover,
+.studio .change-input:hover {
+  color: white;
+}
+.studio :is(input, textarea, select),
+.studio .writing {
+  transition:
+    border-color 0.2s,
+    background 0.25s;
+}
+.studio .file-box {
+  border: 1px solid var(--line);
+  padding: 8px;
+  background:
+    radial-gradient(ellipse at 4% 0%, var(--tint), transparent 88%), #09090c88;
+  box-shadow: inset 0 1px 2px #0004;
+  transition:
+    border-color 0.24s,
+    background 0.24s;
+}
+.studio .file-box:has(.file-drop:hover),
+.studio .file-box[data-over="true"] {
+  border-color: var(--focus);
+  background: var(--tint);
+}
+.studio .file-drop {
+  display: flex;
+  flex-direction: row;
+  text-align: left;
+  min-height: 110px;
+  gap: 26px;
+  padding: 16px 22px;
+}
+.studio .file-drop > * {
+  pointer-events: none;
+}
+.studio .file-drop:hover {
+  background: transparent;
+}
+.studio .file-drop b {
+  display: block;
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.025em;
+}
+.studio .file-drop small {
+  display: block;
+  margin-top: 4px;
+}
+.studio .file-drop > svg {
+  margin-left: auto;
+  box-sizing: content-box;
+  padding: 10px;
+  border: 1px solid #fff2;
+  background: #ffffff0c;
+  border-radius: 50%;
+}
+.studio .file-box .change-input {
+  border-top: 1px solid var(--line);
+  width: 100%;
+  margin: 0;
+  min-height: 34px;
+  padding-top: 6px;
+}
+.fan {
+  width: 51px;
+  height: 63px;
+  position: relative;
+  flex: none;
+  perspective: 360px;
+  transform: rotate(-4deg);
+}
+.fan i {
+  position: absolute;
+  inset: 0;
+  border-radius: 11px;
+  border: 1px solid #ffffff63;
+  box-shadow:
+    inset 0 1px 1px #fff4,
+    0 4px 8px #0004;
+  transform-origin: 50% 90%;
+  transition: transform 0.55s cubic-bezier(0.2, 0.85, 0.24, 1.32);
+}
+.fan i:first-child {
+  background: linear-gradient(145deg, #e2faff, #6ba5c9);
+  transform: rotate(-14deg) translateX(-4px);
+}
+.fan i:nth-child(2) {
+  background: linear-gradient(140deg, #fff8d3, #f6b977);
+  transform: rotate(15deg) translateX(4px);
+}
+.fan i:last-child {
+  display: grid;
+  place-items: center;
+  background:
+    linear-gradient(135deg, #fff6, transparent 50%, #0002), var(--app-color);
+  color: white;
+  text-shadow: 0 1px #0004;
+}
+.file-drop:is(:hover, :focus-visible) .fan i:first-child,
+.file-box[data-over="true"] .fan i:first-child {
+  transform: rotate(-26deg) translate(-10px, 0);
+}
+.file-drop:is(:hover, :focus-visible) .fan i:nth-child(2),
+.file-box[data-over="true"] .fan i:nth-child(2) {
+  transform: rotate(30deg) translate(10px, -3px);
+}
+.file-drop:is(:hover, :focus-visible) .fan i:last-child,
+.file-box[data-over="true"] .fan i:last-child {
+  transform: translateY(-7px) rotateY(16deg) rotate(6deg);
+}
+.studio .file-preview {
+  min-width: 0;
+  display: grid;
+  gap: 9px;
+  padding: 5px;
+}
+.studio .file-preview > .file-row svg {
+  color: var(--accent);
+}
+.studio .file-preview .file-row button {
+  padding: 6px;
+  min-height: 28px;
+  border-radius: 50%;
+}
+.studio .studio-quantity {
+  gap: 5px;
+  border-radius: 13px;
+  flex-wrap: nowrap;
+  background: #08080b88;
+  border: 1px solid var(--line);
+  padding: 4px 6px;
+}
+.studio .studio-quantity input[type="number"] {
+  padding: 5px;
+  text-align: center;
+  background: none;
+  border-color: transparent;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.studio-quantity input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.studio .studio-quantity input[type="range"] {
+  margin-left: 8px;
+}
+.studio .studio-quantity input + input[type="number"] {
+  max-width: 86px;
+  background: #ffffff0e;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.studio .studio-quantity button,
+.studio-group .group-row > button,
+.studio .audio-deck > button:not(.play-disc) {
+  border-radius: 9px;
+  background: #ffffff0d;
+  color: var(--accent);
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.studio .studio-pills {
+  gap: 5px;
+}
+.studio .studio-pills button {
+  flex: 1;
+  white-space: nowrap;
+  min-width: max-content;
+  transition:
+    background 0.2s,
+    transform 0.25s var(--ease),
+    box-shadow 0.18s;
+}
+.studio .studio-pills button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #101013;
+  box-shadow:
+    inset 0 1px 1px #fffa,
+    0 3px 12px #0003;
+}
+.studio .studio-pills button[aria-pressed="true"] svg {
+  animation: unpack 0.3s var(--ease);
+}
+.studio button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.studio button:not(.primary):not(:disabled):hover {
+  filter: brightness(1.14);
+}
+.studio .writing {
+  border: 1px solid #ffffff24;
+  background: #09090b88;
+  border-radius: 14px;
+  padding-bottom: 7px;
+}
+.studio .writing:focus-within {
+  border-color: var(--focus);
+}
+.session .studio .writing textarea,
+.session
+  .studio
+  .writing
+  textarea:focus-visible:not(.composer textarea, .rework input) {
+  border: none;
+  outline: none;
+  background: none;
+}
+.writing > div,
+.group-row,
+.studio-color {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.writing > div {
+  justify-content: space-between;
+  padding: 0 12px;
+}
+.studio .writing button,
+.studio .add-item {
+  color: var(--accent);
+  font-size: 12px;
+  min-height: 26px;
+}
+.studio .studio-group,
+.optional-fields {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.studio .studio-group {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #ffffff04;
+  padding: 12px;
+}
+.group-row .studio-field {
+  flex: 1;
+}
+.studio .studio-color input[type="color"] {
+  width: 46px;
+  height: 40px;
+  padding: 5px;
+  cursor: pointer;
+}
+.studio .extras summary {
+  justify-content: start;
+  background: transparent;
+  border-color: transparent;
+  padding: 4px 0;
+  min-height: 28px;
+}
+.studio .extras summary:hover {
+  color: white;
+}
+.studio .extras summary svg:last-child {
+  margin-left: auto;
+  transition: transform 0.24s;
+}
+.studio .extras[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.studio .extras[open] .optional-fields {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: #ffffff04;
+  animation: slide 0.28s var(--ease);
+}
+.studio > .primary {
+  min-height: 44px;
+  border-radius: 14px;
+  background: linear-gradient(#fff, #e7e7ed);
+  box-shadow:
+    inset 0 1px 1px #fff,
+    0 4px 10px #0003;
+}
+.instrument .studio > .primary:hover {
+  box-shadow: 0 6px 22px var(--focus);
+}
+@media (max-width: 620px) {
+  .session .guided.instrument {
+    padding: 16px;
+  }
+  .tool-header {
+    gap: 10px;
+    padding: 14px 0;
+    flex-wrap: wrap;
+  }
+  .tool-header > div:not(.app-mark) {
+    flex: 1 1 36%;
+  }
+  .tool-header .app-mark {
+    font-size: 41px;
+  }
+  .tool-header .change-input {
+    font-size: 11px;
+  }
+  .studio .file-drop {
+    gap: 19px;
+    padding: 13px;
+    min-height: 96px;
+  }
+  .studio .file-drop b {
+    font-size: 14px;
+  }
+  .studio .file-drop small {
+    font-size: 11px;
+  }
+  .studio .file-drop > svg {
+    display: none;
+  }
+  .fan {
+    width: 41px;
+    height: 52px;
+  }
+  .studio .studio-controls {
+    gap: 15px;
+  }
+  .studio .studio-pills button {
+    white-space: normal;
+    min-width: fit-content;
+  }
+}
+
+/* Playback and comparison use native media and keyboard-accessible ranges. */
+.studio .audio-deck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  background: #06060880;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.studio .audio-deck audio {
+  display: none;
+}
+.studio .play-disc {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #101013;
+  box-shadow:
+    inset 0 1px white,
+    0 3px 12px #0006;
+  flex: none;
+  transition: box-shadow 0.4s;
+}
+.studio .audio-deck[data-playing="true"] .play-disc {
+  box-shadow:
+    inset 0 1px white,
+    0 0 20px var(--focus);
+}
+.studio .audio-deck > button:last-child {
+  font-size: 11px;
+  min-width: 39px;
+}
+.audio-track {
+  flex: 1;
+  min-width: 0;
+}
+.audio-track > div:last-child {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.scrub {
+  height: 35px;
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.scrub input,
+.studio .picture-frame input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.scrub:focus-within,
+.picture-frame:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.track-line {
+  height: 4px;
+  flex: 1;
+  border-radius: 8px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--played),
+    #ffffff30 var(--played)
+  );
+}
+.scrub:after {
+  content: "";
+  position: absolute;
+  left: var(--played);
+  height: 12px;
+  width: 4px;
+  border-radius: 4px;
+  background: white;
+  pointer-events: none;
+  box-shadow: 0 1px 3px #0009;
+}
+.peaks {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex: 1;
+  height: 80%;
+}
+.peaks i {
+  background: #ffffff45;
+  flex: 1;
+  border-radius: 12px;
+  transition: background 0.1s;
+}
+.studio .picture {
+  position: relative;
+  min-width: 0;
+  border-radius: 14px;
+  background: #0005;
+}
+.studio .picture-frame {
+  position: relative;
+  overflow: auto;
+  max-height: 48vh;
+  border-radius: 14px;
+}
+.studio .picture-frame.magnified img {
+  width: 185%;
+  max-width: none;
+  max-height: none;
+}
+.studio .picture-frame .prior {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.picture-tools {
+  display: flex;
+  gap: 5px;
+  position: absolute;
+  top: 9px;
+  right: 9px;
+}
+.studio .picture-tools button {
+  border-radius: 11px;
+  backdrop-filter: blur(16px);
+  background: #17171bc9;
+  border: 1px solid #fff2;
+  min-height: 33px;
+  padding: 4px 9px;
+  color: white;
+}
+.picture-frame i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 5px #0007;
+  display: grid;
+  align-items: center;
+}
+.picture-frame i svg {
+  background: white;
+  color: #111;
+  border-radius: 50%;
+  box-sizing: content-box;
+  padding: 6px;
+  transform: translateX(-50%);
+}
+.studio .picture-frame input[type="range"] {
+  cursor: ew-resize;
+}
+.studio .asset {
+  background:
+    radial-gradient(ellipse at 0 0, var(--tint), transparent 68%),
+    var(--surface);
+  box-shadow: var(--rim);
+}
+.session .quote .proposal:has(.inputs) {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(132deg, #ffffff0b, transparent 48%), #0d0d10bb;
+  box-shadow:
+    inset 0 1px 0 #ffffff0c,
+    0 5px 22px #0002;
+  animation: print-ticket 0.48s var(--ease) both;
+}
+@keyframes print-ticket {
+  from {
+    opacity: 0.25;
+    clip-path: inset(0 0 84% round 16px);
+    transform: translateY(-7px);
+  }
+  to {
+    clip-path: inset(0 0 0 round 16px);
+  }
+}
+@media (max-width: 480px) {
+  .studio .audio-deck {
+    gap: 6px;
+    padding: 8px;
+  }
+  .studio .play-disc {
+    width: 34px;
+    height: 34px;
+  }
+  .studio .audio-deck > button:not(.play-disc) {
+    width: 28px;
+    height: 28px;
+  }
+}
+.studio .document-card {
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  gap: 34px;
+}
+.document-card small {
+  display: block;
+  margin-top: 4px;
+}
+.document-card .fan {
+  transform: rotate(-7deg);
+  transition: transform 0.5s var(--ease);
+}
+.asset:has(a:hover) .fan,
+.asset:has(a:focus-visible) .fan {
+  transform: rotate(3deg) translateY(-5px);
+}
+.studio
+  .optional-fields
+  > .studio-field[data-control="Choices"]:has(
+    .studio-pills button:nth-child(2):last-child
+  ) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.studio .optional-fields .studio-pills button {
+  min-height: 32px;
+  font-size: 12px;
+}
+.studio .optional-fields .studio-pills:has(button:nth-child(2):last-child) {
+  min-width: 125px;
+}
+.input-fields .studio {
+  margin: 0;
+}
+.input-fields .studio .studio-field strong span {
+  display: inline;
+}
+.input-fields .studio input {
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .studio .document-card {
+    padding: 14px;
+    gap: 22px;
+  }
+}
+.tool-actions {
+  display: flex;
+  gap: 6px;
+}
+.instrument:focus {
+  outline: none;
+}
+.instrument:focus-visible {
+  outline: 2px solid var(--focus);
+}
+.instrument .studio > .primary {
+  scroll-margin-bottom: 18px;
+}
+@media (min-height: 640px) {
+  .instrument .studio fieldset {
+    max-height: max(238px, calc(100svh - 483px));
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #ffffff30 transparent;
+    overscroll-behavior-y: contain;
+    padding: 4px 8px 4px 4px;
+    margin: -4px -8px -4px -4px;
+  }
+  .instrument .studio fieldset:has(.extras[open]) {
+    scroll-padding-block: 12px;
+  }
+}
+@media (min-height: 900px) {
+  .instrument .studio fieldset {
+    max-height: calc(100svh - 502px);
+  }
+}

@@ -100,7 +100,7 @@ try {
   await click("Find tools");
   await p.locator(".option").click();
   await click("Newer");
-  await click("false");
+  await click("Off");
   await fits();
   await click("Review fresh quote");
   await p.locator(".quote").waitFor();

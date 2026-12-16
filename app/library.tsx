@@ -1,5 +1,5 @@
 import { StudioForm } from "./studio";
-import { isTemporary } from "@/lib/studio";
+import { isTemporary, surface } from "@/lib/studio";
 import { useEffect, useRef, useState } from "react";
 import {
   Bookmark,
@@ -161,15 +161,47 @@ function fields(input: ToolInput) {
     })),
   );
 }
-export function Inputs({
-  quote,
-  onReview,
-  refs,
-}: {
+type InputProps = {
   quote: Pick<Quote, "input" | "parameters">;
-  onReview: (input: ToolInput) => void;
+  onReview: (data: ToolInput) => void;
   refs?: Guide["fields"];
-}) {
+};
+export function Inputs(props: InputProps) {
+  const { quote, onReview, refs } = props;
+  const hints = quote.parameters;
+  // Keep upstream references and legacy fields lossless. For inspected scalar
+  // inputs use the same OpenUI controls as a studio, including on rerun.
+  if (
+    !refs &&
+    hints?.length &&
+    fields(quote.input).every(({ section, key }) =>
+      hints.some((f) => f.section === section && f.key === key),
+    )
+  ) {
+    const controls = hints.map((f) => ({
+      ...f,
+      featured: quote.input[f.section]?.[f.key] !== undefined,
+    }));
+    return (
+      <div className="input-fields">
+        <StudioForm
+          studio={{
+            fields: controls,
+            program: surface(controls),
+            provider: "",
+            endpoint: "",
+            metered: false,
+            rate: "",
+          }}
+          input={quote.input}
+          onReview={onReview}
+        />
+      </div>
+    );
+  }
+  return <LinkedInputs {...props} />;
+}
+function LinkedInputs({ quote, onReview, refs }: InputProps) {
   const controls = fields(quote.input);
   for (const hint of quote.parameters ?? []) {
     if (!Object.hasOwn(quote.input[hint.section] ?? {}, hint.key))

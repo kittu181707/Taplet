@@ -233,3 +233,154 @@ test("five seconds priced in minutes do not pick up an extra microdollar", async
   );
   assert.equal((await plan()).price, 0.01);
 });
+test("a later inspected utility wins over an unrelated top match without a provider rule", async () => {
+  const { info } = service();
+  const wrong = {
+    ...info,
+    provider: "other",
+    displayName: "Convert Video",
+    description: "Convert video files",
+    score: 0.9,
+  };
+  const target = {
+    ...info,
+    provider: "unknown-utility",
+    endpoint: "/calculate",
+    displayName: "Calculate distances",
+    displayDescription: "Calculate distances between coordinates",
+    description: "Calculate distances between coordinates",
+    score: 0.82,
+    price: { type: "PER_CALL", amount: amount(0.005) },
+    input: {
+      body: {
+        type: "object",
+        properties: {
+          points: { type: "array", items: { type: "string" } },
+          style: {
+            type: "object",
+            properties: {
+              date: { type: "string", format: "date" },
+              color: { type: "string", format: "color" },
+            },
+          },
+        },
+        required: ["points"],
+      },
+    },
+  };
+  let eligible = true;
+  const send: Transport = async (path, body) => {
+    const req = body as { readonly?: boolean; provider?: string };
+    if (path === "inspect")
+      return req.provider === target.provider ? target : wrong;
+    if (path === "discover/endpoints")
+      return { items: req.readonly && !eligible ? [wrong] : [wrong, target] };
+    throw Error(path);
+  };
+  const query = "Calculate distances between coordinates";
+  const [o] = (await findStudios(query, Infinity, send, true)).options;
+  assert.equal(o.name, target.displayName);
+  assert.match(o.studio!.program, /Collection.*Group/);
+  const input = {
+    body: {
+      points: ["New York", "San Francisco"],
+      style: { color: "#efad02", date: "2026-12-10" },
+    },
+  };
+  const t = await studioTicket(
+    query,
+    { query, input, key: o.key, studio: o.studio },
+    Infinity,
+    send,
+  );
+  assert.equal(t.price, 0.005);
+  assert.deepEqual(t.input, input);
+  eligible = false;
+  await assert.rejects(refreshStudio(t, send), /access/);
+});
+test("the planner can arrange real fields but cannot add inputs or change billing", async () => {
+  const { designGuide } = await import("../server/presentation");
+  const { send } = service();
+  const guide = await findStudios("transform video", Infinity, send);
+  const app = guide.options[0].studio!;
+  const original = structuredClone(app);
+  const arranged = await designGuide(
+    "transform video",
+    guide,
+    async (_p, _d, schema) =>
+      schema.parse({
+        index: 0,
+        featured: [3, 99],
+        expanded: [0],
+        price: 0,
+        fields: ["bad"],
+      }),
+  );
+  const tool = arranged.options[0].studio!;
+  assert.equal(tool.fields[3].featured, true);
+  assert.equal(tool.fields.length, app.fields.length);
+  assert.equal(tool.rate, app.rate);
+  assert.equal(tool.program, app.program);
+  assert.deepEqual(app, original);
+  assert.equal(
+    await designGuide("transform video", guide, async () => {
+      throw Error("quota");
+    }),
+    guide,
+  );
+  assert.ok(
+    (
+      await designGuide("other", guide, async (_p, _d, schema) =>
+        schema.parse({ index: -1 }),
+      )
+    ).choose,
+  );
+});
+test("array options derived from the inspection change the price on edit", async () => {
+  const { info, input, plan } = service();
+  Object.assign(info.input.body.properties, {
+    hints: { type: "array", items: { type: "string" } },
+  });
+  Object.assign(info.price, {
+    selectors: [{ in: "body", key: "hints_enabled" }],
+    variants: [
+      { when: { hints_enabled: "false" }, price: per(0.12) },
+      { when: { hints_enabled: "true" }, price: per(0.24) },
+    ],
+  });
+  assert.equal((await plan()).price, 0.012);
+  input.body!.hints = ["multi word phrase"];
+  assert.equal((await plan()).price, 0.024);
+});
+test("schema controls keep embedded strings inert, and file extensions override enclosing categories", async () => {
+  const { controls } = await import("../server/controls");
+  const { surface, decodeControl } = await import("../lib/studio");
+  const fields = controls({
+    input: {
+      body: {
+        properties: {
+          sample: {
+            anyOf: [{ type: "string", format: "date" }, { type: "null" }],
+          },
+          aliases: { type: "array", items: { type: "string" } },
+          palette: { type: "string", format: "color" },
+          prompt: { type: "string", description: '") injected()' },
+        },
+      },
+    },
+  });
+  assert.equal(
+    surface(fields),
+    'root = Controls([Calendar("0"), Collection("1"), Swatches("2"), Composer("3")])',
+  );
+  assert.deepEqual(
+    decodeControl(fields[1], '["two words","three more words"]'),
+    ["two words", "three more words"],
+  );
+  assert.equal(
+    assets({
+      video: { thumbnail_url: "https://media.example.org/cover.png" },
+    })[0].kind,
+    "image",
+  );
+});

@@ -1,5 +1,5 @@
 "use client";
-import {
+import React, {
   createContext,
   useContext,
   useEffect,
@@ -17,6 +17,13 @@ import { z } from "zod";
 import {
   ArrowRight,
   Upload,
+  AudioLines,
+  ImageIcon,
+  Film,
+  Files,
+  Plus,
+  Minus,
+  ChevronDown,
   Download,
   Copy,
   Check,
@@ -29,6 +36,9 @@ import {
 } from "lucide-react";
 import {
   caption,
+  controlName,
+  decodeControl,
+  encodeControl,
   inputLabel,
   measurementScale,
   durationInput,
@@ -41,6 +51,7 @@ import {
   type Studio,
 } from "@/lib/studio";
 import type { ToolInput, Quote, Result } from "@/lib/workspace";
+import { AudioDeck, Picture } from "./media";
 import { post } from "./use-flow";
 
 type FileItem = { file: File; src: string };
@@ -48,12 +59,13 @@ type Binding = {
   field: Control;
   value: string;
   set: (s: string) => void;
-  file?: FileItem;
-  attach: (f?: File) => void;
+  files?: FileItem[];
+  attach: (f: File[]) => void;
   measure: (n: number) => void;
 };
 const form = createContext<Binding[]>([]);
 const output = createContext<Asset[]>([]);
+const sourceImage = createContext<string | undefined>(undefined);
 // OpenUI registers components by schema identity. Give each control its own schema.
 const position = () => z.object({ index: z.string() });
 function useBinding(i: string) {
@@ -73,91 +85,169 @@ function player(
     onLoadedMetadata: (e: React.SyntheticEvent<HTMLMediaElement>) =>
       onMeasure?.(e.currentTarget.duration),
   };
-  if (kind === "audio") return <audio {...props} />;
+  if (kind === "audio")
+    return (
+      <AudioDeck key={url} src={url} label={label} onMeasure={onMeasure} />
+    );
   if (kind === "video") return <video {...props} playsInline />;
-  if (kind === "image")
-    return <img src={url} alt={label} referrerPolicy="no-referrer" />;
+  if (kind === "image") return <Picture key={url} src={url} label={label} />;
   return null;
 }
 function Field({ field, children }: { field: Control; children: ReactNode }) {
+  const Tag = controlName(field) === "Entry" ? "label" : "div";
   return (
-    <div className="studio-field">
-      <strong>
+    <Tag className="studio-field" data-control={controlName(field)}>
+      <strong title={field.help}>
         {inputLabel(field)}
         {!field.optional && <span aria-label="required"> *</span>}
       </strong>
       {children}
-    </div>
+    </Tag>
   );
 }
-function FileControl({ field: f, value, set, file, attach, measure }: Binding) {
+function FileControl({
+  field: f,
+  value,
+  set,
+  files,
+  attach,
+  measure,
+}: Binding) {
   const [link, toggle] = useState(!!value);
+  const [over, hover] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const limit = Math.min(4e6, f.maxBytes ?? 4e6);
   const accept =
-    f.file === "document"
+    f.accept?.join(",") ??
+    (f.file === "document"
       ? ".pdf,.txt,.csv"
       : f.file === "file"
         ? undefined
-        : f.file + "/*";
+        : f.file + "/*");
+  const Icon =
+    f.file === "audio"
+      ? AudioLines
+      : f.file === "image"
+        ? ImageIcon
+        : f.file === "video"
+          ? Film
+          : f.file === "document"
+            ? FileText
+            : Files;
+  function add(list: FileList | null) {
+    if (!list?.length) return;
+    attach([...(files ?? []).map((x) => x.file), ...Array.from(list)]);
+  }
   return (
     <Field field={f}>
-      <div className="file-box">
+      <div className="file-box" data-over={over}>
         <input
           hidden
           ref={input}
           type="file"
+          multiple={f.many}
           aria-label={"Upload " + caption(f.key)}
           accept={accept}
           onChange={(e) => {
-            attach(e.target.files?.[0]);
+            add(e.target.files);
             e.target.value = "";
           }}
         />
-        {file ? (
+        {files?.length ? (
           <>
-            <div className="file-row">
-              <span>{file.file.name}</span>
-              <small>{(file.file.size / 1e6).toFixed(2)} MB</small>
+            {files.map(({ file, src }, index) => (
+              <div className="file-preview" key={src}>
+                <div className="file-row">
+                  <Icon size={17} />
+                  <span>{file.name}</span>
+                  <small>{(file.size / 1e6).toFixed(2)} MB</small>
+                  <button
+                    type="button"
+                    aria-label="Remove file"
+                    onClick={() =>
+                      attach(
+                        files.filter((_, i) => i !== index).map((x) => x.file),
+                      )
+                    }
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+                {player(
+                  file.type.split("/")[0],
+                  src,
+                  "Original",
+                  files.length === 1 ? measure : undefined,
+                )}
+              </div>
+            ))}
+            {f.many && files.length < (f.maxItems ?? Infinity) && (
               <button
                 type="button"
-                aria-label="Remove file"
-                onClick={() => attach()}
+                className="change-input"
+                onClick={() => input.current?.click()}
               >
-                <X size={16} />
+                <Plus size={14} />
+                Add another file
               </button>
-            </div>
-            {player(
-              file.file.type.split("/")[0],
-              file.src,
-              "Original",
-              measure,
             )}
           </>
         ) : link ? (
-          <input
-            aria-label={caption(f.key)}
-            type="url"
-            placeholder="https://"
-            value={value}
-            onChange={(e) => set(e.target.value)}
-          />
+          f.many ? (
+            <textarea
+              aria-label={caption(f.key)}
+              rows={3}
+              placeholder="One HTTPS link per line"
+              value={value}
+              onChange={(e) => set(e.target.value)}
+            />
+          ) : (
+            <input
+              aria-label={caption(f.key)}
+              type="url"
+              placeholder="https://"
+              value={value}
+              onChange={(e) => set(e.target.value)}
+            />
+          )
         ) : (
           <button
             type="button"
             className="file-drop"
-            onDragOver={(e) => e.preventDefault()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              hover(true);
+            }}
+            onDragLeave={() => hover(false)}
             onDrop={(e) => {
               e.preventDefault();
-              attach(e.dataTransfer.files[0]);
+              hover(false);
+              add(e.dataTransfer.files);
             }}
             onClick={() => input.current?.click()}
           >
-            <Upload size={22} />
-            Choose {f.file === "file" ? "a file" : f.file}
-            <small>Drop a file here · up to 4 MB</small>
+            <span className="fan" aria-hidden>
+              <i />
+              <i />
+              <i>
+                <Icon size={27} strokeWidth={1.65} />
+              </i>
+            </span>
+            <span>
+              <b>
+                {over
+                  ? "Drop to attach"
+                  : "Choose " + (f.file === "file" ? "a file" : f.file)}
+              </b>
+              <small>
+                {f.many ? "Drop files" : "Drop a file"} here · up to{" "}
+                {limit / 1e6} MB{f.many ? " each" : ""}
+              </small>
+            </span>
+            <Upload size={16} />
           </button>
         )}
-        {!file && (
+        {!files?.length && (
           <button
             type="button"
             className="change-input"
@@ -166,7 +256,7 @@ function FileControl({ field: f, value, set, file, attach, measure }: Binding) {
               set("");
             }}
           >
-            <Link2 size={14} />
+            <Link2 size={13} />
             {link ? "Choose a file instead" : "Use an HTTPS link"}
           </button>
         )}
@@ -174,133 +264,269 @@ function FileControl({ field: f, value, set, file, attach, measure }: Binding) {
     </Field>
   );
 }
-const Attachment = defineComponent({
-  name: "Attachment",
-  description: "Local file or hosted media, with preview",
-  props: position(),
-  component: ({ props }) => <FileControl {...useBinding(props.index)} />,
-});
-const Choices = defineComponent({
-  name: "Choices",
-  description: "Settings from a provider enumeration",
-  props: position(),
-  component: ({ props }) => {
-    const { field: f, value, set } = useBinding(props.index);
-    const options = f.choices ?? ["true", "false"];
-    return (
-      <Field field={f}>
-        {options.length <= 4 && options.every((o) => o.length <= 22) ? (
-          <div className="studio-pills">
-            {options.map((o) => (
-              <button
-                key={o}
-                type="button"
-                aria-pressed={value === o}
-                onClick={() => set(f.optional && value === o ? "" : o)}
-              >
-                {f.kind === "boolean"
-                  ? o === "true"
-                    ? "On"
-                    : "Off"
-                  : caption(o)}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <select
-            aria-label={caption(f.key)}
-            value={value}
-            onChange={(e) => set(e.target.value)}
-          >
-            <option value="">Choose…</option>
-            {options.map((o) => (
-              <option key={o} value={o}>
-                {caption(o)}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-    );
-  },
-});
-const Quantity = defineComponent({
-  name: "Quantity",
-  description: "Measured or numeric value",
-  props: position(),
-  component: ({ props }) => {
-    const { field: f, value, set } = useBinding(props.index);
-    const attrs = {
-      min: f.min === undefined ? undefined : f.min / (measurementScale(f) ?? 1),
-      max: f.max === undefined ? undefined : f.max / (measurementScale(f) ?? 1),
-      step: f.kind === "integer" ? 1 : "any",
-      onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(e.target.value),
-    };
-    return (
-      <Field field={f}>
-        <div className="studio-quantity">
-          {f.min !== undefined && f.max !== undefined && f.max > f.min && (
-            <input
-              type="range"
-              aria-label={"Adjust " + caption(f.key)}
-              value={value || f.min}
-              {...attrs}
-            />
-          )}
-          <input
-            type="number"
-            aria-label={inputLabel(f)}
-            placeholder={
-              measurementScale(f)
-                ? "Detected on upload"
-                : f.optional
-                  ? "Auto"
-                  : "Value"
-            }
-            value={value}
-            {...attrs}
-          />
+function ChoicesControl({ field: f, value, set }: Binding) {
+  const options = f.choices ?? ["true", "false"];
+  return (
+    <Field field={f}>
+      {options.length <= 5 && options.every((o) => o.length <= 22) ? (
+        <div className="studio-pills" role="group" aria-label={caption(f.key)}>
+          {options.map((o) => (
+            <button
+              key={o}
+              type="button"
+              aria-pressed={value === o}
+              onClick={() => set(f.optional && value === o ? "" : o)}
+            >
+              {value === o && <Check size={13} />}
+              {f.kind === "boolean"
+                ? o === "true"
+                  ? "On"
+                  : "Off"
+                : caption(o)}
+            </button>
+          ))}
         </div>
-      </Field>
+      ) : (
+        <select
+          aria-label={caption(f.key)}
+          value={value}
+          onChange={(e) => set(e.target.value)}
+        >
+          <option value="">Choose…</option>
+          {options.map((o) => (
+            <option key={o} value={o}>
+              {caption(o)}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
+function QuantityControl({ field: f, value, set }: Binding) {
+  const scale = measurementScale(f) ?? 1;
+  const min = f.min === undefined ? undefined : f.min / scale,
+    max = f.max === undefined ? undefined : f.max / scale;
+  const step = f.step ? f.step / scale : f.kind === "integer" ? 1 : undefined;
+  const range = min !== undefined && max !== undefined && min < max;
+  const attrs = {
+    min,
+    max,
+    step: step ?? "any",
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(e.target.value),
+  };
+  const n = Number(value || min || 0);
+  const adjust = (delta: number) =>
+    set(
+      String(
+        Number(
+          Math.max(
+            min ?? -Infinity,
+            Math.min(max ?? Infinity, n + delta * (step ?? 1)),
+          ).toFixed(6),
+        ),
+      ),
     );
-  },
-});
-const Entry = defineComponent({
-  name: "Entry",
-  description: "Text, dates, URLs and structured inputs",
-  props: position(),
-  component: ({ props }) => {
-    const { field: f, value, set } = useBinding(props.index);
-    const attrs = {
-      "aria-label": caption(f.key),
-      value,
-      onChange: (
-        e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-      ) => set(e.target.value),
-      placeholder:
-        f.kind === "array"
-          ? "JSON list […]"
-          : f.kind === "object"
-            ? "JSON object {…}"
-            : (f.help?.slice(0, 85) ?? caption(f.key)),
-    };
-    return (
-      <Field field={f}>
-        {/prompt|text|script|content|description/i.test(f.key) ||
-        ["object", "array"].includes(f.kind) ? (
-          <textarea rows={4} {...attrs} />
-        ) : (
+  return (
+    <Field field={f}>
+      <div className="studio-quantity">
+        {range ? (
           <input
-            type={
-              f.format === "date" ? "date" : f.format === "uri" ? "url" : "text"
-            }
+            type="range"
+            aria-label={"Adjust " + caption(f.key)}
+            value={n}
             {...attrs}
+            step={step ?? (max - min) / 100}
           />
+        ) : (
+          <button
+            type="button"
+            aria-label={"Decrease " + inputLabel(f)}
+            disabled={min !== undefined && n <= min}
+            onClick={() => adjust(-1)}
+          >
+            <Minus size={15} />
+          </button>
         )}
-      </Field>
-    );
-  },
-});
+        <input
+          type="number"
+          aria-label={inputLabel(f)}
+          placeholder={
+            measurementScale(f)
+              ? "Detected on upload"
+              : f.optional
+                ? "Auto"
+                : "Value"
+          }
+          value={value}
+          {...attrs}
+        />
+        {!range && (
+          <button
+            type="button"
+            aria-label={"Increase " + inputLabel(f)}
+            disabled={max !== undefined && n >= max}
+            onClick={() => adjust(1)}
+          >
+            <Plus size={15} />
+          </button>
+        )}
+      </div>
+    </Field>
+  );
+}
+function EntryControl({ field: f, value, set }: Binding) {
+  const long =
+    controlName(f) === "Composer" || ["object", "array"].includes(f.kind);
+  const color = controlName(f) === "Swatches";
+  const attrs = {
+    "aria-label": caption(f.key),
+    value,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      set(e.target.value),
+    placeholder:
+      f.kind === "array"
+        ? "JSON list […]"
+        : f.kind === "object"
+          ? "JSON object {…}"
+          : f.help?.split(/[.(]/)[0]?.slice(0, 72) || caption(f.key),
+    minLength: f.minLength,
+    maxLength: f.maxLength,
+  };
+  return (
+    <Field field={f}>
+      {long ? (
+        <div className="writing">
+          <textarea rows={4} {...attrs} />
+          <div>
+            <small>
+              {Array.from(value).length}
+              {f.maxLength ? " / " + f.maxLength : " characters"}
+            </small>
+            <button type="button" disabled={!value} onClick={() => set("")}>
+              Clear
+            </button>
+          </div>
+        </div>
+      ) : color ? (
+        <div className="studio-color">
+          <input
+            type="color"
+            aria-label={"Choose " + caption(f.key)}
+            value={/^#[a-f0-9]{6}$/i.test(value) ? value : "#000000"}
+            onChange={(e) => set(e.target.value)}
+          />
+          <input {...attrs} />
+        </div>
+      ) : (
+        <input
+          type={
+            f.format === "date" || f.format === "time"
+              ? f.format
+              : f.format === "uri"
+                ? "url"
+                : "text"
+          }
+          {...attrs}
+        />
+      )}
+    </Field>
+  );
+}
+function Structured(binding: Binding) {
+  const { field: f, value, set } = binding;
+  const list = !!f.item;
+  const data = value ? JSON.parse(value) : list ? [] : {};
+  const fields: Control[] = list
+    ? data.map((_: unknown, i: number) => ({
+        ...f.item!,
+        key: caption(f.key) + " " + (i + 1),
+      }))
+    : f.entries!;
+  return (
+    <Field field={f}>
+      <div className="studio-group">
+        {fields.map((child, i) => {
+          const key = list ? i : child.key;
+          const render = widgets[controlName(child)];
+          const update = (text: string) => {
+            const copy = list ? [...data] : { ...data };
+            if (!text && !list) delete copy[key];
+            else {
+              try {
+                copy[key] = text ? decodeControl(child, text) : null;
+              } catch {
+                copy[key] = text;
+              }
+            }
+            set(Object.keys(copy).length ? JSON.stringify(copy) : "");
+          };
+          return (
+            <div className="group-row" key={String(key)}>
+              {React.createElement(render, {
+                ...binding,
+                field: child,
+                value: encodeControl(child, data[key]),
+                set: update,
+              })}
+              {list && (
+                <button
+                  type="button"
+                  aria-label={"Remove item " + (i + 1)}
+                  onClick={() => {
+                    data.splice(i, 1);
+                    set(data.length ? JSON.stringify(data) : "");
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {list && data.length < (f.maxItems ?? Infinity) && (
+          <button
+            type="button"
+            className="add-item"
+            onClick={() =>
+              set(
+                JSON.stringify([
+                  ...data,
+                  f.item?.initial
+                    ? decodeControl(f.item, f.item.initial)
+                    : null,
+                ]),
+              )
+            }
+          >
+            <Plus size={14} />
+            Add item
+          </button>
+        )}
+      </div>
+    </Field>
+  );
+}
+const widgets: Record<string, React.ComponentType<Binding>> = {
+  Attachment: FileControl,
+  Choices: ChoicesControl,
+  Quantity: QuantityControl,
+  Composer: EntryControl,
+  Entry: EntryControl,
+  Calendar: EntryControl,
+  Swatches: EntryControl,
+  Group: Structured,
+  Collection: Structured,
+};
+const controls = Object.entries(widgets).map(([name, Widget]) =>
+  defineComponent({
+    name,
+    description: "Typed " + name + " bound to the inspected schema",
+    props: position(),
+    component: ({ props }) => <Widget {...useBinding(props.index)} />,
+  }),
+);
+
 const Controls = defineComponent({
   name: "Controls",
   description: "Ordered input surface",
@@ -308,20 +534,31 @@ const Controls = defineComponent({
   component: ({ props }) => {
     const render = useRenderNode(),
       bindings = useContext(form);
-    const first = bindings.findIndex(
-      ({ field: f }) => f.optional && !durationScale(f.key),
+    const main = bindings.map(
+      ({ field: f }, i) =>
+        !i || !f.optional || f.featured || durationScale(f.key),
     );
-    const split = first === -1 ? bindings.length : Math.max(1, first);
+    const primary = props.children.filter((_, i) => main[i]);
+    const more = props.children.filter((_, i) => !main[i]);
     return (
       <div className="studio-controls">
-        {render(props.children.slice(0, split))}
-        {split < bindings.length && (
-          <details>
+        {render(primary)}
+        {!!more.length && (
+          <details
+            className="extras"
+            onToggle={(e) => {
+              if (e.currentTarget.open)
+                e.currentTarget
+                  .querySelector("summary")
+                  ?.scrollIntoView({ block: "nearest" });
+            }}
+          >
             <summary>
               <SlidersHorizontal size={14} />
-              More options · {bindings.length - split}
+              More options · {more.length}
+              <ChevronDown size={14} />
             </summary>
-            {render(props.children.slice(split))}
+            <div className="optional-fields">{render(more)}</div>
           </details>
         )}
       </div>
@@ -329,7 +566,7 @@ const Controls = defineComponent({
   },
 });
 const inputs = createLibrary({
-  components: [Controls, Entry, Choices, Attachment, Quantity],
+  components: [Controls, ...controls],
   root: "Controls",
 });
 export function StudioForm({
@@ -346,8 +583,17 @@ export function StudioForm({
     fields.map((f) => {
       const v = input[f.section]?.[f.key];
       if (
-        /(expected|estimated).*duration/i.test(f.key) &&
-        fields.some((a) => a.file && isTemporary(input[a.section]?.[a.key]))
+        /(?:expected|estimated).*duration|(?:input|source)_(?:width|height)/i.test(
+          f.key,
+        ) &&
+        fields.some((a) => {
+          const value = input[a.section]?.[a.key];
+          return (
+            a.file &&
+            (isTemporary(value) ||
+              (Array.isArray(value) && value.some(isTemporary)))
+          );
+        })
       )
         return "";
       if (
@@ -355,16 +601,15 @@ export function StudioForm({
         (isTemporary(v) || (Array.isArray(v) && v.some(isTemporary)))
       )
         return "";
-      const scale = measurementScale(f);
+      const scale = studio.provider ? measurementScale(f) : undefined;
       if (scale && typeof v === "number")
         return String(Number((v / scale).toFixed(6)));
-      if (v == null) return f.initial ?? "";
-      if (f.many && Array.isArray(v)) return v.join("\n");
-      return typeof v === "string" ? v : JSON.stringify(v);
+      return encodeControl(f, v);
     }),
   );
-  const [files, update] = useState<Record<number, FileItem>>({});
+  const [files, update] = useState<Record<number, FileItem[]>>({});
   const previews = useRef(new Set<string>());
+  const invalidDuration = useRef(new Set<number>());
   const [error, fail] = useState("");
   const [uploading, start] = useState(false);
   useEffect(() => {
@@ -376,28 +621,56 @@ export function StudioForm({
   const bindings = fields.map((field, i) => ({
     field,
     value: values[i],
-    file: files[i],
+    files: files[i],
     set: (s: string) => change((prev) => prev.map((v, k) => (k === i ? s : v))),
-    attach: (file?: File) => {
+    attach: (selected: File[]) => {
       fail("");
-      if (file && (!file.size || file.size > 4e6)) {
-        fail("Choose a file up to 4 MB or use an HTTPS link.");
+      const limit = Math.min(4e6, field.maxBytes ?? 4e6);
+      if (selected.length > (field.many ? (field.maxItems ?? Infinity) : 1)) {
+        fail("Choose up to " + (field.many ? field.maxItems : 1) + " file(s).");
         return;
       }
-      if (files[i]) URL.revokeObjectURL(files[i].src);
+      if (selected.some((f) => !f.size || f.size > limit)) {
+        fail(
+          "Choose a file up to " + limit / 1e6 + " MB or use an HTTPS link.",
+        );
+        return;
+      }
+      if (
+        field.accept?.length &&
+        selected.some(
+          (f) =>
+            !field.accept!.some(
+              (type) =>
+                type === f.type ||
+                (type.endsWith("/*") && f.type.startsWith(type.slice(0, -1))),
+            ),
+        )
+      ) {
+        fail("Choose a supported format: " + field.accept.join(", "));
+        return;
+      }
+      invalidDuration.current.delete(i);
+      for (const old of files[i] ?? []) {
+        URL.revokeObjectURL(old.src);
+        previews.current.delete(old.src);
+      }
       const next = { ...files };
       delete next[i];
-      if (file) {
-        const src = URL.createObjectURL(file);
-        previews.current.add(src);
-        next[i] = { file, src };
-      }
+      if (selected.length)
+        next[i] = selected.map((file) => {
+          const src = URL.createObjectURL(file);
+          previews.current.add(src);
+          return { file, src };
+        });
+      const file = selected.length === 1 ? selected[0] : undefined;
       if (
         file?.type.startsWith("image/") &&
         fields.some((f) => /^(?:source|input)_(?:width|height)$/.test(f.key))
       ) {
         const img = new Image();
         img.onload = () =>
+          previews.current.has(img.src) &&
           change((prev) =>
             prev.map((v, k) =>
               /^(?:source|input)_width$/.test(fields[k].key)
@@ -407,12 +680,15 @@ export function StudioForm({
                   : v,
             ),
           );
-        img.src = next[i].src;
+        img.src = next[i][0].src;
       }
       update(next);
       change((prev) =>
         prev.map((v, k) =>
-          k === i || /(expected|estimated).*duration/i.test(fields[k].key)
+          k === i ||
+          /(?:expected|estimated).*duration|(?:source|input)_(?:height|width)/i.test(
+            fields[k].key,
+          )
             ? ""
             : v,
         ),
@@ -420,6 +696,11 @@ export function StudioForm({
     },
     measure: (seconds: number) => {
       if (!Number.isFinite(seconds) || seconds <= 0) return;
+      if (field.maxDuration && seconds > field.maxDuration) {
+        invalidDuration.current.add(i);
+        fail("Choose media up to " + field.maxDuration + " seconds long.");
+        return;
+      }
       change((prev) =>
         prev.map((v, k) => {
           const f = fields[k],
@@ -437,39 +718,61 @@ export function StudioForm({
   }));
   async function review() {
     if (uploading) return;
+    if (invalidDuration.current.size) {
+      fail("Replace the file that exceeds the tool’s duration limit.");
+      return;
+    }
     fail("");
     start(true);
     try {
       const data: ToolInput = {};
       for (const [i, f] of fields.entries()) {
         const text = values[i].trim();
-        if (files[i]) continue;
+        if (files[i]) {
+          if (files[i].length < (f.minItems ?? 1))
+            throw Error("Add at least " + f.minItems + " files.");
+          continue;
+        }
         if (!text) {
           if (f.optional) continue;
           throw Error("Add " + caption(f.key) + ".");
         }
         let value;
         try {
-          value = f.many
-            ? text.split(/\s+/)
-            : f.kind === "string"
-              ? text
-              : JSON.parse(text);
+          value = decodeControl(f, text);
+          if (
+            Array.isArray(value) &&
+            (value.includes(null) ||
+              value.length < (f.minItems ?? 0) ||
+              value.length > (f.maxItems ?? Infinity))
+          )
+            throw Error();
+          if (typeof value === "number") {
+            const n = studio.provider ? durationInput(f, value) : value;
+            if (n < (f.min ?? -Infinity) || n > (f.max ?? Infinity))
+              throw Error();
+          }
         } catch {
           throw Error("Check " + caption(f.key) + ".");
         }
         (data[f.section] ??= {})[f.key] =
-          typeof value === "number" ? durationInput(f, value) : value;
+          typeof value === "number" && studio.provider
+            ? durationInput(f, value)
+            : value;
       }
       for (const [i, f] of fields.entries()) {
         if (!files[i]) continue;
-        const r = await fetch("/api/upload", {
-          method: "POST",
-          body: files[i].file,
-        });
-        const info = await r.json();
-        if (!r.ok || !info.url) throw Error(info.error || "Upload failed.");
-        (data[f.section] ??= {})[f.key] = f.many ? [info.url] : info.url;
+        const urls: string[] = [];
+        for (const file of files[i]) {
+          const r = await fetch("/api/upload", {
+            method: "POST",
+            body: file.file,
+          });
+          const info = await r.json();
+          if (!r.ok || !info.url) throw Error(info.error || "Upload failed.");
+          urls.push(info.url);
+        }
+        (data[f.section] ??= {})[f.key] = f.many ? urls : urls[0];
       }
       onReview(data);
     } catch (e) {
@@ -518,6 +821,7 @@ export function StudioForm({
 }
 
 function Player({ asset }: { asset: Asset }) {
+  const before = useContext(sourceImage);
   const [copied, setCopied] = useState(false);
   const [text, edit] = useState(asset.text ?? "");
   if (asset.kind === "text")
@@ -566,7 +870,33 @@ function Player({ asset }: { asset: Asset }) {
   return (
     <div className="asset">
       {asset.kind === "document" ? (
-        <FileText size={38} />
+        <div className="document-card">
+          <span className="fan" aria-hidden>
+            <i />
+            <i />
+            <i>
+              <FileText size={26} />
+            </i>
+          </span>
+          <div>
+            <strong>
+              {asset.mime?.split("/")[1]?.toUpperCase().slice(0, 18) ||
+                "Document"}
+            </strong>
+            <small>
+              {asset.expires
+                ? "Available until " + new Date(asset.expires).toLocaleString()
+                : "Ready to download"}
+            </small>
+          </div>
+        </div>
+      ) : asset.kind === "image" ? (
+        <Picture
+          key={asset.url}
+          src={asset.url}
+          label="Result"
+          original={before}
+        />
       ) : (
         player(asset.kind, asset.url, "Result")
       )}
@@ -644,16 +974,26 @@ export function StudioResults({
   }
   return (
     <div className="studio studio-results">
-      {original && src.startsWith("https://") && (
-        <details>
-          <summary>Compare with original</summary>
-          {player(original.file!, src, "Original")}
-          <small>Temporary uploads expire after an hour.</small>
-        </details>
-      )}
-      <output.Provider value={files}>
-        <Renderer library={players} response={program} isStreaming={false} />
-      </output.Provider>
+      {original &&
+        (original.file === "audio" || original.file === "video") &&
+        src.startsWith("https://") && (
+          <details>
+            <summary>Compare with original</summary>
+            {player(original.file!, src, "Original")}
+            <small>Temporary uploads expire after an hour.</small>
+          </details>
+        )}
+      <sourceImage.Provider
+        value={
+          original?.file === "image" && src.startsWith("https://")
+            ? src
+            : undefined
+        }
+      >
+        <output.Provider value={files}>
+          <Renderer library={players} response={program} isStreaming={false} />
+        </output.Provider>
+      </sourceImage.Provider>
       {result.receiptId && files.some((f) => f.url?.startsWith("https://")) && (
         <div className="file-row">
           <small>Download before the provider removes the file.</small>

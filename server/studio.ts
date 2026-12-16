@@ -2,21 +2,18 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Guide, Selection, ToolInput } from "@/lib/workspace";
 import { dollars } from "@/lib/workspace";
-import {
-  surface,
-  durationScale,
-  type Studio,
-  type Control,
-} from "@/lib/studio";
+import { surface, durationScale, type Studio } from "@/lib/studio";
 import {
   card,
   checkData,
   detail,
   sections,
-  unsafeKey,
+  publicScope,
   validateInput,
   price,
 } from "./schema";
+import { arrange } from "./presentation";
+import { controls } from "./controls";
 import { Problem } from "./contracts";
 import type { Ticket, Transport } from "./engine";
 import { micros } from "./money";
@@ -69,25 +66,13 @@ const schema = detail.extend({
   categories: z.array(z.string()).default([]),
 });
 type Spec = z.infer<typeof schema>;
-const field = z.object({
-  type: z.enum(["string", "boolean", "integer", "number", "object", "array"]),
-  format: z.string().optional(),
-  description: z.string().default(""),
-  minimum: z.number().optional(),
-  maximum: z.number().optional(),
-  enum: z.array(z.union([z.string(), z.number()])).optional(),
-  default: z.unknown().optional(),
-  items: z
-    .object({ type: z.string().optional(), format: z.string().optional() })
-    .optional(),
-});
 const forbidden =
   /\b(?:account|private|callback|webhook|booking|payment|purchase|order placement|send (?:an? )?(?:email|message|sms)|publish|post to|delete|modify|inbox|password|credential|clone|impersonat\w*|face swap|shell|command|script execution|execute code|exploit|vulnerability|scrap\w*|malware|weapon|adult|nsfw|undress)\b/i;
 const creative =
   /\b(?:audio|video|music|image|images|speech|sound|transcription|transcribe|voice|translation|translate|ocr|pdf|document|animation|subtitle|summarization|embeddings?|rendering|upscale|denoise|text generation|file conversion|compression)\b/i;
 const operation =
-  /\b(?:generat\w*|convert\w*|creat\w*|isolat\w*|remov\w*|transcrib\w*|translat\w*|extract\w*|enhanc\w*|edit\w*|synthesi\w*|upscal\w*|denois\w*|reduc\w*|resiz\w*|transform\w*|clean\w*|render\w*|compress\w*|restor\w*|summari\w*|to|ocr)\b/i;
-function compatible(s: string) {
+  /\b(?:generat\w*|convert\w*|creat\w*|isolat\w*|remov\w*|transcrib\w*|translat\w*|extract\w*|enhanc\w*|edit\w*|synthesi\w*|upscal\w*|denois\w*|reduc\w*|resiz\w*|transform\w*|clean\w*|render\w*|compress\w*|restor\w*|summari\w*|isolator|conversion|translation|transcription|ocr|\w+ to (?:speech|text|image|video|audio|markdown))\b/i;
+function transformation(s: string) {
   const label = s.replace(/[_/-]/g, " ");
   return (
     creative.test(label) && operation.test(label) && !forbidden.test(label)
@@ -97,74 +82,6 @@ function fingerprint(d: Spec) {
   return createHash("sha256")
     .update(JSON.stringify([d.provider, d.endpoint, d.input, d.price]))
     .digest("hex");
-}
-function controls(d: Spec) {
-  const fields: Control[] = [];
-  for (const section of sections) {
-    const spec = d.input[section];
-    if (!spec) continue;
-    const required = Array.isArray(spec.required) ? spec.required : [];
-    for (const [key, value] of Object.entries(spec.properties ?? {})) {
-      const f = field.safeParse(value).data;
-      if (
-        !f ||
-        unsafeKey.test(key) ||
-        /webhook|callback|redirect|token$|user_id|workspace_id/i.test(key) ||
-        key.length > 90
-      )
-        continue;
-      const kind = f.type;
-      const many = kind === "array" && f.items?.type === "string";
-      const desc = key.replace(/_/g, " ") + " " + f.description;
-      const url =
-        (kind === "string" || many) &&
-        (f.format === "uri" ||
-          f.items?.format === "uri" ||
-          /url|https?:/i.test(desc));
-      const file = url
-        ? /audio|speech|sound|recording/i.test(desc)
-          ? "audio"
-          : /image|png|jpeg|photo/i.test(desc)
-            ? "image"
-            : /video|movie|mp4/i.test(desc)
-              ? "video"
-              : /pdf|document/i.test(desc)
-                ? "document"
-                : /file/i.test(desc)
-                  ? "file"
-                  : undefined
-        : undefined;
-      const initial =
-        f.default == null
-          ? undefined
-          : typeof f.default === "string"
-            ? f.default
-            : JSON.stringify(f.default);
-      fields.push({
-        section,
-        key,
-        kind,
-        optional: !required.includes(key),
-        file,
-        many: many || undefined,
-        initial,
-        choices: f.enum?.map(String),
-        min: f.minimum,
-        max: f.maximum,
-        format: f.format,
-        help: f.description.slice(0, 170),
-      });
-    }
-    if (
-      required.some(
-        (k) => !fields.some((f) => f.section === section && f.key === k),
-      )
-    )
-      throw new Problem("This tool needs a restricted input.");
-  }
-  if (!fields.length || Buffer.byteLength(JSON.stringify(fields)) > 10500)
-    throw new Problem("This tool has an unsupported control schema.");
-  return fields.sort((a, b) => Number(a.optional) - Number(b.optional));
 }
 function selectRate(d: Spec, input: ToolInput) {
   const p = d.price;
@@ -191,10 +108,20 @@ function selectRate(d: Spec, input: ToolInput) {
       const section = sections.find((s) => s === selector.in) ?? "body";
       const props = d.input[section]?.properties as
         Record<string, { default?: unknown; type?: string }> | undefined;
+      // A matrix may use a derived toggle instead of an input property.
+      // Only infer it when the inspected sibling has an unambiguous type.
+      const sibling = key.replace(/_enabled$/i, "");
+      const source = props?.[sibling];
+      const value = input[section]?.[sibling] ?? source?.default;
+      const enabled =
+        sibling !== key && !props?.[key] && source?.type === "array"
+          ? Array.isArray(value) && value.length > 0
+          : undefined;
       const actual =
         input[section]?.[key] ??
         selector.default ??
         props?.[key]?.default ??
+        enabled ??
         (props?.[key]?.type === "boolean" ? false : undefined);
       return actual !== undefined && String(actual) === String(wanted);
     }),
@@ -359,6 +286,7 @@ function studio(d: Spec): Studio {
   return {
     provider: d.provider,
     endpoint: d.endpoint,
+    readOnly: !transformation(description(d)),
     fields,
     key: fingerprint(d),
     program: surface(fields),
@@ -369,6 +297,11 @@ function studio(d: Spec): Studio {
         prices.slice().sort((a, b) => a.amount.value - b.amount.value)[0],
       ),
   };
+}
+function description(d: Spec) {
+  return [d.endpoint, d.description || d.summary, ...d.categories]
+    .join(" ")
+    .replace(/[_/-]/g, " ");
 }
 function readSpec(
   raw: unknown,
@@ -381,16 +314,62 @@ function readSpec(
     d.provider !== target.provider ||
     d.endpoint !== target.endpoint ||
     !["GET", "POST"].includes(d.method ?? "POST") ||
-    !compatible(
-      [d.endpoint, d.description || d.summary, d.categories.join(" ")].join(
-        " ",
-      ),
-    )
+    forbidden.test(description(d))
   )
     throw new Problem(
       "This tool is unavailable or needs a different type of access.",
     );
   return d;
+}
+const listingSchema = z.object({ items: z.array(z.unknown()) });
+const identity = (c: { provider: string; endpoint: string }) =>
+  JSON.stringify([c.provider, c.endpoint]);
+async function publicMatches(q: string, send: Transport) {
+  const response = listingSchema.parse(
+    await send("discover/endpoints", { q, readonly: true, limit: 25 }),
+  );
+  return new Set(
+    response.items.flatMap((raw) => {
+      const c = card.safeParse(raw).data;
+      return c &&
+        c.metrics?.status !== "outage" &&
+        publicScope(c.displayName, c.displayDescription) &&
+        !forbidden.test(c.displayName + " " + c.displayDescription)
+        ? [identity(c)]
+        : [];
+    }),
+  );
+}
+// Broader utilities must have read-only catalog evidence. A client cannot
+// turn an arbitrary POST into an eligible endpoint with a made-up title.
+async function verifyScope(d: Spec, q: string, send: Transport) {
+  if (transformation(description(d))) return;
+  if (
+    !publicScope(d.summary, d.description) ||
+    !(await publicMatches(q, send)).has(identity(d))
+  )
+    throw new Problem("This operation needs a different type of access.");
+}
+const words = (s: string) =>
+  new Set(
+    s
+      .toLowerCase()
+      .match(/[a-z0-9]{3,}/g)
+      ?.map((w) => w.replace(/(?:ing|ed|s)$/, ""))
+      .filter(
+        (w) =>
+          !/^(?:the|for|from|with|and|please|want|into|can|this|that|your|using|make|generate|create|convert|turn|find|get|file|tool|app|need|use)$/.test(
+            w,
+          ),
+      ),
+  );
+// Monid scores semantic similarity. Break ties with evidence from the actual
+// operation, and avoid opening an unrelated tool solely on a shared verb.
+function relevance(q: string, title: string, summary: string) {
+  const a = words(q),
+    b = words(title),
+    c = words(summary);
+  return [...a].reduce((n, w) => n + (b.has(w) ? 2 : c.has(w) ? 1 : 0), 0);
 }
 export async function findStudios(
   query: string,
@@ -399,51 +378,105 @@ export async function findStudios(
   auto = false,
 ): Promise<Guide> {
   checkData(query);
-  const data = z
-    .object({ items: z.array(z.unknown()) })
-    .parse(await send("discover/endpoints", { q: query, limit: 12 }));
-  const picks = data.items.flatMap((raw, i) => {
-    const c = card
-      .extend({ categories: z.array(z.string()).default([]) })
-      .safeParse(raw).data;
-    if (
-      !c ||
-      c.metrics?.status === "outage" ||
-      !rates.safeParse(c.price).success ||
-      !compatible(
-        [c.displayName, c.displayDescription, ...c.categories].join(" "),
-      ) ||
-      (auto && i > 0)
-    )
-      return [];
-    return [c];
-  });
+  const [data, reads] = await Promise.all([
+    send("discover/endpoints", { q: query, limit: 12 }).then((v) =>
+      listingSchema.parse(v),
+    ),
+    publicMatches(query, send).catch(() => new Set<string>()),
+  ]);
+  const seen = new Set<string>();
+  const picks = data.items
+    .flatMap((raw, index) => {
+      const c = card
+        .extend({ categories: z.array(z.string()).default([]) })
+        .safeParse(raw).data;
+      if (
+        !c ||
+        c.provider === "sfs" ||
+        c.metrics?.status === "outage" ||
+        seen.has(identity(c))
+      )
+        return [];
+      const name = [c.displayName, c.displayDescription, ...c.categories]
+        .join(" ")
+        .replace(/[_/-]/g, " ");
+      const rate = rates.safeParse(c.price).data;
+      if (
+        !rate ||
+        forbidden.test(name) ||
+        (budget === 0 && (rate.type !== "PER_CALL" || rate.amount.value))
+      )
+        return [];
+      const readonly = reads.has(identity(c));
+      if (!readonly && !transformation(name)) return [];
+      const overlap = relevance(query, c.displayName, c.displayDescription);
+      const rank = (c.score ?? 1 - index * 0.05) + Math.min(4, overlap) * 0.07;
+      seen.add(identity(c));
+      return [{ c, readonly, index, overlap, rank }];
+    })
+    .sort((a, b) => b.rank - a.rank);
   const results = await Promise.all(
-    picks.slice(0, 4).map(async (c) => {
+    picks.slice(0, 5).map(async ({ c, readonly, overlap, index, rank }) => {
       try {
         const d = readSpec(
           await send("inspect", { provider: c.provider, endpoint: c.endpoint }),
           c,
         );
+        const transform = transformation(description(d));
+        if (!transform && (!readonly || !publicScope(d.summary, d.description)))
+          return;
         if (
           budget === 0 &&
           (d.price.type !== "PER_CALL" || d.price.amount.value)
         )
           return;
+        const app = studio(d);
+        const rich = app.fields.some((f) => f.file || f.item || f.entries);
+        // Simple lookups stay in the data planner, including multi-step requests.
+        if (
+          !transform &&
+          !rich &&
+          d.price.type === "PER_CALL" &&
+          !operation.test(d.summary + " " + d.description) &&
+          !/\b(?:encode|decode|calculate|parse|format|validate|classify|analy[sz]e|compute)\b/i.test(
+            d.summary + " " + d.description,
+          )
+        )
+          return;
+        const match = overlap + relevance(query, d.summary, d.description);
         return {
-          key: fingerprint(d),
-          name: c.displayName,
-          summary: d.description.slice(0, 180),
-          price: d.price.amount.value,
-          parameters: [],
-          studio: studio(d),
+          option: {
+            key: fingerprint(d),
+            name: c.displayName,
+            summary: (d.description || d.summary).slice(0, 180),
+            price: d.price.amount.value,
+            parameters: [],
+            studio: app,
+          },
+          match,
+          index,
+          rank: rank + Math.min(match, 5) * 0.04 - index * 0.035,
         };
       } catch {
         return;
       }
     }),
   );
-  return { options: results.filter((v) => v !== undefined) };
+  const valid = results
+    .filter((v) => v !== undefined)
+    .sort((a, b) => b.rank - a.rank);
+  if (
+    auto &&
+    (!valid.length ||
+      !valid[0].match ||
+      (valid[0].index > 0 && valid[0].rank < (picks[0]?.rank ?? 0) - 0.08))
+  )
+    return { options: [] };
+  return {
+    options: valid
+      .filter((v) => !auto || (v.match && v.rank >= valid[0].rank - 0.3))
+      .map((v) => v.option),
+  };
 }
 export function providerInput(input: ToolInput, app?: Studio): ToolInput {
   if (!app?.fields.some((f) => f.measurement)) return input;
@@ -483,9 +516,10 @@ export async function studioTicket(
     await send("inspect", { provider: t.provider, endpoint: t.endpoint }),
     t,
   );
+  await verifyScope(d, selection.query, send);
   if (fingerprint(d) !== selection.key)
     throw new Problem("Tool details changed. Search again before running.");
-  const app = studio(d);
+  const app = arrange(studio(d), t.presentation);
   const { input } = selection;
   validateStudio(d, app, input);
   const amount = quoteRate(d, input);
@@ -523,7 +557,7 @@ export async function studioTicket(
     input,
     ...amount,
     studio: app,
-    icon: offlineIcon(c.displayName),
+    icon: app.icon ?? offlineIcon(c.displayName),
     schema: fingerprint(d),
     reason: d.description.slice(0, 220),
     expires: Date.now() + 300000,
@@ -536,6 +570,12 @@ export async function refreshStudio(
 ) {
   const { provider, endpoint } = ticket;
   const d = readSpec(await send("inspect", { provider, endpoint }), ticket);
+  await verifyScope(d, ticket.discovery, send);
+  if (
+    ticket.studio?.readOnly !== undefined &&
+    ticket.studio.readOnly === transformation(description(d))
+  )
+    throw new Problem("The type of access changed. Build a new app.");
   if (fingerprint(d) !== ticket.schema)
     throw new Problem("The tool or pricing changed. Build a new app.");
   validateStudio(d, studio(d), ticket.input);

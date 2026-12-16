@@ -14,12 +14,21 @@ export type ToolInput = Partial<
   Record<"body" | "pathParams" | "queryParams", Record<string, unknown>>
 >;
 export type Selection = {
-  studio?: { provider: string; endpoint: string };
+  studio?: {
+    provider: string;
+    endpoint: string;
+    presentation?: {
+      featured: number[];
+      expanded: number[];
+      icon?: import("./dock-icon").IconDesign;
+    };
+  };
   query: string;
   key: string;
   input: ToolInput;
 };
 export type Guide = {
+  choose?: boolean;
   options: {
     key: string;
     studio?: import("./studio").Studio;
@@ -48,6 +57,7 @@ export type DeskState = {
   edits: { id: string; key: string; text: string }[];
 };
 export type ParamHint = {
+  format?: string;
   section: keyof ToolInput;
   key: string;
   kind: "string" | "boolean" | "integer" | "number";

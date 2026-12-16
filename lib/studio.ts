@@ -13,9 +13,23 @@ export type Control = {
   format?: string;
   file?: "audio" | "image" | "video" | "document" | "file";
   many?: boolean;
+  entries?: Control[];
+  item?: Control;
+  step?: number;
+  minLength?: number;
+  maxLength?: number;
+  minItems?: number;
+  maxItems?: number;
+  accept?: string[];
+  maxBytes?: number;
+  maxDuration?: number;
+  featured?: boolean;
+  expanded?: boolean;
   measurement?: boolean;
 };
 export type Studio = {
+  readOnly?: boolean;
+  icon?: import("./dock-icon").IconDesign;
   key?: string;
   provider: string;
   endpoint: string;
@@ -39,10 +53,22 @@ export function caption(key: string) {
 }
 export function controlName(f: Control) {
   if (f.file) return "Attachment";
+  if (f.entries?.length) return "Group";
+  if (f.item) return "Collection";
   if (f.choices?.length || f.kind === "boolean") return "Choices";
   if (f.kind === "number" || f.kind === "integer") return "Quantity";
+  if (f.format === "date" || f.format === "time") return "Calendar";
+  if (f.format === "color" || f.format === "hex-color") return "Swatches";
+  if (
+    f.expanded ||
+    /prompt|text|script|content|description/i.test(f.key) ||
+    ((f.maxLength ?? 0) > 500 && f.format !== "uri")
+  )
+    return "Composer";
   return "Entry";
 }
+// The OpenUI program only contains component identifiers and field indexes.
+// Provider strings, file links and user input stay in typed React bindings.
 export function surface(fields: Control[]) {
   return (
     "root = Controls([" +
@@ -50,6 +76,34 @@ export function surface(fields: Control[]) {
     "])"
   );
 }
+export function decodeControl(f: Control, text: string): unknown {
+  if (f.many)
+    return text
+      .split(/\r?\n/)
+      .map((v) => v.trim())
+      .filter(Boolean);
+  if (f.kind === "string") return text;
+  const parsed = JSON.parse(text);
+  if (
+    f.kind === "integer"
+      ? !Number.isInteger(parsed)
+      : f.kind === "array"
+        ? !Array.isArray(parsed)
+        : f.kind === "object"
+          ? parsed === null ||
+            Array.isArray(parsed) ||
+            typeof parsed !== "object"
+          : typeof parsed !== f.kind
+  )
+    throw Error("Invalid field type");
+  return parsed;
+}
+export function encodeControl(f: Control, value: unknown) {
+  if (value == null) return f.initial ?? "";
+  if (f.many && Array.isArray(value)) return value.join("\n");
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
 export function durationScale(key: string) {
   if (!/duration|length|seconds|minutes/i.test(key)) return;
   if (/millisecond|_ms$|Ms$/.test(key)) return 1000;

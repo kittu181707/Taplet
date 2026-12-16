@@ -19,6 +19,14 @@ const extensions: Record<string, Asset["kind"]> = {
   zip: "document",
   csv: "document",
   txt: "document",
+  md: "document",
+  docx: "document",
+  xlsx: "document",
+  pptx: "document",
+  srt: "document",
+  aac: "audio",
+  opus: "audio",
+  avif: "image",
 };
 export function assets(raw: unknown): Asset[] {
   const items: Asset[] = [];
@@ -39,6 +47,10 @@ export function assets(raw: unknown): Asset[] {
         : "";
       const media =
         /^(audio|video|image)\//.exec(mime)?.[1] ??
+        (ext ? extensions[ext] : undefined) ??
+        /(audio|video|image)/i
+          .exec(key.split(".").pop()!)?.[1]
+          ?.toLowerCase() ??
         /(audio|video|image)/i.exec(key)?.[1]?.toLowerCase();
       const kind =
         (media as Asset["kind"]) || (ext && extensions[ext]) || "document";

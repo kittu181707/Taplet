@@ -1,10 +1,27 @@
+import { AppMark } from "./art";
+import { resolveIcon } from "@/lib/dock-icon";
 import { StudioForm } from "./studio";
-import { Search, ArrowUpRight, Check } from "lucide-react";
+import {
+  Minus,
+  ArrowLeft,
+  ChevronsUpDown,
+  Search,
+  ArrowUpRight,
+  Check,
+} from "lucide-react";
 import { useState } from "react";
 import { dollars, type Guide } from "@/lib/workspace";
 import { Inputs } from "./library";
 import { post, type useFlow } from "./use-flow";
-export function GuidedSearch({ flow }: { flow: ReturnType<typeof useFlow> }) {
+export function GuidedSearch({
+  flow,
+  minimize,
+  selected,
+}: {
+  flow: ReturnType<typeof useFlow>;
+  minimize: () => void;
+  selected: (option?: Guide["options"][number]) => void;
+}) {
   const task = flow.guide!;
   const [query, setQuery] = useState(() => {
     const request = task.task ?? flow.goal;
@@ -13,7 +30,9 @@ export function GuidedSearch({ flow }: { flow: ReturnType<typeof useFlow> }) {
   const [pending, setPending] = useState(false);
   const [guide, setGuide] = useState<Guide | undefined>(task.tools);
   const [key, pick] = useState(
-    task.tools?.options[0]?.studio ? task.tools.options[0].key : "",
+    !task.tools?.choose && task.tools?.options[0]?.studio
+      ? task.tools.options[0].key
+      : "",
   );
   const [error, setError] = useState("");
   const active = guide?.options.find((o) => o.key === key);
@@ -43,32 +62,64 @@ export function GuidedSearch({ flow }: { flow: ReturnType<typeof useFlow> }) {
       setPending(false);
     }
   }
+  const icon = active?.studio
+    ? resolveIcon(active.name, active.studio.icon)
+    : undefined;
   return (
-    <section className="panel guided">
+    <section
+      tabIndex={-1}
+      className={"panel guided" + (icon ? " instrument" : "")}
+      style={
+        icon ? ({ "--app-color": icon.base } as React.CSSProperties) : undefined
+      }
+    >
       <div className="between">
         <span className="eyebrow">
           {active?.studio
             ? "OpenUI · " + active.studio.provider
             : "Guided setup"}
         </span>
-        <button className="subtle" onClick={flow.stop}>
-          Go back
-        </button>
+        <div className="tool-actions">
+          {active?.studio && (
+            <button
+              type="button"
+              className="subtle"
+              aria-label="Minimize window"
+              title="Minimize window"
+              onClick={minimize}
+            >
+              <Minus size={15} />
+            </button>
+          )}
+          <button className="subtle" onClick={flow.stop}>
+            <ArrowLeft size={14} /> Go back
+          </button>
+        </div>
       </div>
-      <h2>{active?.studio ? active.name : "Choose a tool"}</h2>
-      {active?.studio ? (
-        <>
-          <p>{active.studio.rate}</p>
+      {active?.studio && icon ? (
+        <div className="tool-header">
+          <AppMark design={icon} />
+          <div>
+            <h2>{active.name}</h2>
+            <p>{active.studio.rate}</p>
+          </div>
           <button
             type="button"
             className="change-input"
-            onClick={() => pick("")}
+            onClick={() => {
+              pick("");
+              selected();
+            }}
           >
+            <ChevronsUpDown size={14} />
             Change tool
           </button>
-        </>
+        </div>
       ) : (
-        <p>Search Monid by source or action.</p>
+        <>
+          <h2>Choose a tool</h2>
+          <p>Search Monid by source or action.</p>
+        </>
       )}
       {!active?.studio && (
         <>
@@ -118,6 +169,7 @@ export function GuidedSearch({ flow }: { flow: ReturnType<typeof useFlow> }) {
                 aria-pressed={key === o.key}
                 onClick={() => {
                   pick(active ? "" : o.key);
+                  selected(active ? undefined : o);
                   flow.setError("");
                 }}
               >
@@ -143,6 +195,15 @@ export function GuidedSearch({ flow }: { flow: ReturnType<typeof useFlow> }) {
               studio: {
                 provider: active.studio!.provider,
                 endpoint: active.studio!.endpoint,
+                presentation: {
+                  icon: active.studio!.icon,
+                  featured: active.studio!.fields.flatMap((f, i) =>
+                    f.featured ? [i] : [],
+                  ),
+                  expanded: active.studio!.fields.flatMap((f, i) =>
+                    f.expanded ? [i] : [],
+                  ),
+                },
               },
             })
           }

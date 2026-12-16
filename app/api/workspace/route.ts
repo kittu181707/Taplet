@@ -13,8 +13,16 @@ import {
 } from "@/server/library";
 import { z } from "zod";
 import { assets } from "@/server/assets";
+import { designGuide, presentation } from "@/server/presentation";
 import { findStudios } from "@/server/studio";
-import { plan, verify, guide, monid, studioTransport } from "@/server/engine";
+import {
+  model,
+  plan,
+  verify,
+  guide,
+  monid,
+  studioTransport,
+} from "@/server/engine";
 import { values } from "@/server/schema";
 import { GatewayUnavailable, RateLimited } from "@/server/gateway";
 import { runs, continueFrom, PollInterrupted } from "@/server/runs";
@@ -23,6 +31,21 @@ import { funded, Unconfirmed } from "@/server/billing";
 import { Problem } from "@/server/contracts";
 import { deployed, trustedOrigin } from "@/server/access";
 
+function merge(
+  creative?: import("@/lib/workspace").Guide,
+  normal?: import("@/lib/workspace").Guide,
+) {
+  const options = [...(creative?.options ?? []), ...(normal?.options ?? [])];
+  return {
+    choose: true,
+    options: options.filter(
+      (o, i) =>
+        options.findIndex(
+          (v) => v.name === o.name && v.summary === o.summary,
+        ) === i,
+    ),
+  };
+}
 export const runtime = "nodejs";
 export const maxDuration = 300;
 const budget = z
@@ -37,6 +60,7 @@ const selection = z
       .object({
         provider: z.string().min(1).max(200),
         endpoint: z.string().min(1).max(200),
+        presentation: presentation.optional(),
       })
       .optional(),
     key: z.string().regex(/^[a-f0-9]{64}$/),
@@ -147,9 +171,7 @@ export async function POST(request: NextRequest) {
       ]);
       if (!normal && !creative)
         throw new Problem("Monid search is unavailable. Please retry.");
-      return success({
-        options: [...(creative?.options ?? []), ...(normal?.options ?? [])],
-      });
+      return success(merge(creative, normal));
     }
     if (data.action === "list") return success(await listApps(session));
     if (data.action === "save") return success(await saveApp(session, data));
@@ -224,8 +246,12 @@ export async function POST(request: NextRequest) {
       const choices = await findStudios(search, data.budget, monid, true).catch(
         () => undefined,
       );
-      if (choices?.options.length)
-        return success({ tools: choices, query: search });
+      if (choices?.options.length) {
+        const tools = await designGuide(search, choices, model);
+        if (!tools.choose) return success({ tools, query: search });
+        const normal = await guide(search, data.budget).catch(() => undefined);
+        return success({ tools: merge(tools, normal), query: search });
+      }
     }
     return success(
       await funded(

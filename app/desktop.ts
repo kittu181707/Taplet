@@ -10,6 +10,8 @@ export type DockApp = {
 type Session = { id: number; initialGoal: string };
 type Parked = Session & { app: DockApp; scroll: number };
 
+const frameSelector =
+  "[data-front] [data-step]:not([hidden]) .app-window:not([hidden]), [data-front] main > div:not([hidden]) > .guided.instrument";
 function fly(frame: HTMLElement, icon: HTMLElement, opening: boolean) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   frame
@@ -107,9 +109,7 @@ export function useDesktop() {
     const icon = document.querySelector<HTMLElement>(
       '[data-app="' + front.id + '"]',
     );
-    const frame = document.querySelector<HTMLElement>(
-      "[data-front] [data-step]:not([hidden]) .app-window:not([hidden])",
-    );
+    const frame = document.querySelector<HTMLElement>(frameSelector);
     if (frame && icon) {
       frame.focus({ preventScroll: true });
       fly(frame, icon, true);
@@ -126,13 +126,14 @@ export function useDesktop() {
     const destination = parked.find((p) => p.id === target);
     switching.current = true;
     const scroll = document.querySelector("[data-front]")?.scrollTop ?? 0;
-    const frame = document.querySelector<HTMLElement>(
-      "[data-front] [data-step]:not([hidden]) .app-window:not([hidden])",
-    );
+    const frame = document.querySelector<HTMLElement>(frameSelector);
     const icon = document.querySelector<HTMLElement>(
       '[data-app="' + front.id + '"]',
     );
     if (current && frame && icon) {
+      frame
+        .querySelectorAll<HTMLMediaElement>("audio,video")
+        .forEach((media) => media.pause());
       const flight = fly(frame, icon, false);
       if (flight) {
         // A modal in a parked session would leave the new desktop inert.

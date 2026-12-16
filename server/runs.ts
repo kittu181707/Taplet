@@ -50,7 +50,9 @@ export function journal({ send, render, directory: dir }: Dependencies) {
     const base = { ticket, expires: existing?.expires ?? Date.now() + 3600000 };
     try {
       const transport =
-        ticket.studio && send === monid ? studioTransport : send;
+        ticket.studio && !ticket.studio.readOnly && send === monid
+          ? studioTransport
+          : send;
       let artifact;
       if (ticket.price > 0)
         artifact = await paidStep({

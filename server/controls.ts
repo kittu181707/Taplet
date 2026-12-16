@@ -1,0 +1,163 @@
+import { z } from "zod";
+import { encodeControl, type Control } from "@/lib/studio";
+import { sections, unsafeKey, type Detail } from "./schema";
+import { Problem } from "./contracts";
+
+const primitive = z.union([z.string(), z.number(), z.boolean()]);
+const kind = z.enum([
+  "string",
+  "boolean",
+  "integer",
+  "number",
+  "object",
+  "array",
+]);
+const field = z.object({
+  type: kind,
+  format: z.string().optional(),
+  description: z.string().default(""),
+  minimum: z.number().optional(),
+  maximum: z.number().optional(),
+  multipleOf: z.number().positive().optional(),
+  maxLength: z.number().optional(),
+  minLength: z.number().optional(),
+  maxItems: z.number().optional(),
+  minItems: z.number().optional(),
+  enum: z.array(primitive).optional(),
+  default: z.unknown().optional(),
+  const: primitive.optional(),
+  items: z.unknown().optional(),
+  properties: z.record(z.string(), z.unknown()).optional(),
+  required: z.array(z.string()).default([]),
+  allowedMimeTypes: z.array(z.string()).optional(),
+  maxFileSizeBytes: z.number().optional(),
+  maxSizeBytes: z.number().optional(),
+  maxDurationSeconds: z.number().optional(),
+});
+const plain = z.record(z.string(), z.unknown());
+function normalized(raw: unknown) {
+  const base = plain.safeParse(raw).data;
+  if (!base) return;
+  const alternatives = base.anyOf ?? base.oneOf;
+  if (Array.isArray(alternatives)) {
+    const choices = alternatives.filter((v) => v?.type !== "null");
+    if (choices.length === 1) Object.assign(base, choices[0]);
+    else if (
+      choices.length &&
+      choices.every((v) => primitive.safeParse(v?.const).success)
+    )
+      base.enum = choices.map((v) => v.const);
+  }
+  if (Array.isArray(base.type)) {
+    const types = base.type.filter((x) => x !== "null");
+    if (types.length === 1) base.type = types[0];
+  }
+  if (base.const !== undefined) base.enum = [base.const];
+  if (!base.type && Array.isArray(base.enum) && base.enum.length)
+    base.type = typeof base.enum[0];
+  if (!base.type && base.properties) base.type = "object";
+  return field.safeParse(base).data;
+}
+function control(
+  section: Control["section"],
+  key: string,
+  raw: unknown,
+  optional: boolean,
+  depth = 0,
+): Control | undefined {
+  if (
+    depth > 4 ||
+    !key ||
+    unsafeKey.test(key) ||
+    /webhook|callback|redirect|token$|user_id|workspace_id/i.test(key) ||
+    key.length > 90
+  )
+    return;
+  const f = normalized(raw);
+  if (!f) return;
+  const item = f.type === "array" ? normalized(f.items) : undefined;
+  const description = [
+    key.replace(/[_-]/g, " "),
+    f.description,
+    item?.description,
+    ...(f.allowedMimeTypes ?? item?.allowedMimeTypes ?? []),
+  ].join(" ");
+  const uri =
+    (f.type === "string" || item?.type === "string") &&
+    (f.format === "uri" ||
+      item?.format === "uri" ||
+      /\b(?:urls?|https?:)/i.test(description));
+  const file =
+    uri && depth === 0
+      ? /audio|speech|sound|recording/i.test(description)
+        ? "audio"
+        : /image|png|jpeg|photo/i.test(description)
+          ? "image"
+          : /video|movie|mp4/i.test(description)
+            ? "video"
+            : /pdf|document/i.test(description)
+              ? "document"
+              : /file/i.test(description)
+                ? "file"
+                : undefined
+      : undefined;
+  const c: Control = {
+    section,
+    key,
+    kind: f.type,
+    optional,
+    file,
+    choices: f.enum?.map(String),
+    min: f.minimum,
+    max: f.maximum,
+    step: f.multipleOf,
+    format: f.format ?? (uri ? "uri" : undefined),
+    help: f.description.slice(0, 150) || undefined,
+    minLength: f.minLength,
+    maxLength: f.maxLength,
+    minItems: f.minItems,
+    maxItems: f.maxItems,
+  };
+  if (file) {
+    c.many = !!item || undefined;
+    c.accept = f.allowedMimeTypes ?? item?.allowedMimeTypes;
+    c.maxBytes = f.maxFileSizeBytes ?? f.maxSizeBytes ?? item?.maxSizeBytes;
+    c.maxDuration = f.maxDurationSeconds ?? item?.maxDurationSeconds;
+  } else if (f.type === "array" && item) {
+    c.item = control(section, "item", f.items, false, depth + 1);
+    if (!c.item) return;
+  } else if (f.type === "object" && f.properties) {
+    c.entries = Object.entries(f.properties).flatMap(
+      ([k, v]) =>
+        control(section, k, v, !f.required.includes(k), depth + 1) ?? [],
+    );
+    if (
+      f.required.some((k) => !c.entries!.some((e) => e.key === k)) ||
+      !c.entries.length
+    )
+      return;
+  }
+  c.initial = encodeControl(c, f.const ?? f.default) || undefined;
+  return c;
+}
+export function controls(d: Pick<Detail, "input">) {
+  const fields: Control[] = [];
+  for (const section of sections) {
+    const spec = d.input[section];
+    if (!spec) continue;
+    const required = Array.isArray(spec.required) ? spec.required : [];
+    for (const [key, value] of Object.entries(spec.properties ?? {})) {
+      const c = control(section, key, value, !required.includes(key));
+      if (c) fields.push(c);
+    }
+    if (
+      required.some(
+        (k) => !fields.some((f) => f.section === section && f.key === k),
+      )
+    )
+      throw new Problem("This tool needs a restricted or unsupported input.");
+  }
+  if (!fields.length || Buffer.byteLength(JSON.stringify(fields)) > 10500)
+    throw new Problem("This tool has an unsupported control schema.");
+  return fields.sort((a, b) => Number(a.optional) - Number(b.optional));
+}
