@@ -6,15 +6,11 @@ import {
   FileDown,
   Check,
   ChevronDown,
-  ListVideo,
   CircleHelp,
   CircleAlert,
-  Columns3,
   Sparkles,
   SlidersHorizontal,
-  MessagesSquare,
   Search,
-  LockKeyhole,
   X,
   Zap,
 } from "lucide-react";
@@ -27,23 +23,7 @@ import { useFlow } from "./use-flow";
 import { GuidedSearch } from "./guided";
 import { Progress, Origin, Handoff } from "./chain";
 
-const suggestions = [
-  {
-    Icon: ListVideo,
-    title: "Build a watchlist",
-    goal: "Find Excel pivot table tutorials on YouTube that fit into 20 minutes.",
-  },
-  {
-    Icon: MessagesSquare,
-    title: "Find discussions",
-    goal: "Make a shortlist of Reddit discussions about standing desks.",
-  },
-  {
-    Icon: Columns3,
-    title: "Compare videos",
-    goal: "Compare views and likes on YouTube videos about baking sourdough.",
-  },
-];
+import { Brand, Dock } from "./launcher";
 
 function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
   return (
@@ -111,6 +91,7 @@ function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
 
 export default function Home() {
   const flow = useFlow();
+  const [preview, setPreview] = useState("");
   const [panel, setPanel] = useState<Panel>(null);
   const {
     goal,
@@ -131,6 +112,7 @@ export default function Home() {
   const input = useRef<HTMLTextAreaElement>(null);
   const help = useRef<HTMLDialogElement>(null);
   function edit(clear = false) {
+    setPreview("");
     flow.reset(clear);
     requestAnimationFrame(() => input.current?.focus());
   }
@@ -149,17 +131,15 @@ export default function Home() {
   return (
     <>
       <header>
-        <button
-          className="brand"
-          onClick={() =>
-            quote || flow.guide ? edit(true) : input.current?.focus()
-          }
+        <Brand
           disabled={!!busy || !flow.ready}
-          aria-label="Burn the Subscription home"
-        >
-          <span aria-hidden="true" />
-          Burn the Subscription
-        </button>
+          home={() => {
+            if (quote || flow.guide) {
+              setPreview("");
+              flow.reset(true);
+            }
+          }}
+        />
         <div className="header-actions">
           <button
             className="help"
@@ -171,11 +151,11 @@ export default function Home() {
           </button>
           <button
             aria-label="How it works"
-            className="help"
+            className="help about"
+            title="How it works"
             onClick={() => help.current?.showModal()}
           >
             <CircleHelp size={17} />
-            <span>How it works</span>
           </button>
         </div>
       </header>
@@ -184,13 +164,10 @@ export default function Home() {
         <Progress steps={steps} index={index} visit={visit} />
         {!quote && !busy && !flow.guide && (
           <>
-            <div className="hero">
+            <div className="hero" data-filled={goal.trim().length >= 3}>
               <h1>
                 One task. <em>One app.</em>
               </h1>
-              <p className="lead">
-                Describe a task. Get a custom app without a subscription.
-              </p>
               <div className="composer">
                 <Wave active={false} />
                 <form
@@ -200,7 +177,8 @@ export default function Home() {
                   }}
                 >
                   <textarea
-                    placeholder="What would you like to build?"
+                    placeholder={preview || "What would you like to build?"}
+                    onFocus={() => setPreview("")}
                     aria-label="Describe your task"
                     maxLength={500}
                     ref={input}
@@ -251,28 +229,15 @@ export default function Home() {
                 </form>
               </div>
               {alert}
-              <div className="suggestions">
-                {suggestions.map(({ Icon, title, goal: g }) => (
-                  <button
-                    className="suggestion"
-                    disabled={!flow.ready}
-                    key={title}
-                    title={g}
-                    onClick={() => {
-                      setError("");
-                      setGoal(g);
-                      input.current?.focus();
-                    }}
-                  >
-                    <Icon size={17} />
-                    {title}
-                  </button>
-                ))}
-              </div>
-              <p className="hint">
-                <LockKeyhole size={13} /> Public data only · Review prices
-                before you run
-              </p>
+              <Dock
+                goal={goal}
+                ready={flow.ready}
+                preview={setPreview}
+                choose={(text) => {
+                  setError("");
+                  setGoal(text);
+                }}
+              />
             </div>
           </>
         )}
@@ -539,11 +504,13 @@ export default function Home() {
             ),
         )}
       </main>
-      <footer>
-        Built with <b>OpenUI</b>
-        <span>×</span>
-        <b>Monid</b>
-      </footer>
+      {(quote || flow.guide) && (
+        <footer>
+          Built with <b>OpenUI</b>
+          <span>×</span>
+          <b>Monid</b>
+        </footer>
+      )}
       <dialog ref={help}>
         <div className="between">
           <h2>How it works</h2>

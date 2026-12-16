@@ -4,6 +4,7 @@ import "./style.css";
 import "./workspace.css";
 import "./flow.css";
 import "./library.css";
+import "./launcher.css";
 
 export const metadata: Metadata = {
   title: "Burn the Subscription",

@@ -279,9 +279,7 @@
   font-size: 13px;
 }
 @media (max-width: 640px) {
-  .header-actions .help span {
-    display: none;
-  }
+
   .header-actions {
     gap: 12px;
   }

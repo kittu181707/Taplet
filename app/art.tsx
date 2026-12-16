@@ -3,9 +3,16 @@ import { useEffect, useRef } from "react";
 
 // Each slice is an oblique glass disc. Sweep the thickness and tilt along
 // a moving spine so the wave stays sharp even on a wide or high-DPI display.
-function paint(ctx: CanvasRenderingContext2D, right: boolean, t: number) {
+type Motion = { x: number; y: number; pulse: number };
+function paint(
+  ctx: CanvasRenderingContext2D,
+  right: boolean,
+  t: number,
+  motion: Motion,
+) {
   const { sin, cos, PI } = Math;
   ctx.clearRect(0, 0, 520, 580);
+  const pull = motion.y * (right ? 1 + motion.x : 1 - motion.x);
   const colors = right
     ? [263, 282, 311, 332, 349, 364, 380, 391]
     : [222, 227, 245, 261, 281, 305, 332, 354];
@@ -13,15 +20,27 @@ function paint(ctx: CanvasRenderingContext2D, right: boolean, t: number) {
     const u = i / 48;
     const k = u * (colors.length - 1);
     const low = Math.min(Math.floor(k), colors.length - 2);
-    const h = colors[low] + (colors[low + 1] - colors[low]) * (k - low);
+    const ripple = Math.exp(-((u - motion.pulse) ** 2) * 24);
+    const h =
+      colors[low] +
+      (colors[low + 1] - colors[low]) * (k - low) +
+      motion.x * 15 +
+      25 * ripple;
+
     const phase = t + u * 4 + (right ? 1.8 : 0);
     const x = right ? 540 - 11 * i : -20 + 11 * i;
     const y =
       290 +
       (right ? 1 : -1) * Math.cos(u * PI * 1.26 - 0.26) * 75 +
-      16 * sin(phase);
+      16 * sin(phase) +
+      pull * (18 + 24 * sin(u * PI)) +
+      (right ? 1 : -1) * 22 * ripple;
     const depth = right ? 1 - u : u;
-    const radius = 34 + 116 * (0.5 + 0.5 * cos(PI * u)) + 16 * sin(phase + 0.6);
+    const radius =
+      34 +
+      116 * (0.5 + 0.5 * cos(PI * u)) +
+      16 * sin(phase + 0.6) +
+      ripple * 19;
     const thickness = radius * (0.28 + 0.09 * sin(phase + u * 2));
     ctx.save();
     ctx.translate(x, y);
@@ -63,14 +82,36 @@ export function Wave({ active }: { active: boolean }) {
       return ctx;
     });
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const motion: Motion = { x: 0, y: 0, pulse: -2 };
+    let targetX = 0,
+      targetY = 0,
+      fired = -Infinity;
+    const move = (event: PointerEvent) => {
+      targetX = (2 * event.clientX) / innerWidth - 1;
+      targetY = (2 * event.clientY) / innerHeight - 1;
+    };
+    const center = () => {
+      targetX = targetY = 0;
+    };
+    const release = (event: PointerEvent) => {
+      if (event.pointerType === "touch") center();
+    };
+    const excite = () => {
+      fired = performance.now();
+    };
+    const hero = group.current!.closest(".hero");
+    const start = performance.now();
     let frame = 0,
-      start = performance.now(),
       last = -Infinity;
     function draw(now: number) {
-      if (now - last > 1000 / 25) {
+      if (now - last > 1000 / 30) {
+        motion.x += (targetX - motion.x) * 0.16;
+        motion.y += (targetY - motion.y) * 0.16;
+        // A keystroke or dock tap travels outwards from the composer.
+        motion.pulse = 1.1 - (now - fired) / 680;
         last = now;
         contexts.forEach((ctx, i) =>
-          paint(ctx, i === 1, (now - start) * 0.00065),
+          paint(ctx, i === 1, (now - start) * 0.00065, motion),
         );
       }
       if (!reduced.matches) frame = requestAnimationFrame(draw);
@@ -79,11 +120,25 @@ export function Wave({ active }: { active: boolean }) {
       cancelAnimationFrame(frame);
       if (!document.hidden) draw(performance.now());
     }
+    if (hero) {
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerdown", move);
+      window.addEventListener("pointerup", release);
+      document.addEventListener("pointerleave", center);
+      hero.addEventListener("input", excite);
+      hero.addEventListener("click", excite);
+    }
     resume();
     reduced.addEventListener("change", resume);
     document.addEventListener("visibilitychange", resume);
     return () => {
       cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerdown", move);
+      window.removeEventListener("pointerup", release);
+      document.removeEventListener("pointerleave", center);
+      hero?.removeEventListener("input", excite);
+      hero?.removeEventListener("click", excite);
       reduced.removeEventListener("change", resume);
       document.removeEventListener("visibilitychange", resume);
     };

@@ -45,13 +45,11 @@ footer,
 .free,
 summary,
 strong,
-.suggestions,
 .filters,
 .queued,
 .entry,
 .error,
-.help,
-.hint {
+.help {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -113,15 +111,18 @@ header {
 .brand span {
   width: 34px;
   height: 39px;
-  background: center/contain no-repeat url("/icon.svg");
+  position: relative;
+  isolation: isolate;
   transition: transform 0.5s var(--ease);
 }
 .brand:hover span {
-  transform: translateY(-2px) rotate(-9deg) scale(1.1);
+  transform: translateY(-1px) scale(1.12);
+}
+.brand:not(:disabled):active {
+  transform: none;
 }
 .help,
-.subtle,
-.suggestion {
+.subtle {
   padding: 10px 17px;
   border-radius: 99px;
   border: 1px solid var(--line);
@@ -147,7 +148,7 @@ header {
   padding: 14px 0 50px;
 }
 .hero {
-  padding-bottom: 2vh;
+  padding-bottom: 5vh;
 }
 h1,
 h2,
@@ -184,14 +185,6 @@ em {
   background-clip: text;
   padding-right: 0.05em;
 }
-.lead {
-  font-size: clamp(17px, 1.42vw, 22px);
-  text-wrap: balance;
-  color: #61616b;
-  margin: 16px auto 39px;
-  letter-spacing: -0.03em;
-  animation: appear 0.85s 0.07s var(--ease) both;
-}
 .composer,
 .loading {
   position: relative;
@@ -207,6 +200,7 @@ em {
   align-items: center;
   pointer-events: none;
   z-index: -1;
+  overflow: clip;
   animation: reveal 1.12s var(--ease) both;
 }
 .wave canvas {
@@ -217,12 +211,6 @@ em {
 }
 .wave canvas + canvas {
   mask-image: linear-gradient(to left, black 68%, transparent);
-}
-.composer:focus-within canvas:first-child {
-  transform: translateX(-2%) scale(1.06);
-}
-.composer:focus-within canvas:last-child {
-  transform: translateX(2%) scale(1.06);
 }
 form,
 .panel,
@@ -322,47 +310,11 @@ textarea::placeholder {
 .primary:not(:disabled):hover svg:last-child {
   transform: translateX(3px);
 }
-.suggestions {
-  justify-content: center;
-  gap: 10px;
-  margin: 28px auto 0;
-  flex-wrap: wrap;
-}
-.suggestion {
-  font-weight: 550;
-  animation: appear 0.8s 0.21s var(--ease) backwards;
-}
-.suggestion svg {
-  color: #7850df;
-  stroke-width: 2;
-}
-.suggestion:nth-child(2) {
-  animation-delay: 0.255s;
-}
-.suggestion:nth-child(2) svg {
-  color: #de407b;
-}
-.suggestion:last-child {
-  animation-delay: 0.3s;
-}
-.suggestion:last-child svg {
-  color: #3178d9;
-}
-.suggestion:hover,
 .guided .option:hover {
   background: white;
   border-color: #cbc7da;
   box-shadow: 0 7px 19px -6px #23173922;
   transform: translateY(-3px);
-}
-.hint {
-  justify-content: center;
-  gap: 6px;
-  margin-top: 23px;
-  font-size: 13px;
-  letter-spacing: -0.01em;
-  color: var(--muted);
-  animation: appear 0.9s 0.38s var(--ease) backwards;
 }
 footer {
   justify-content: center;
@@ -463,7 +415,7 @@ aside p {
 @keyframes reveal {
   from {
     opacity: 0;
-    transform: scale(1.24, 0.64);
+    transform: scaleY(0.64);
   }
   to {
     transform: none;
@@ -746,12 +698,6 @@ td:nth-child(2) {
   .wide {
     width: 91%;
   }
-  .suggestions {
-    gap: 8px;
-  }
-  .suggestion {
-    padding: 10px 12px;
-  }
 
   .resulthead {
     align-items: flex-start;
@@ -783,11 +729,6 @@ td:nth-child(2) {
   em {
     display: block;
   }
-  .lead {
-    font-size: 17px;
-    max-width: 300px;
-    margin: 13px auto 23px;
-  }
   .home {
     padding: 12px 0 26px;
   }
@@ -795,19 +736,6 @@ td:nth-child(2) {
     font-size: 14px;
     padding: 11px 13px;
     gap: 7px;
-  }
-  .suggestions {
-    margin-top: 22px;
-    gap: 7px;
-  }
-  .suggestion {
-    font-size: 12px;
-    padding: 9px;
-    gap: 6px;
-  }
-  .hint {
-    font-size: 12px;
-    margin-top: 17px;
   }
   .panel,
   dialog {
@@ -936,12 +864,6 @@ td:nth-child(2) {
     width: 34vw;
     height: 51vw;
   }
-  .wave {
-    overflow: hidden;
-  }
-  .lead {
-    max-width: 70%;
-  }
 }
 @media (max-width: 640px) {
   .hero {
@@ -949,11 +871,6 @@ td:nth-child(2) {
   }
   .hero h1 {
     line-height: 1.01;
-  }
-  .hero .lead {
-    max-width: 320px;
-    margin: 14px auto 120px;
-    text-wrap: balance;
   }
   .wave {
     top: -30px;
@@ -988,15 +905,6 @@ td:nth-child(2) {
   .free select {
     padding-right: 17px;
     max-width: 113px;
-  }
-  .suggestion {
-    padding: 9px 12px;
-  }
-  .suggestions {
-    margin-top: 22px;
-  }
-  .hint {
-    margin-top: 18px;
   }
   .loading .wave {
     display: none;
@@ -1040,25 +948,13 @@ td:nth-child(2) {
     padding: 11px 12px;
     font-size: 13px;
   }
-  .hint {
-    font-size: 11px;
-  }
 }
 @media (max-height: 720px) {
   .hero {
     padding-bottom: 0;
   }
-  .hero .lead {
-    margin-top: 9px;
-  }
   .home {
     padding-block: 8px 16px;
-  }
-  .lead {
-    margin-block: 10px 24px;
-  }
-  .suggestions {
-    margin-top: 20px;
   }
   footer {
     padding-bottom: 15px;
@@ -1080,9 +976,6 @@ td:nth-child(2) {
   }
 }
 @media (max-height: 740px) and (max-width: 640px) {
-  .hero .lead {
-    margin-bottom: 86px;
-  }
   .wave {
     top: -18px;
   }
