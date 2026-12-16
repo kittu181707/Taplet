@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { trustedOrigin } from "@/server/access";
-import { monid } from "@/server/engine";
+import { studioTransport } from "@/server/engine";
 import { guest } from "@/server/store";
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -37,7 +37,7 @@ const link = z
     return u.origin === "https://sfs.monid.ai" && !u.username && !u.password;
   });
 async function storage(endpoint: string, body: object) {
-  const res = await monid(
+  const res = await studioTransport(
     "run",
     { provider: "sfs", endpoint, input: { body }, maxCost: 0 },
     randomUUID(),

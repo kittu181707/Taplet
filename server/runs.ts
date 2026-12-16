@@ -4,6 +4,7 @@ import {
   execute,
   decode,
   monid,
+  studioTransport,
   Pending,
   Terminal,
   type Ticket,
@@ -48,13 +49,15 @@ export function journal({ send, render, directory: dir }: Dependencies) {
     if (busy || !ticket || !nonce) return { status: "waiting", id };
     const base = { ticket, expires: existing?.expires ?? Date.now() + 3600000 };
     try {
+      const transport =
+        ticket.studio && send === monid ? studioTransport : send;
       let artifact;
       if (ticket.price > 0)
         artifact = await paidStep({
           dir,
           owner: session,
           ticket,
-          send,
+          send: transport,
           existing,
           nonce,
           expires: base.expires,
@@ -62,7 +65,7 @@ export function journal({ send, render, directory: dir }: Dependencies) {
       else if (existing?.status === "waiting") {
         let raw;
         try {
-          raw = await send(
+          raw = await transport(
             "runs/" + encodeURIComponent(existing.runId),
             undefined,
           );
@@ -72,7 +75,7 @@ export function journal({ send, render, directory: dir }: Dependencies) {
           );
         }
         artifact = decode(raw, ticket, existing.runId);
-      } else artifact = await execute(ticket, send);
+      } else artifact = await execute(ticket, transport);
       const reused = ticket.library
         ? await shared(dir, (db) => {
             const { appId, from } = ticket.library!;

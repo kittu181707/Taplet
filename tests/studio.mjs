@@ -15,6 +15,7 @@ try {
   });
   const requests = [];
   const studio = {
+    key: "1".repeat(64),
     provider: "generic",
     endpoint: "/transform",
     program:
@@ -91,13 +92,11 @@ try {
   });
   await p.getByLabel("Describe your task").fill("new operation");
   await click("Build my app");
-  await p
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "example.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from("fixture"),
-    });
+  await p.locator("input[type=file]").setInputFiles({
+    name: "example.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("fixture"),
+  });
   await p.getByLabel("Prompt", { exact: true }).fill("Hello");
   await p.getByLabel("Count", { exact: true }).fill("4");
   await p.locator(".studio summary").click();
@@ -106,11 +105,21 @@ try {
   await click("Review fresh quote");
   await p.locator(".quote").waitFor();
   assert.deepEqual(requests, ["plan", "upload", "plan"]);
+  await click("Edit inputs");
+  assert.equal(
+    await p.getByLabel("Prompt", { exact: true }).inputValue(),
+    "Hello",
+  );
+  await p.keyboard.press("Escape");
   await click("Approve $0.20 & run");
   await p.getByLabel("Editable result").fill("Changed text");
   await p.locator(".asset video").waitFor();
   assert.equal(await p.locator(".asset").count(), 5);
   assert.equal(await p.locator(".asset audio").count(), 1);
+  assert.deepEqual(requests, ["plan", "upload", "plan", "approve"]);
+  await click("Run again");
+  await p.locator("dialog .file-drop").waitFor();
+  await click("Close saved apps");
   assert.deepEqual(requests, ["plan", "upload", "plan", "approve"]);
   await click("Minimize window");
   await click("Restore New Tool");

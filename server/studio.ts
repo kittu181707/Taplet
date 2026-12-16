@@ -354,6 +354,7 @@ function studio(d: Spec): Studio {
     provider: d.provider,
     endpoint: d.endpoint,
     fields,
+    key: fingerprint(d),
     program: surface(fields),
     metered: p.type !== "PER_CALL",
     rate:

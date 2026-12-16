@@ -14,7 +14,7 @@ import {
 import { z } from "zod";
 import { assets } from "@/server/assets";
 import { findStudios } from "@/server/studio";
-import { plan, verify, guide, monid } from "@/server/engine";
+import { plan, verify, guide, monid, studioTransport } from "@/server/engine";
 import { values } from "@/server/schema";
 import { GatewayUnavailable, RateLimited } from "@/server/gateway";
 import { runs, continueFrom, PollInterrupted } from "@/server/runs";
@@ -199,7 +199,7 @@ export async function POST(request: NextRequest) {
           output: z.unknown(),
         })
         .parse(
-          await monid(
+          await studioTransport(
             "runs/" + encodeURIComponent(result.receiptId),
             undefined,
           ),
@@ -240,8 +240,16 @@ export async function POST(request: NextRequest) {
       ),
     );
   } catch (error) {
-    if (error instanceof GatewayUnavailable || error instanceof RateLimited)
+    if (error instanceof GatewayUnavailable || error instanceof RateLimited) {
+      // Preserve the task and show live candidates directly during model outages.
+      if (data.action === "plan" && !data.selection) {
+        const query = data.goal.slice(0, 120);
+        const tools = await guide(query, data.budget).catch(() => undefined);
+        if (tools?.options.length)
+          return success({ guided: true, query, tools });
+      }
       return reply({ error: error.message, guided: true }, 503);
+    }
     if (error instanceof PollInterrupted || error instanceof Unconfirmed)
       return reply({ error: error.message, retryable: true }, 503);
     if (error instanceof Problem) return reply({ error: error.message }, 422);

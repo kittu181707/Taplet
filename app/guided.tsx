@@ -12,7 +12,9 @@ export function GuidedSearch({ flow }: { flow: ReturnType<typeof useFlow> }) {
   });
   const [pending, setPending] = useState(false);
   const [guide, setGuide] = useState<Guide | undefined>(task.tools);
-  const [key, pick] = useState(task.tools?.options[0]?.key ?? "");
+  const [key, pick] = useState(
+    task.tools?.options[0]?.studio ? task.tools.options[0].key : "",
+  );
   const [error, setError] = useState("");
   const active = guide?.options.find((o) => o.key === key);
   async function search() {

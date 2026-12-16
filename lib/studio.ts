@@ -16,6 +16,7 @@ export type Control = {
   measurement?: boolean;
 };
 export type Studio = {
+  key?: string;
   provider: string;
   endpoint: string;
   fields: Control[];

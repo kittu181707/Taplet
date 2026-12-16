@@ -517,12 +517,21 @@ function Session({
               </div>
               <Evidence quote={quote} />
               <div className="between">
-                <button className="subtle" onClick={revise}>
-                  {index ? "Previous step" : "Edit task"}
+                <button
+                  className="subtle"
+                  onClick={() =>
+                    quote.studio?.key ? setPanel("rerun") : revise()
+                  }
+                >
+                  {quote.studio?.key
+                    ? "Edit inputs"
+                    : index
+                      ? "Previous step"
+                      : "Edit task"}
                 </button>
                 {stage.phase === "failed" ? (
                   <button className="primary" onClick={flow.replan}>
-                    {quote.studio ? "Change inputs" : "Replan step"}
+                    {quote.studio ? "Find another tool" : "Replan step"}
                   </button>
                 ) : quote.token ? (
                   <button className="primary" onClick={submit}>

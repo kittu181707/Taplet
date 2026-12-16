@@ -44,7 +44,7 @@ export type Transport = (
 ) => Promise<unknown>;
 
 function secret(name: string) {
-  const value = process.env[name];
+  const value = process.env[name]?.trim();
   if (!value)
     throw new Problem(
       "Local setup is incomplete. Check the server credentials.",
@@ -160,6 +160,20 @@ export const monid: Transport = (path, body, id) =>
     body,
     id,
   );
+
+// A separate production secret grants resource creation only on this path.
+// Never promote ordinary discovery or data lookups after a refusal.
+export const studioTransport: Transport = (path, body, id) => {
+  if (path !== "run" && !path.startsWith("runs/")) return monid(path, body, id);
+  return transportRequest(
+    "https://api.monid.ai/v1/" + path,
+    deployed() || process.env.MONID_STUDIO_API_KEY
+      ? "MONID_STUDIO_API_KEY"
+      : "MONID_API_KEY",
+    body,
+    id,
+  );
+};
 
 export async function model<T>(
   prompt: string,

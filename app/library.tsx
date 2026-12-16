@@ -436,11 +436,28 @@ export function Library({
   function review(input: ToolInput) {
     return act(async () =>
       flow.review(
-        await post<Quote>({
-          action: "rerun",
-          ref: reference(savedApp!),
-          input,
-        }),
+        await post<Quote>(
+          savedApp
+            ? {
+                action: "rerun",
+                ref: reference(savedApp),
+                input,
+              }
+            : {
+                action: "plan",
+                goal: flow.goal,
+                budget: flow.budget,
+                selection: {
+                  input,
+                  key: first?.studio?.key,
+                  query: first?.discovery,
+                  studio: {
+                    provider: first?.provider,
+                    endpoint: first?.endpoint,
+                  },
+                },
+              },
+        ),
       ),
     );
   }
@@ -471,7 +488,7 @@ export function Library({
             </small>
           </div>
           <div className="save-actions">
-            {savedApp && (
+            {(savedApp || first?.studio?.key) && (
               <button className="subtle" onClick={() => setPanel("rerun")}>
                 <RotateCw size={15} />
                 Run again
@@ -579,8 +596,12 @@ export function Library({
           {panel === "rerun" && first && (
             <>
               <p>
-                Edit the inputs for <b>{first.source}</b>. Each successful run
-                saves a fresh version.{" "}
+                Edit the inputs for <b>{first.source}</b>.{" "}
+                {savedApp
+                  ? "Each successful run saves a fresh version."
+                  : result
+                    ? "Save your current result first if you want to keep it."
+                    : "Review a fresh quote before running."}{" "}
                 {steps.length > 1 && "Choose a new record for later steps."}
               </p>
               {first.studio ? (
