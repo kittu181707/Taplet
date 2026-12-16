@@ -91,6 +91,21 @@ try {
   assert.equal(await page.locator(".queued").count(), 2);
   await mode("Compare");
   await page.locator("table").waitFor();
+  const comparison = page.locator(".comparison .scroll");
+  assert.ok(
+    await comparison.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  );
+  assert.ok(
+    await comparison
+      .locator("td[data-label]")
+      .first()
+      .evaluate((node) => node.clientWidth > 200),
+  );
+  await comparison.locator("th button").first().click();
+  assert.equal(
+    await comparison.locator("th button").first().getAttribute("aria-pressed"),
+    "true",
+  );
   await mobile();
   await mode("Edit");
   await mobile();

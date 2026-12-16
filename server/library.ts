@@ -328,7 +328,11 @@ export async function rerun(
   const { first, base, follow, name } = await shared(dir, (db) => {
     const v = readVersion(db, owner, ref.appId, ref.version);
     const base = readVersion(db, owner, v.appId).version;
-    const first = completed(db, owner, v.steps[0].id).ticket;
+    const { ticket, result } = completed(db, owner, v.steps[0].id);
+    const first = {
+      ...ticket,
+      icon: resolveIcon(ticket.title, ticket.icon ?? result.icon),
+    };
     const later = v.steps
       .slice(1)
       .map((s) => completed(db, owner, s.id).ticket);

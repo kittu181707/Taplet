@@ -157,12 +157,14 @@ function setup(t: TestContext) {
   return { dir, owner, cookie, ticket, calls, send, process, start };
 }
 test("saved apps without a supplied icon keep the window monogram after renaming", async (t) => {
-  const { dir, owner, ticket, start } = setup(t);
+  const { dir, owner, ticket, start, send } = setup(t);
   delete ticket.icon;
-  await start();
+  const ref = await start();
   const [app] = await listApps(owner, dir);
   assert.notEqual(app.name, ticket.title);
   assert.deepEqual(app.icon, offlineIcon(ticket.title));
+  const next = await rerun(owner, ref, changed, send, dir);
+  assert.deepEqual(next.icon, app.icon);
 });
 test("signed guest, saved results and restored view permissions survive reopening the database", async (t) => {
   const { dir, owner, cookie, ticket, calls, start } = setup(t);

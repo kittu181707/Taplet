@@ -626,7 +626,9 @@ const Compare = defineComponent({
                       <RecordFields row={r} />
                     </td>
                     {cols.map((f) => (
-                      <td key={f.id}>{display(r, f)}</td>
+                      <td key={f.id} data-label={f.label}>
+                        {display(r, f)}
+                      </td>
                     ))}
                   </tr>
                 ))}

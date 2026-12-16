@@ -297,7 +297,10 @@
 }
 .comparison th:not(:first-child, :nth-child(2)),
 .comparison td:not(:first-child, :nth-child(2)) {
-  min-width: 90px;
+  min-width: 108px;
+}
+.comparison td[data-label] {
+  overflow-wrap: break-word;
 }
 .editor .entry > div {
   flex: 1;
@@ -450,13 +453,57 @@
   .desk .picked {
     margin-left: auto;
   }
-  .desk .scroll th:nth-child(2),
-  .desk .scroll td:nth-child(2) {
-    min-width: 148px;
+}
+.comparison {
+  container-type: inline-size;
+}
+/* Respond to the space left by the shortlist, including in zoomed windows. */
+@container (max-width: 520px) {
+  .comparison :is(table, thead, tbody) {
+    display: block;
   }
-  .comparison th,
-  .comparison td {
-    padding: 10px 6px;
+  .comparison thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-bottom: 10px;
+  }
+  .comparison thead th:nth-child(-n + 2) {
+    display: none;
+  }
+  .app-window .desk .comparison .scroll :is(th, td) {
+    position: static;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    background: none;
+  }
+  .comparison th button {
+    padding: 6px 9px;
+    border-radius: 10px;
+    background: #ffffff0c;
+    font-size: 12px;
+    max-width: 100%;
+  }
+  .comparison tbody tr {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 10px;
+    padding: 15px 0;
+    border-top: 1px solid var(--line);
+  }
+  .comparison td[data-label] {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+    gap: 10px;
+    overflow-wrap: anywhere;
+  }
+  .comparison td[data-label]::before {
+    content: attr(data-label);
+    text-transform: capitalize;
+    color: var(--muted);
+    font-weight: 520;
   }
 }
 
@@ -616,8 +663,7 @@
     max-height: 70svh;
   }
   .comparison th button {
-    word-break: normal;
-    overflow-wrap: normal;
+    overflow-wrap: anywhere;
   }
   .jump {
     margin: 0 0 14px auto;
