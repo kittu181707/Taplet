@@ -88,7 +88,7 @@ try {
       ),
       true,
     );
-  await click("Build a watchlist");
+  await p.getByLabel("Describe your task").fill("Build a watchlist");
   await fits();
   assert.equal(
     await p

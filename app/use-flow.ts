@@ -32,11 +32,12 @@ type Snapshot = {
 export function reference({ appId, version }: VersionRef) {
   return { appId, version };
 }
-class Rejected extends Error {
+export class Rejected extends Error {
   constructor(
     message: string,
     readonly retryable: boolean,
     readonly guided = false,
+    readonly status?: number,
   ) {
     super(message);
   }
@@ -54,6 +55,7 @@ export async function post<T>(body: object, signal?: AbortSignal): Promise<T> {
       data.error || "Request failed.",
       res.status >= 500 || data.retryable === true,
       data.guided === true,
+      res.status,
     );
   return data;
 }
@@ -62,10 +64,13 @@ export function useFlow(
   initialGoal: string,
   boot: boolean,
   foreground: boolean,
+  opened?: Opened,
 ) {
-  const [steps, setSteps] = useState<Stage[]>([]);
-  const [index, setIndex] = useState(0);
-  const [savedApp, setSavedApp] = useState<VersionRef>();
+  const [steps, setSteps] = useState<Stage[]>(
+    () => opened?.steps.map((step) => ({ ...step, phase: "done" })) ?? [],
+  );
+  const [index, setIndex] = useState(opened?.index ?? 0);
+  const [savedApp, setSavedApp] = useState<VersionRef | undefined>(opened?.ref);
   const [generation, setGeneration] = useState(0);
   const desks = useRef(new Map<string, () => DeskState>());
   const [goal, setGoal] = useState(initialGoal);

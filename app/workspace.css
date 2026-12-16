@@ -707,3 +707,31 @@
     padding: 10px 12px;
   }
 }
+
+/* Keep the state of a generated record view visible independently of its layout. */
+.desk .result-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 9px;
+  min-height: 42px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.result-list-toolbar strong {
+  font-size: 14px;
+}
+.result-list-toolbar small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.result-list-toolbar button {
+  min-block-size: 44px;
+  margin-inline-start: auto;
+  padding: 5px 8px;
+  color: var(--accent);
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 12px;
+}

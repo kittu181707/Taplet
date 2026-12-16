@@ -897,3 +897,90 @@ html:has(.dock) {
     transform: translateY(-5px) rotateX(8deg);
   }
 }
+
+/* Older live workspaces stay reachable without adding more tiles to Recents. */
+body:not(:has(.dock)) {
+  --dock-room: 0px;
+}
+.open-windows {
+  position: relative;
+}
+.open-windows > summary {
+  list-style: none;
+}
+.open-windows > summary::-webkit-details-marker {
+  display: none;
+}
+.open-windows-list {
+  display: grid;
+  position: absolute;
+  z-index: 9;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  width: min(250px, 72vw);
+  max-height: min(340px, 65dvh);
+  gap: 4px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 8px;
+  background: #1b1b1f;
+  color: var(--ink);
+  box-shadow: 0 8px 22px #0009;
+}
+.open-windows-list strong {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.open-windows-list button {
+  padding: 7px 8px;
+  min-height: 38px;
+  text-align: start;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.open-windows-list button:not(:disabled):hover {
+  background: #ffffff10;
+}
+.dock [data-reopen]::after {
+  opacity: 0.45;
+  scale: 0.8;
+  background: #a8a6b1;
+  box-shadow: none;
+}
+
+@media (max-width: 640px) {
+  .header-actions:has(.open-windows) {
+    position: relative;
+    gap: 6px;
+  }
+  .header-actions .open-windows {
+    position: static;
+  }
+  .open-windows-list {
+    inset-inline-end: 0;
+  }
+  .open-windows > summary.help {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+  .header-actions .open-windows > summary.help svg {
+    display: block;
+  }
+}
+@media (max-width: 420px) {
+  .header-actions:has(.open-windows) .saved-access {
+    padding: 9px;
+  }
+  .header-actions:has(.open-windows) .saved-access span {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .hero h1 {
+    font-size: 8.3vw;
+  }
+}

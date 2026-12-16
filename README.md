@@ -6,17 +6,17 @@ A job that takes five minutes can come with a monthly subscription. Cinderkit le
 
 ## Try it
 
-1. Ask for a tool in your own words, or tap a dock icon to fill in an editable example.
+1. Describe a task in your own words. The dock appears when you open your first app.
 2. Pick a matching tool if there are alternatives. Check the provider and rate. The form comes from its live input schema.
 3. Add your inputs and review the quote. Each operation needs approval. The demo pays from a shared Monid wallet. A metered tool may need a higher authorization than the estimated usage. The receipt shows the reported charge.
 4. Work directly with the result. Edit text, compare media, or filter, rank and export records. Open **Use this … in another tool** to continue with a compatible input.
-5. Minimize to the dock or save the app. Reopening restores the saved version in this browser. **Run again** lets you change inputs and review a new quote.
+5. Minimize to the dock or save the app. The dock shows your five most recent apps. Use **Open windows** for older live windows. Saved shortcuts survive a refresh in the same tab. Use **Saved apps** to reopen saved versions in this browser. **Run again** lets you change inputs and review a new quote.
 
 For a quick walkthrough, ask for narration from a paragraph. Compare the voices and rates available, generate a short clip, then use the audio in a transcription tool. For a different experience, ask to compare US Census indicator codes about commuting. Available tools, prices and results depend on the live catalog.
 
 ## How it works
 
-- **Monid** provides catalog search, inspection, pricing, temporary file storage and execution. [Discovery](server/discovery.ts) checks semantic matches against inspected operations and returns up to three distinct choices. [The planner](server/engine.ts) can also bind a public lookup to a selected record. Examples in the dock are strings, with no preset endpoints or execution paths.
+- **Monid** provides catalog search, inspection, pricing, temporary file storage and execution. [Discovery](server/discovery.ts) checks semantic matches against inspected operations and returns up to three distinct choices. [The planner](server/engine.ts) can also bind a public lookup to a selected record. The dock restores workspaces without starting a new run.
 - **OpenUI Lang** renders [tool controls and media](app/studio.tsx) and interactive record workspaces. [Form design](server/presentation.ts) chooses a layout, primary inputs, optional controls and icon. [Result design](server/views.ts) uses a profile of the returned fields. Generated programs are restricted to registered components. When inference fails, inspected fields and local layout rules still provide controls.
 - **Planning** uses [server-side inference](server/gateway.ts) through Nebius, with Gemini, Groq and Thesys as fallbacks. Only inference switches providers. A failed model request cannot trigger an extra tool run.
 - **Execution** uses signed, expiring quotes bound to a browser session. The server rechecks the tool, schema, price, input and wallet before a paid call. A run journal and idempotency keys protect against duplicate approval. Each handoff requires a new quote and approval.
@@ -56,7 +56,7 @@ npm.cmd run build
 The default tests use synthetic contracts. With a local server running, run the browser checks in Microsoft Edge or set `BROWSER_CHANNEL` to `chrome`. Set `PORT` if the app uses a port other than 3000.
 
 ```powershell
-foreach ($suite in 'studio','handoff','desktop','workspace','interface','flow','dictation','launcher') {
+foreach ($suite in 'studio','handoff','desktop','workspace','interface','flow','dictation','launcher','recent-dock') {
   node "tests/$suite.mjs"
   if ($LASTEXITCODE -ne 0) { throw "Failed $suite" }
 }

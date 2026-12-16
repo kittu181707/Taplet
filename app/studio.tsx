@@ -3,6 +3,7 @@ import React, {
   createContext,
   useContext,
   useEffect,
+  useId,
   useState,
   useRef,
   type ReactNode,
@@ -107,16 +108,95 @@ function player(
   if (kind === "image") return <Picture key={url} src={url} label={label} />;
   return null;
 }
-function Field({ field, children }: { field: Control; children: ReactNode }) {
-  const Tag = controlName(field) === "Entry" ? "label" : "div";
+function StudioStage({
+  icon: Icon,
+  label,
+  title,
+  detail,
+  tone,
+}: {
+  icon: typeof AudioLines;
+  label: string;
+  title: string;
+  detail: string;
+  tone: string;
+}) {
   return (
-    <Tag className="studio-field" data-control={controlName(field)}>
-      <strong title={field.help}>
-        {inputLabel(field)}
-        {!field.optional && <span aria-label="required"> *</span>}
-      </strong>
-      {children}
-    </Tag>
+    <div className="studio-stage" data-tone={tone}>
+      <span className="studio-stage-icon" aria-hidden="true">
+        <Icon size={21} strokeWidth={1.65} />
+      </span>
+      <div>
+        <p>{label}</p>
+        <h3>{title}</h3>
+        <small>{detail}</small>
+      </div>
+    </div>
+  );
+}
+
+const outputStyles = {
+  audio: { icon: AudioLines, title: "Audio listening desk", item: "Audio" },
+  video: { icon: Film, title: "Video screening room", item: "Video" },
+  image: { icon: ImageIcon, title: "Image gallery", item: "Image" },
+  text: { icon: FileText, title: "Text editing desk", item: "Text" },
+  document: { icon: Files, title: "Document tray", item: "Document" },
+};
+
+function AssetHeading({ kind }: { kind: Asset["kind"] }) {
+  const { icon: Icon, item } = outputStyles[kind];
+  return (
+    <div className="asset-heading">
+      <Icon size={17} aria-hidden="true" /> <strong>{item}</strong>
+    </div>
+  );
+}
+
+const inputStyles = {
+  audio: { icon: AudioLines, title: "Set up an audio run" },
+  video: { icon: Film, title: "Set up a video run" },
+  image: { icon: ImageIcon, title: "Set up an image run" },
+  document: { icon: FileText, title: "Set up a document run" },
+  file: { icon: Files, title: "Prepare your files" },
+  text: { icon: FileText, title: "Prepare your text" },
+  controls: { icon: SlidersHorizontal, title: "Configure this run" },
+};
+
+function Field({
+  field,
+  children,
+  descriptionId,
+}: {
+  field: Control;
+  children: ReactNode;
+  descriptionId?: string;
+}) {
+  const baseId = useId();
+  const labelId = baseId + "-label";
+  const helpId = descriptionId ?? baseId + "-help";
+  const isEntry = controlName(field) === "Entry";
+  const FieldBody = isEntry ? "label" : "div";
+  return (
+    <div
+      className="studio-field"
+      data-control={controlName(field)}
+      role={!isEntry && field.help ? "group" : undefined}
+      aria-labelledby={!isEntry && field.help ? labelId : undefined}
+      aria-describedby={!isEntry && field.help ? helpId : undefined}
+    >
+      <FieldBody className="studio-field-body">
+        <strong id={labelId}>
+          {inputLabel(field)}
+          {!field.optional && <span aria-label="required"> *</span>}
+        </strong>
+        {children}
+      </FieldBody>
+      {field.help && (
+        <small id={helpId} className="field-help">
+          {field.help}
+        </small>
+      )}
+    </div>
   );
 }
 function UploadArtwork({
@@ -452,11 +532,13 @@ function QuantityControl({ field: f, value, set }: Binding) {
   );
 }
 function EntryControl({ field: f, value, set }: Binding) {
+  const helpId = useId();
   const long =
     controlName(f) === "Composer" || ["object", "array"].includes(f.kind);
   const color = controlName(f) === "Swatches";
   const attrs = {
     "aria-label": caption(f.key),
+    "aria-describedby": f.help ? helpId : undefined,
     value,
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       set(e.target.value),
@@ -470,7 +552,7 @@ function EntryControl({ field: f, value, set }: Binding) {
     maxLength: f.maxLength,
   };
   return (
-    <Field field={f}>
+    <Field field={f} descriptionId={helpId}>
       {long ? (
         <div className="writing">
           <textarea rows={4} {...attrs} />
@@ -632,7 +714,15 @@ const Controls = defineComponent({
         <div className="studio-main">
           <div className="studio-lead">{controlsFor(hero)}</div>
           {side.length > 0 && (
-            <div className="studio-rail">{controlsFor(side)}</div>
+            <div className="studio-rail">
+              {split && (
+                <p className="studio-rail-heading">
+                  <SlidersHorizontal size={14} aria-hidden="true" /> Run
+                  settings
+                </p>
+              )}
+              {controlsFor(side)}
+            </div>
           )}
         </div>
         {!!extra.length && (
@@ -896,8 +986,27 @@ export function StudioForm({
       start(false);
     }
   }
+  const required = fields.filter((field) => !field.optional);
+  const inputTone =
+    required.find((field) => field.file)?.file ??
+    fields.find((field) => field.file)?.file ??
+    (fields.some((field) => controlName(field) === "Composer")
+      ? "text"
+      : "controls");
+  const inputStyle = inputStyles[inputTone];
+  const requiredSummary = required.length
+    ? required.length +
+      (required.length === 1 ? " required input" : " required inputs")
+    : "No required inputs";
   return (
-    <div className="studio">
+    <div className="studio studio-inputs" data-surface={inputTone}>
+      <StudioStage
+        icon={inputStyle.icon}
+        label="Tool inputs"
+        title={inputStyle.title}
+        detail={requiredSummary + ". Review the price before you approve."}
+        tone={inputTone}
+      />
       <fieldset disabled={uploading}>
         <form.Provider value={bindings}>
           <Renderer
@@ -966,7 +1075,8 @@ function Player({ asset, index }: { asset: Asset; index: number }) {
       editor.current.setSelectionRange(offset, offset + query.length);
     }
     return (
-      <div className="asset text-asset">
+      <div className="asset text-asset" data-kind={asset.kind}>
+        <AssetHeading kind={asset.kind} />
         <div className="editor-tools">
           <div className="text-find">
             <Search size={14} />
@@ -1094,7 +1204,8 @@ function Player({ asset, index }: { asset: Asset; index: number }) {
   }
   if (!asset.url) return null;
   return (
-    <div className="asset">
+    <div className="asset" data-kind={asset.kind}>
+      <AssetHeading kind={asset.kind} />
       {asset.kind === "document" ? (
         <div className="document-card">
           <span className="fan" aria-hidden>
@@ -1269,8 +1380,25 @@ export function StudioResults({
       wait(false);
     }
   }
+  const resultTone =
+    files.length && files.every((file) => file.kind === files[0].kind)
+      ? files[0].kind
+      : "mixed";
+  const resultStyle =
+    resultTone === "mixed"
+      ? { icon: Files, title: "Result workbench" }
+      : outputStyles[resultTone];
+  const fileCount =
+    files.length + (files.length === 1 ? " output" : " outputs");
   return (
-    <div className="studio studio-results">
+    <div className="studio studio-results" data-surface={resultTone}>
+      <StudioStage
+        icon={resultStyle.icon}
+        label="Run outputs"
+        title={resultStyle.title}
+        detail={fileCount + ". Preview, save, or pass them to the next tool."}
+        tone={resultTone}
+      />
       {original &&
         (original.file === "audio" ||
           original.file === "video" ||

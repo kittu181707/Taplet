@@ -380,10 +380,14 @@ export function Library({
   flow,
   panel,
   setPanel,
+  onOpen,
+  onDelete,
 }: {
   flow: Flow;
   panel: Panel;
   setPanel: (p: Panel) => void;
+  onOpen: (data: Opened) => void | Promise<void>;
+  onDelete: (appId: string) => void;
 }) {
   const { savedApp, steps, index, result, quote, busy } = flow;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -455,12 +459,13 @@ export function Library({
   }
   function open(v: Summary) {
     return act(async () =>
-      flow.openApp(await post<Opened>({ action: "open", ref: reference(v) })),
+      onOpen(await post<Opened>({ action: "open", ref: reference(v) })),
     );
   }
   function remove(v: Summary) {
     return act(async () => {
       await post({ action: "delete", ref: reference(v) });
+      onDelete(v.appId);
       if (v.appId === savedApp?.appId) flow.reset(true);
       setMessage("Deleted " + v.name);
     });

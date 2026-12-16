@@ -502,7 +502,7 @@ export const AppIcon = memo(function AppIcon({ design }: { design: unknown }) {
 });
 
 // Legacy and offline sessions keep a stable, title-derived monogram.
-export function TaskIcon({ app }: { app: DockApp }) {
+export function TaskIcon({ app }: { app: Pick<DockApp, "title" | "icon"> }) {
   return <AppIcon design={resolveIcon(app.title, app.icon)} />;
 }
 

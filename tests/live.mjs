@@ -1,4 +1,5 @@
 // Opt-in browser test. Requires a running loopback preview and free model quota.
+import { starters } from "../lib/starters.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
@@ -20,7 +21,10 @@ try {
   const name = process.argv[2] || "Build a watchlist";
   if (name.startsWith("goal="))
     await page.locator("textarea").fill(name.slice(5));
-  else await page.getByRole("button", { name, exact: true }).click();
+  else
+    await page
+      .getByLabel("Describe your task")
+      .fill(starters.find((item) => item.name === name)?.goal ?? name);
   await page.getByRole("button", { name: "Build my app" }).click();
   async function waitForOutcome(selector) {
     await page

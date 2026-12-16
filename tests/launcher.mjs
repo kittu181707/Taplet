@@ -32,9 +32,8 @@ try {
       await brand.locator("small").innerText(),
       "Burn the subscription",
     );
-    const icons = page.locator(".dock button");
     const press = (loc) => (touch ? loc.tap() : loc.click());
-    await page.locator(".dock button:enabled").first().waitFor();
+    await input.waitFor();
     await page.waitForTimeout(1200);
     const bounds = () =>
       page.evaluate(() => [
@@ -49,19 +48,14 @@ try {
         .evaluate((b) => getComputedStyle(b).backgroundColor),
       "rgb(0, 0, 0)",
     );
-    assert.equal(await page.locator(".dock .tile svg").count(), 7);
-    const dock = page.locator(".dock");
-    const tileSize = await icons.first().evaluate((el) => el.offsetWidth);
-    assert.ok(tileSize >= 36 && tileSize <= (touch ? 44 : 54));
+    assert.equal(
+      await page.getByRole("group", { name: "Recent apps" }).count(),
+      0,
+    );
     const headline = await page
       .locator(".hero h1")
       .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     assert.ok(headline <= (touch ? 38 : 60));
-    assert.ok(
-      await dock.evaluate(
-        (el) => Math.abs(innerHeight - el.getBoundingClientRect().bottom) < 32,
-      ),
-    );
     await page.locator(".landscape[data-ready]").waitFor();
     const frames = () =>
       page.locator(".landscape, .flame canvas").evaluateAll((nodes) =>
@@ -92,88 +86,24 @@ try {
     assert.equal(await brand.locator(".embers").count(), 1);
     await page.waitForTimeout(900);
     assert.deepEqual(await bounds(), before);
-    if (!touch) {
-      await page.getByRole("button", { name: "Check the weather" }).hover();
-      assert.match(await input.getAttribute("placeholder"), /Lisbon/);
-      assert.equal(await input.inputValue(), "");
-      await page.mouse.move(0, 0);
-      // Each object has a moving part independent of the dock's zoom.
-      for (const icon of await icons.all()) {
-        await icon.hover({ position: { x: 12, y: 16 } });
-        await page.waitForFunction(
-          (svg) =>
-            Array.from(svg.querySelectorAll("g, path")).some(
-              (part) =>
-                part.classList.length &&
-                getComputedStyle(part).transform !== "none",
-            ),
-          await icon.locator(".tile svg").elementHandle(),
-          { timeout: 2000 },
-        );
-        assert.equal(
-          await input.evaluate((el) => el.scrollHeight <= el.clientHeight),
-          true,
-        );
-      }
-      await page.mouse.move(0, 0);
-    }
     await input.fill("My own request");
     await press(brand);
     assert.equal(await input.inputValue(), "My own request");
-    // Check the clicked tile after React handles the click, before a slow
-    // browser round trip can outlast the bounce.
-    const launches = await page.evaluateHandle(() => {
-      const started = [];
-      window.addEventListener("click", (event) => {
-        const button = event.target.closest(".dock button");
-        if (!button) return;
-        const animations = button.querySelector(".tile").getAnimations();
-        started.push(
-          animations.some(
-            (a) => a.id === "launch" && a.playState === "running",
-          ),
-        );
-      });
-      return started;
-    });
-    const choices = new Set();
-    for (let i = 0; i < (await icons.count()); i++) {
-      await press(icons.nth(i));
-      assert.equal(
-        await launches.evaluate((list, index) => list[index], i),
-        true,
-      );
-      choices.add(await input.inputValue());
-      assert.equal(await icons.nth(i).getAttribute("aria-pressed"), "true");
-    }
-    assert.equal(choices.size, 7);
-    await press(icons.last());
-    assert.equal(await input.inputValue(), "My own request");
-    assert.deepEqual(await bounds(), before);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.waitForTimeout(900);
     const still = await frames();
-    await press(icons.first());
     await page.waitForTimeout(120);
     assert.deepEqual(await frames(), still);
     assert.equal(
-      await icons
-        .first()
-        .locator(".tile")
-        .evaluate((el) => el.getAnimations().length),
+      await page.getByRole("group", { name: "Recent apps" }).count(),
       0,
     );
-    assert.deepEqual(await launches.evaluate((list) => list.slice(-2)), [
-      true,
-      false,
-    ]);
-    await launches.dispose();
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
     await page.close();
   }
   console.log(
-    "Passed desktop and touch launcher, stable brand click, dock previews and draft restore without API calls.",
+    "Passed desktop and touch launcher, empty recent dock, and draft retention without API calls.",
   );
 } finally {
   await browser.close();

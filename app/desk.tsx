@@ -62,6 +62,7 @@ const duration = (s: number) =>
     .join(":");
 function useDeskState(result: Result) {
   const shortlistId = useId();
+  const filterInput = useRef<HTMLInputElement>(null);
   const [limit, setLimit] = useState(result.minutes);
   const [filter, setFilter] = useState(result.desk?.filter ?? "");
   const [sort, setSort] = useState(result.desk?.sort ?? "");
@@ -203,6 +204,7 @@ function useDeskState(result: Result) {
       return { ids, filter, sort, group, limit, onlyPicked, edits };
     },
     shortlistId,
+    filterInput,
     rows,
     visible,
     selected,
@@ -322,6 +324,7 @@ const Filters = defineComponent({
   component: function Filters() {
     const {
       filter,
+      filterInput,
       setFilter,
       sort,
       setSort,
@@ -333,6 +336,7 @@ const Filters = defineComponent({
       <div className="filters">
         <input
           type="search"
+          ref={filterInput}
           aria-label="Filter results"
           value={filter}
           placeholder="Filter results…"
@@ -523,12 +527,47 @@ const Results = defineComponent({
   description: catalog.Results,
   props: binding(),
   component: function Results({ props }) {
-    const { visible, columns } = useDesk();
+    const {
+      visible,
+      rows,
+      columns,
+      filter,
+      filterInput,
+      setFilter,
+      group,
+      setGroup,
+      onlyPicked,
+      setOnlyPicked,
+    } = useDesk();
     const fields = columns(props.fields).filter(
       (f) => f.key !== "seconds" && f.key !== "byline",
     );
+    const hasFilters = Boolean(filter.trim() || group || onlyPicked);
     return (
       <div className="result-list">
+        <div className="result-list-toolbar" tabIndex={-1}>
+          <strong>Records</strong>
+          <small aria-live="polite">
+            {visible.length === rows.length
+              ? rows.length + " total"
+              : visible.length + " of " + rows.length}
+          </small>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={(event) => {
+                (
+                  filterInput.current ?? event.currentTarget.parentElement
+                )?.focus();
+                setFilter("");
+                setGroup("");
+                setOnlyPicked(false);
+              }}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
         {!visible.length && <Empty />}
         {visible.map((row) => (
           <div key={row.id} className="entry">
