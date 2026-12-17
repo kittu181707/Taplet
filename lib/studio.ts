@@ -270,22 +270,87 @@ export function passages(text: string) {
   }
   return parts.length >= 3 ? parts : [];
 }
-export function resultSurface(files: Asset[]) {
-  return (
-    "root = Outputs([" +
-    files
-      .map(
-        (a, i) =>
-          (a.kind === "text" && passages(a.text ?? "").length
-            ? "PassageEditor"
-            : kinds[a.kind]) +
-          '("' +
-          i +
-          '")',
+
+export type Cue = { start: number; end: number; line: string };
+function timestamp(raw: string) {
+  const m = /^(?:(\d{1,3}):)?([0-5]\d):([0-5]\d)[.,](\d{3})$/.exec(raw);
+  return m
+    ? Number(m[1] ?? 0) * 3600 +
+        Number(m[2]) * 60 +
+        Number(m[3]) +
+        Number(m[4]) / 1000
+    : NaN;
+}
+
+// Use explicit SRT / WebVTT times only. Never estimate alignment from text length.
+export function timedCues(text: string): Cue[] {
+  if (text.length > maxStudioTextEditLength || !text.includes("-->")) return [];
+  const cues: Cue[] = [];
+  for (const block of text.trim().split(/\r?\n[ \t]*\r?\n/)) {
+    const lines = block.trim().split(/\r?\n/);
+    if (/^(WEBVTT|NOTE)(\s|$)/.test(lines[0])) continue;
+    if (!lines[0]?.includes("-->")) lines.shift();
+    const [from, arrow, to] = lines.shift()?.split(/\s+/) ?? [];
+    const start = timestamp(from),
+      end = timestamp(to);
+    const line = lines.join(" ").trim();
+    if (
+      arrow !== "-->" ||
+      !(end > start) ||
+      start < (cues.at(-1)?.start ?? 0) ||
+      !line ||
+      cues.length >= 300
+    )
+      return [];
+    cues.push({ start, end, line });
+  }
+  return cues;
+}
+
+export const reviewKinds = {
+  audio: "AudioCompare",
+  video: "VideoCompare",
+  image: "ImageCompare",
+} as const;
+
+export function resultSurface(files: Asset[], source?: Control["file"]) {
+  return resultLayout(files, source).program;
+}
+export function resultLayout(files: Asset[], source?: Control["file"]) {
+  const timedSource =
+    (source === "audio" || source === "video") &&
+    !files.some((f) => f.kind === "audio" || f.kind === "video");
+  const captions = timedSource
+    ? files.findIndex(
+        (f) => f.kind === "text" && timedCues(f.text ?? "").length > 0,
       )
-      .join(", ") +
-    "])"
-  );
+    : -1;
+  const paired =
+    captions >= 0 ||
+    (files.length === 1 &&
+      files[0].kind === "text" &&
+      (source === "audio" || source === "video" || source === "image"));
+  const gallery =
+    files.length > 1 && files.every((f) => f.kind === "image" && f.url);
+  const nodes = files.map((file, i) => {
+    const kind = file.kind;
+    let name = kinds[kind];
+    if (i === captions) name = "CaptionStudio";
+    else if (paired && files.length === 1) name = "SourceEditor";
+    else if (kind === "text" && passages(file.text ?? "").length)
+      name = "PassageEditor";
+    else if (
+      (kind === "audio" || kind === "video" || kind === "image") &&
+      (source === kind || gallery)
+    )
+      name = reviewKinds[kind];
+    return name + '("' + i + '")';
+  });
+  return {
+    program: "root = Outputs([" + nodes.join(", ") + "])",
+    paired,
+    captions: captions >= 0,
+  };
 }
 
 // Display file duration in seconds. Convert only at the provider boundary,

@@ -53,7 +53,9 @@ import {
   measurementScale,
   durationInput,
   kinds,
-  resultSurface,
+  timedCues,
+  reviewKinds,
+  resultLayout,
   passages,
   durationScale,
   isTemporary,
@@ -64,7 +66,7 @@ import {
 } from "@/lib/studio";
 import type { ToolInput, Quote, Result } from "@/lib/workspace";
 import { numericStops, requestOptions } from "@/lib/input-options";
-import { AudioDeck, Picture } from "./media";
+import { MediaDeck, Picture } from "./media";
 import { stageFile, uploadLimit } from "@/lib/upload";
 import { post } from "./use-flow";
 
@@ -101,19 +103,16 @@ function player(
   label: string,
   onMeasure?: (n: number) => void,
 ) {
-  const props = {
-    src: url,
-    controls: true,
-    preload: "metadata",
-    "aria-label": label,
-    onLoadedMetadata: (e: React.SyntheticEvent<HTMLMediaElement>) =>
-      onMeasure?.(e.currentTarget.duration),
-  };
-  if (kind === "audio")
+  if (kind === "audio" || kind === "video")
     return (
-      <AudioDeck key={url} src={url} label={label} onMeasure={onMeasure} />
+      <MediaDeck
+        key={url}
+        video={kind === "video"}
+        src={url}
+        label={label}
+        onMeasure={onMeasure}
+      />
     );
-  if (kind === "video") return <video {...props} playsInline />;
   if (kind === "image") return <Picture key={url} src={url} label={label} />;
   return null;
 }
@@ -405,8 +404,40 @@ function FileControl({
   );
 }
 function FrameControl({ field: f, value, set }: Binding) {
+  const images = useContext(form).flatMap(
+    (b) => b.files?.filter((item) => item.file.type.startsWith("image/")) ?? [],
+  );
+  const photo = images.length === 1 ? images[0].src : undefined;
+  const ratio = aspect(value);
+  const flipped =
+    ratio && ratio !== 1
+      ? f.choices?.find((item) => aspect(item) === 1 / ratio)
+      : undefined;
   return (
     <Field field={f}>
+      {ratio && (
+        <div className="frame-stage">
+          <div
+            className="frame-guide"
+            style={{
+              width: Math.min(140, ratio * 112),
+              height: Math.min(112, 140 / ratio),
+            }}
+          >
+            {photo && <img src={photo} alt="" />}
+          </div>
+          <div>
+            <small>Frame preview</small>
+            <strong>{value}</strong>
+            {flipped && (
+              <button type="button" onClick={() => set(flipped)}>
+                <RotateCcw size={13} />
+                Flip to {flipped}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <div className="studio-frames" role="group" aria-label={caption(f.key)}>
         {f.choices?.map((option) => {
           const ratio = aspect(option);
@@ -1525,13 +1556,24 @@ function Player({
   asset,
   index,
   pickable,
+  component,
 }: {
   asset: Asset;
   index: number;
   pickable: boolean;
+  component: string;
 }) {
   const original = useContext(originalMedia);
-  const before = original.kind === asset.kind ? original.url : undefined;
+
+  const assets = useContext(output);
+  const comparing = Object.values(reviewKinds).some(
+    (name) => component === name,
+  );
+  const before =
+    comparing && original.kind === asset.kind ? original.url : undefined;
+  const captioned = component === "CaptionStudio";
+  const paired = captioned || component === "SourceEditor";
+
   const next = useContext(handoff);
   const editor = useRef<HTMLTextAreaElement>(null);
   const [query, find] = useState("");
@@ -1546,6 +1588,10 @@ function Player({
   const parts = React.useMemo(
     () => (pickable ? passages(text) : []),
     [pickable, text],
+  );
+  const cues = React.useMemo(
+    () => (captioned ? timedCues(text) : []),
+    [captioned, text],
   );
   if (asset.kind === "text") {
     function replaceText(next: string) {
@@ -1569,163 +1615,184 @@ function Player({
     return (
       <div className="asset text-asset" data-kind={asset.kind}>
         <AssetHeading kind={asset.kind} />
-        {picking && parts.length ? (
-          <PassagePicker
-            parts={parts}
-            close={() => setPicking(false)}
-            apply={replaceText}
-          />
-        ) : (
-          <>
-            <div className="editor-tools">
-              {parts.length > 0 && (
-                <button
-                  type="button"
-                  className="text-action"
-                  onClick={() => setPicking(true)}
-                >
-                  Pick passages
-                </button>
-              )}
-              {previous !== undefined && (
-                <button
-                  type="button"
-                  className="text-action"
-                  onClick={() => {
-                    replaceText(previous);
-                    storePrevious(undefined);
-                  }}
-                >
-                  Undo
-                </button>
-              )}
-              <div className="text-find">
-                <Search size={14} />
-                <input
-                  type="search"
-                  aria-label="Find in result"
-                  placeholder="Find text"
-                  value={query}
+        <div className={paired ? "source-editor" : "text-workbench"}>
+          {paired &&
+            original.url &&
+            (original.kind === "image" ? (
+              <Picture key={original.url} src={original.url} label="Original" />
+            ) : (
+              <MediaDeck
+                key={original.url}
+                video={original.kind === "video"}
+                src={original.url}
+                label="Original"
+                cues={cues}
+              />
+            ))}
+          <div className="editor-pane">
+            {picking && parts.length ? (
+              <PassagePicker
+                parts={parts}
+                close={() => setPicking(false)}
+                apply={replaceText}
+              />
+            ) : (
+              <>
+                <div className="editor-tools">
+                  {parts.length > 0 && (
+                    <button
+                      type="button"
+                      className="text-action"
+                      onClick={() => setPicking(true)}
+                    >
+                      Pick passages
+                    </button>
+                  )}
+                  {previous !== undefined && (
+                    <button
+                      type="button"
+                      className="text-action"
+                      onClick={() => {
+                        replaceText(previous);
+                        storePrevious(undefined);
+                      }}
+                    >
+                      Undo
+                    </button>
+                  )}
+                  <div className="text-find">
+                    <Search size={14} />
+                    <input
+                      type="search"
+                      aria-label="Find in result"
+                      placeholder="Find text"
+                      value={query}
+                      onChange={(e) => {
+                        find(e.target.value);
+                        select(-1);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          go(
+                            e.shiftKey
+                              ? match < 0
+                                ? count - 1
+                                : match - 1
+                              : match + 1,
+                          );
+                        }
+                        if (e.key === "Escape") find("");
+                      }}
+                    />
+                    {query && (
+                      <small role="status">
+                        {Math.max(0, match + 1)} / {count}
+                      </small>
+                    )}
+                  </div>
+                  {query && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label="Previous match"
+                        disabled={!count}
+                        onClick={() => go(match < 0 ? count - 1 : match - 1)}
+                      >
+                        <ArrowUp size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Next match"
+                        disabled={!count}
+                        onClick={() => go(match + 1)}
+                      >
+                        <ArrowDown size={15} />
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Restore original text"
+                    title="Restore original text"
+                    disabled={text === originalText}
+                    onClick={() => {
+                      replaceText(originalText);
+                    }}
+                  >
+                    <RotateCcw size={15} />
+                  </button>
+                </div>
+                <textarea
+                  ref={editor}
+                  aria-label="Editable result"
+                  rows={Math.min(
+                    14,
+                    Math.max(
+                      5,
+                      text.split("\n").length,
+                      Math.ceil(text.length / 80),
+                    ),
+                  )}
+                  value={text}
                   onChange={(e) => {
-                    find(e.target.value);
+                    storePrevious(undefined);
+                    setCopied(false);
+                    update(index, e.target.value);
                     select(-1);
                   }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      go(
-                        e.shiftKey
-                          ? match < 0
-                            ? count - 1
-                            : match - 1
-                          : match + 1,
-                      );
-                    }
-                    if (e.key === "Escape") find("");
-                  }}
                 />
-                {query && (
-                  <small role="status">
-                    {Math.max(0, match + 1)} / {count}
+                <small>
+                  {words} {words === 1 ? "word" : "words"} ·{" "}
+                  {Array.from(text).length} characters
+                </small>
+                <div className="file-row">
+                  <button
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(text);
+                        fail(false);
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 1500);
+                      } catch {
+                        fail(true);
+                        setCopied(false);
+                      }
+                    }}
+                  >
+                    {copied ? <Check size={16} /> : <Copy size={16} />}
+                    {copied ? "Copied" : "Copy text"}
+                  </button>
+                  <button
+                    onClick={() => {
+                      const url = URL.createObjectURL(
+                        new Blob([text], { type: "text/plain" }),
+                      );
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = cues.length
+                        ? /^\s*WEBVTT/.test(text)
+                          ? "captions.vtt"
+                          : "captions.srt"
+                        : "result.txt";
+                      a.click();
+                      setTimeout(() => URL.revokeObjectURL(url), 5000);
+                    }}
+                  >
+                    <Download size={16} />
+                    {cues.length ? "Save captions" : "Save text"}
+                  </button>
+                </div>
+                {failed && (
+                  <small role="alert">
+                    Clipboard unavailable. Select the text to copy it manually.
                   </small>
                 )}
-              </div>
-              {query && (
-                <>
-                  <button
-                    type="button"
-                    aria-label="Previous match"
-                    disabled={!count}
-                    onClick={() => go(match < 0 ? count - 1 : match - 1)}
-                  >
-                    <ArrowUp size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Next match"
-                    disabled={!count}
-                    onClick={() => go(match + 1)}
-                  >
-                    <ArrowDown size={15} />
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                aria-label="Restore original text"
-                title="Restore original text"
-                disabled={text === originalText}
-                onClick={() => {
-                  replaceText(originalText);
-                }}
-              >
-                <RotateCcw size={15} />
-              </button>
-            </div>
-            <textarea
-              ref={editor}
-              aria-label="Editable result"
-              rows={Math.min(
-                14,
-                Math.max(
-                  5,
-                  text.split("\n").length,
-                  Math.ceil(text.length / 80),
-                ),
-              )}
-              value={text}
-              onChange={(e) => {
-                storePrevious(undefined);
-                setCopied(false);
-                update(index, e.target.value);
-                select(-1);
-              }}
-            />
-            <small>
-              {words} {words === 1 ? "word" : "words"} ·{" "}
-              {Array.from(text).length} characters
-            </small>
-            <div className="file-row">
-              <button
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(text);
-                    fail(false);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1500);
-                  } catch {
-                    fail(true);
-                    setCopied(false);
-                  }
-                }}
-              >
-                {copied ? <Check size={16} /> : <Copy size={16} />}
-                {copied ? "Copied" : "Copy text"}
-              </button>
-              <button
-                onClick={() => {
-                  const url = URL.createObjectURL(
-                    new Blob([text], { type: "text/plain" }),
-                  );
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = "result.txt";
-                  a.click();
-                  setTimeout(() => URL.revokeObjectURL(url), 5000);
-                }}
-              >
-                <Download size={16} />
-                Save text
-              </button>
-            </div>
-            {failed && (
-              <small role="alert">
-                Clipboard unavailable. Select the text to copy it manually.
-              </small>
+              </>
             )}
-            {next?.({ ...asset, text }, index)}
-          </>
-        )}
+          </div>
+        </div>
+        {!picking && next?.({ ...asset, text }, index)}
       </div>
     );
   }
@@ -1760,16 +1827,24 @@ function Player({
           src={asset.url}
           label="Result"
           original={before}
+          alternatives={
+            comparing
+              ? assets.flatMap((a, i) =>
+                  a.kind === "image" && a.url && i !== index
+                    ? [{ url: a.url, label: "Image " + (i + 1) }]
+                    : [],
+                )
+              : []
+          }
         />
-      ) : asset.kind === "audio" ? (
-        <AudioDeck
+      ) : (
+        <MediaDeck
           key={asset.url}
+          video={asset.kind === "video"}
           src={asset.url}
           label="Result"
           original={before}
         />
-      ) : (
-        player(asset.kind, asset.url, "Result")
       )}
       <a
         className="primary"
@@ -1797,7 +1872,8 @@ const preview = (name: string) =>
     props: position(),
     component: ({ props }) => (
       <Player
-        pickable={name === "PassageEditor"}
+        component={name}
+        pickable={name === "PassageEditor" || name === "SourceEditor"}
         asset={useContext(output)[Number(props.index)]}
         index={Number(props.index)}
       />
@@ -1918,6 +1994,9 @@ const players = createLibrary({
   components: [
     Results,
     preview("PassageEditor"),
+    preview("CaptionStudio"),
+    preview("SourceEditor"),
+    ...Object.values(reviewKinds).map(preview),
     ...Object.values(kinds).map(preview),
   ],
   root: "Outputs",
@@ -1936,13 +2015,23 @@ export function StudioResults({
   const [files, setFiles] = useState(result.assets!);
   const [status, set] = useState("");
   const [pending, wait] = useState(false);
-  const original = quote.studio?.fields.find(
-    (f) => f.file && typeof quote.input[f.section]?.[f.key] === "string",
+  const inputs = quote.studio?.fields.filter(
+    (f) => f.file && quote.input[f.section]?.[f.key],
   );
+  const original =
+    inputs?.length === 1 &&
+    typeof quote.input[inputs[0].section]?.[inputs[0].key] === "string"
+      ? inputs[0]
+      : undefined;
   const src = original
     ? String(quote.input[original.section]?.[original.key])
     : "";
-  const program = React.useMemo(() => resultSurface(files), [files]);
+  const sourceKind = src.startsWith("https://") ? original?.file : undefined;
+  const { program, paired, captions } = React.useMemo(
+    () => resultLayout(files, sourceKind),
+    [files, sourceKind],
+  );
+
   async function refresh() {
     wait(true);
     set("");
@@ -1981,17 +2070,21 @@ export function StudioResults({
             <span>03</span> Output
           </p>
           <h3>
-            {resultTone === "mixed"
-              ? "Results"
-              : resultTone === "text"
-                ? "Edit text"
-                : resultTone === "audio"
-                  ? "Listen"
-                  : resultTone === "video"
-                    ? "Watch"
-                    : resultTone === "image"
-                      ? "Inspect images"
-                      : "Documents"}
+            {captions
+              ? "Review captions"
+              : paired
+                ? "Review text"
+                : resultTone === "mixed"
+                  ? "Results"
+                  : resultTone === "text"
+                    ? "Edit text"
+                    : resultTone === "audio"
+                      ? "Listen"
+                      : resultTone === "video"
+                        ? "Watch"
+                        : resultTone === "image"
+                          ? "Inspect images"
+                          : "Documents"}
           </h3>
         </div>
         <small className="studio-output-count">
@@ -2002,8 +2095,8 @@ export function StudioResults({
         (original.file === "audio" ||
           original.file === "video" ||
           original.file === "image") &&
-        (original.file === "video" ||
-          !files.some((a) => a.kind === original.file)) &&
+        !paired &&
+        !files.some((a) => a.kind === original.file) &&
         src.startsWith("https://") && (
           <details>
             <summary>Compare with original</summary>

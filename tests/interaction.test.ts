@@ -2,7 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { controls } from "../server/controls";
 import { withRequest, reusePlan } from "../server/presentation";
-import { surface, resultSurface, passages, type Control } from "../lib/studio";
+import {
+  surface,
+  resultSurface,
+  timedCues,
+  passages,
+  type Control,
+} from "../lib/studio";
 import { numericStops, requestOptions } from "../lib/input-options";
 import { profile, validateView, relevantFields } from "../lib/layout";
 import { changeMode, displayOptions, localView } from "../lib/view-options";
@@ -202,4 +208,42 @@ test("passage screens are chosen from content and preserve separators", () => {
     'root = Outputs([PassageEditor("0"), TextEditor("1")])',
   );
   assert.deepEqual(passages("line\n".repeat(121)), []);
+});
+
+test("media workspaces follow output relationships without embedding links or content", () => {
+  const text =
+    "WEBVTT\n\n00:01.000 --> 00:02.500\nFirst\n\n00:04.000 --> 00:06.200\nNext";
+  assert.deepEqual(
+    timedCues(text).map((c) => c.start),
+    [1, 4],
+  );
+  assert.deepEqual(timedCues("1\r\n00:00:02,400 --> 00:00:04,000\r\nTest"), [
+    { start: 2.4, end: 4, line: "Test" },
+  ]);
+  assert.equal(
+    resultSurface([{ kind: "text", text }], "video"),
+    'root = Outputs([CaptionStudio("0")])',
+  );
+  assert.equal(
+    resultSurface([{ kind: "text", text: "Some words" }], "audio"),
+    'root = Outputs([SourceEditor("0")])',
+  );
+  assert.equal(
+    resultSurface([{ kind: "video" }], "video"),
+    'root = Outputs([VideoCompare("0")])',
+  );
+  assert.equal(
+    resultSurface([{ kind: "audio" }], "video"),
+    'root = Outputs([AudioPlayer("0")])',
+  );
+  assert.equal(
+    resultSurface([
+      { kind: "image", url: "one" },
+      { kind: "image", url: "two" },
+    ]),
+    'root = Outputs([ImageCompare("0"), ImageCompare("1")])',
+  );
+  assert.deepEqual(timedCues(text.replace("00:06", "00:03")), []);
+  assert.deepEqual(timedCues(text.repeat(1000)), []);
+  assert.deepEqual(timedCues("one --> two\nText"), []);
 });
