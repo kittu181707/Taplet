@@ -52,6 +52,7 @@ export type Origin = {
   bindings: { from: string; to: string }[];
 };
 export const maxSteps = 5;
+export const maxWorkspaceRequestBytes = 512_000;
 export type VersionRef = { appId: string; version: number; name: string };
 export type DeskState = {
   ids: string[];

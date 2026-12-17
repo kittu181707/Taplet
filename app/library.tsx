@@ -13,7 +13,7 @@ import {
   ChevronDown,
   LoaderCircle,
 } from "lucide-react";
-import { dollars } from "@/lib/workspace";
+import { dollars, maxWorkspaceRequestBytes } from "@/lib/workspace";
 import type { Quote, VersionRef, ToolInput, Guide } from "@/lib/workspace";
 import type { Opened, Summary } from "@/lib/library";
 import { AppMark } from "./lazy-icons";
@@ -457,14 +457,22 @@ export function Library({
       );
       return;
     }
+    const request = {
+      action: "save",
+      name: name.trim(),
+      ref: savedApp && !copy ? reference(savedApp) : undefined,
+      steps: snapshot,
+      index,
+    };
+    const bytes = new TextEncoder().encode(JSON.stringify(request)).byteLength;
+    if (bytes > maxWorkspaceRequestBytes) {
+      setError(
+        `This save is ${Math.ceil(bytes / 1000)} KB (limit: ${maxWorkspaceRequestBytes / 1000} KB). Close this dialog and shorten or undo some result edits, then try again. Your edits are still in the workspace.`,
+      );
+      return;
+    }
     return act(async () => {
-      const ref = await post<VersionRef>({
-        action: "save",
-        name: name.trim(),
-        ref: savedApp && !copy ? reference(savedApp) : undefined,
-        steps: snapshot,
-        index,
-      });
+      const ref = await post<VersionRef>(request);
       flow.setSavedApp(ref);
       setMessage("Saved");
     });

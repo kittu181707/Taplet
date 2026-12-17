@@ -36,6 +36,7 @@ import { compose, readView } from "@/server/views";
 import { funded, Unconfirmed } from "@/server/billing";
 import { Problem } from "@/server/contracts";
 import { deployed, trustedOrigin } from "@/server/access";
+import { maxWorkspaceRequestBytes } from "@/lib/workspace";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -146,7 +147,7 @@ export async function POST(request: NextRequest) {
   )
     return reply({ error: "Open the app directly and try again." }, 403);
   const length = Number(request.headers.get("content-length"));
-  if (!length || length > 512000)
+  if (!length || length > maxWorkspaceRequestBytes)
     return reply({ error: "Please shorten the request." }, 400);
   const data = body.safeParse(await request.json().catch(() => null)).data;
   if (!data)
