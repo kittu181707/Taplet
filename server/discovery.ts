@@ -165,7 +165,13 @@ export async function recommend(
     )
       break;
     const review = await verify(goal, pool, !!read, infer);
-    if (!review) return !creative.length && normal?.options.length ? dataGuide(query, normal) : fallback(query, pool.options, !!read);
+    if (!review) {
+      const suggestions =
+        !creative.length && normal?.options.length
+          ? dataGuide(query, normal)
+          : fallback(query, pool.options, !!read);
+      return { ...suggestions, choose: true, unverified: true };
+    }
     const options = uniqueOptions(
       review.matches.flatMap((i) => pool.options[i] ?? []),
     ).slice(0, 3);

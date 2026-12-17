@@ -32,6 +32,7 @@ export type Selection = {
 };
 export type Guide = {
   choose?: boolean;
+  unverified?: boolean;
   options: {
     key: string;
     query?: string;

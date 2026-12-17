@@ -38,16 +38,14 @@ export function canReceive(source: Asset, field: Control) {
   )
     return false;
   if (field.file !== "file" && field.file !== source.kind) return false;
-  const mime = source.mime?.toLowerCase();
-  return (
-    !mime ||
-    !field.accept?.length ||
-    field.accept.some(
-      (t) =>
-        t.toLowerCase() === mime ||
-        (t.endsWith("/*") && mime.startsWith(t.slice(0, -1))),
-    )
-  );
+  if (!field.accept?.length) return true;
+  const mime = source.mime?.trim().toLowerCase();
+  // A generic attachment has no narrower file kind to check if MIME is absent.
+  if (!mime) return field.file !== "file";
+  return field.accept.some((t) => {
+    const m = t.trim().toLowerCase();
+    return m === mime || (m.endsWith("/*") && mime.startsWith(m.slice(0, -1)));
+  });
 }
 
 export function needsCopy(asset: Asset) {

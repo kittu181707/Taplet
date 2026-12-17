@@ -59,6 +59,20 @@ function normalized(raw: unknown) {
   if (!base.type && base.properties) base.type = "object";
   return field.safeParse(base).data;
 }
+function mimeFamily(mime: string): NonNullable<Control["file"]> {
+  const type = mime.trim().toLowerCase();
+  if (type.startsWith("audio/")) return "audio";
+  if (type.startsWith("image/")) return "image";
+  if (type.startsWith("video/")) return "video";
+  if (
+    type.startsWith("text/") ||
+    /^application\/(?:pdf|msword|rtf|vnd\.(?:ms-|openxmlformats-|oasis\.opendocument\.))/.test(
+      type,
+    )
+  )
+    return "document";
+  return "file";
+}
 function control(
   section: Control["section"],
   key: string,
@@ -77,11 +91,13 @@ function control(
   const f = normalized(raw);
   if (!f) return;
   const item = f.type === "array" ? normalized(f.items) : undefined;
+  const accept = f.allowedMimeTypes ?? item?.allowedMimeTypes;
+  const families = [...new Set(accept?.map(mimeFamily))];
   const description = [
     key.replace(/[_-]/g, " "),
     f.description,
     item?.description,
-    ...(f.allowedMimeTypes ?? item?.allowedMimeTypes ?? []),
+    ...(accept ?? []),
   ].join(" ");
   const uri =
     (f.type === "string" || item?.type === "string") &&
@@ -90,17 +106,20 @@ function control(
       /\b(?:urls?|https?:)/i.test(description));
   const file =
     uri && depth === 0
-      ? /audio|speech|sound|recording/i.test(description)
-        ? "audio"
-        : /image|png|jpeg|photo/i.test(description)
-          ? "image"
-          : /video|movie|mp4/i.test(description)
-            ? "video"
-            : /pdf|document/i.test(description)
-              ? "document"
-              : /file/i.test(description)
-                ? "file"
-                : undefined
+      ? families.length > 1
+        ? "file"
+        : (families[0] ??
+          (/audio|speech|sound|recording/i.test(description)
+            ? "audio"
+            : /image|png|jpeg|photo/i.test(description)
+              ? "image"
+              : /video|movie|mp4/i.test(description)
+                ? "video"
+                : /pdf|document/i.test(description)
+                  ? "document"
+                  : /file/i.test(description)
+                    ? "file"
+                    : undefined))
       : undefined;
   const c: Control = {
     section,
@@ -121,7 +140,7 @@ function control(
   };
   if (file) {
     c.many = !!item || undefined;
-    c.accept = f.allowedMimeTypes ?? item?.allowedMimeTypes;
+    c.accept = accept;
     c.maxBytes = f.maxFileSizeBytes ?? f.maxSizeBytes ?? item?.maxSizeBytes;
     c.maxDuration = f.maxDurationSeconds ?? item?.maxDurationSeconds;
   } else if (f.type === "array" && item) {

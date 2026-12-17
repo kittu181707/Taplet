@@ -293,7 +293,13 @@ function studio(d: Spec): Studio {
   ) {
     if (
       !fields.some((f) => durationScale(f.key)) &&
-      fields.some((f) => f.file === "audio" || f.file === "video")
+      fields.some(
+        (f) =>
+          f.file === "audio" ||
+          f.file === "video" ||
+          (f.file === "file" &&
+            f.accept?.some((mime) => /^(?:audio|video)\//i.test(mime))),
+      )
     )
       fields.push({
         section: "body",

@@ -111,7 +111,10 @@ export function AssetHandoff({
     ? (child.task ?? child.quote.operation)
     : parent.remaining;
   const [query, write] = useState((next ?? "").slice(0, 120));
-  const [matches, list] = useState<Match[]>();
+  const [matches, list] = useState<{
+    options: Match[];
+    unverified?: boolean;
+  }>();
   const [chosen, pick] = useState<Match>();
   const [field, choose] = useState(0);
   const [info, setInfo] = useState<Measurements>({});
@@ -169,7 +172,7 @@ export function AssetHandoff({
           return fields?.length ? [{ option, fields }] : [];
         })
         .slice(0, 3);
-      list(found);
+      list({ options: found, unverified: guide.unverified });
     });
   }
   function review(data: ToolInput) {
@@ -258,7 +261,14 @@ export function AssetHandoff({
                 Find tools
               </button>
             </form>
-            {matches?.map((m) => (
+            {matches?.unverified && (
+              <small role="status">
+                {matches.options.length
+                  ? "Catalog suggestions only. We couldn't check which tool fits this task."
+                  : "We couldn't check which tool fits this task. Try another search."}
+              </small>
+            )}
+            {matches?.options.map((m) => (
               <button
                 type="button"
                 key={m.option.key}
@@ -279,7 +289,7 @@ export function AssetHandoff({
                 <ArrowRight size={15} />
               </button>
             ))}
-            {matches && !matches.length && (
+            {matches && !matches.unverified && !matches.options.length && (
               <small role="status">
                 No match with a compatible {asset.kind} input. Try a different
                 operation.

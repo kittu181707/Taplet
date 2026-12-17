@@ -4,6 +4,7 @@ import { assets } from "../server/assets";
 import { findStudios, studioTicket, refreshStudio } from "../server/studio";
 import { decode, type Transport } from "../server/engine";
 import { type ToolInput } from "../lib/workspace";
+import { resultSurface } from "../lib/studio";
 const amount = (value: number) => ({ currency: "USD", value });
 const per = (value: number, per = 60, unit = "second") => ({
   amount: amount(value),
@@ -128,6 +129,38 @@ test("audio and mixed outputs remain playable without copying encoded content in
     [],
   );
 });
+test("a WAV returned under a generic base64 key still produces an audio player", () => {
+  const wav = Buffer.from(
+    "524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000",
+    "hex",
+  ).toString("base64");
+  const files = assets({ b64_json: wav });
+  assert.deepEqual(files, [
+    { kind: "audio", mime: "audio/wav", url: "data:audio/wav;base64," + wav },
+  ]);
+  assert.equal(resultSurface(files), 'root = Outputs([AudioPlayer("0")])');
+});
+
+test("a signed PDF link does not need a file suffix, but still needs a safe URL", () => {
+  const url = "https://example.org/signed?sig=test";
+  const files = assets({ url, content_type: "application/pdf" });
+  assert.equal(files[0]?.kind, "document");
+  assert.equal(files[0]?.mime, "application/pdf");
+  assert.equal(files[0]?.url, url);
+  assert.equal(resultSurface(files), 'root = Outputs([DocumentLink("0")])');
+  assert.deepEqual(assets({ url, content_type: "text/html" }), []);
+  for (const invalid of [
+    "http://example.org/signed",
+    "https://user:pass@example.org/signed",
+    "https://example.org:444/signed",
+    "https://127.0.0.1/signed",
+  ])
+    assert.deepEqual(
+      assets({ url: invalid, content_type: "application/pdf" }),
+      [],
+    );
+});
+
 test("usage pricing understands text and explicit milliseconds, and rejects absent usage", async () => {
   for (const [name, unit, value, expected] of [
     ["text", "character", "Hello", 0.01],

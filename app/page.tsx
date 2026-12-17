@@ -210,6 +210,7 @@ function Session({
     manual && manual.guide === flow.guide
       ? manual.option
       : !flow.guide?.tools?.choose &&
+          !flow.guide?.tools?.unverified &&
           flow.guide?.tools?.options.length === 1 &&
           flow.guide.tools.options[0].studio
         ? flow.guide.tools.options[0]

@@ -28,6 +28,11 @@ const extensions: Record<string, Asset["kind"]> = {
   opus: "audio",
   avif: "image",
 };
+function mediaKind(mime: string): Asset["kind"] | undefined {
+  if (mime.startsWith("audio/")) return "audio";
+  if (mime.startsWith("video/")) return "video";
+  if (mime.startsWith("image/")) return "image";
+}
 export function assets(raw: unknown): Asset[] {
   const items: Asset[] = [];
   const seen = new Set<string>();
@@ -46,7 +51,7 @@ export function assets(raw: unknown): Asset[] {
         ? URL.parse(v)?.pathname.split(".").pop()?.toLowerCase()
         : "";
       const media =
-        /^(audio|video|image)\//.exec(mime)?.[1] ??
+        mediaKind(mime) ??
         (ext ? extensions[ext] : undefined) ??
         /(audio|video|image)/i
           .exec(key.split(".").pop()!)?.[1]
@@ -74,7 +79,8 @@ export function assets(raw: unknown): Asset[] {
         if (
           kind === "document" &&
           !/download|file|output|result/i.test(key) &&
-          !extensions[ext ?? ""]
+          !extensions[ext ?? ""] &&
+          mime.trim().toLowerCase() !== "application/pdf"
         )
           return;
         seen.add(v);
@@ -108,7 +114,7 @@ export function assets(raw: unknown): Asset[] {
                     ? "video/mp4"
                     : "application/octet-stream";
         items.push({
-          kind: type.startsWith("image/") ? "image" : kind,
+          kind: mediaKind(type) ?? kind,
           url: "data:" + type + ";base64," + v,
           mime: type,
         });

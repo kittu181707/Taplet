@@ -39,6 +39,7 @@ export function GuidedSearch({
   const [guide, setGuide] = useState<Guide | undefined>(task.tools);
   const [key, pick] = useState(
     !task.tools?.choose &&
+      !task.tools?.unverified &&
       task.tools?.options.length === 1 &&
       task.tools.options[0]?.studio
       ? task.tools.options[0].key
@@ -198,7 +199,14 @@ export function GuidedSearch({
             </button>
           </form>
           {error && <p role="alert">{error}</p>}
-          {guide && !guide.options.length && (
+          {guide?.unverified && (
+            <p role="status">
+              {guide.options.length
+                ? "Catalog suggestions only. We couldn't check which tool fits this task."
+                : "We couldn't check which tool fits this task. Try another search."}
+            </p>
+          )}
+          {guide && !guide.unverified && !guide.options.length && (
             <p role="status">
               No compatible tools found. Try a shorter description or another
               source.
@@ -250,9 +258,10 @@ export function GuidedSearch({
                     <span className="match-body">
                       <span className="match-source">
                         {o.provider ?? o.studio?.provider ?? "Monid"}
-                        {!i && !active && guide.options.length > 1 && (
-                          <em>Top match</em>
-                        )}
+                        {!i &&
+                          !active &&
+                          !guide.unverified &&
+                          guide.options.length > 1 && <em>Top match</em>}
                         {o.medianMs !== undefined && o.medianMs > 0 && (
                           <span title="Median run time">
                             <Timer size={11} />{" "}
