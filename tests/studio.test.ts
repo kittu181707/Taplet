@@ -336,42 +336,26 @@ test("a later inspected utility wins over an unrelated top match without a provi
   await assert.rejects(refreshStudio(t, send), /access/);
 });
 test("the planner can arrange real fields but cannot add inputs or change billing", async () => {
-  const { designGuide } = await import("../server/presentation");
+  const { arrange, presentation } = await import("../server/presentation");
   const { send } = service();
   const guide = await findStudios("transform video", Infinity, send);
   const app = guide.options[0].studio!;
   const original = structuredClone(app);
-  const arranged = await designGuide(
-    "transform video",
-    guide,
-    async (_p, _d, schema) =>
-      schema.parse({
-        index: 0,
-        featured: [3, 99],
-        expanded: [0],
-        price: 0,
-        fields: ["bad"],
-      }),
+  const tool = arrange(
+    app,
+    presentation.parse({
+      featured: [3, 99],
+      expanded: [0],
+      price: 0,
+      fields: ["bad"],
+    }),
   );
-  const tool = arranged.options[0].studio!;
   assert.equal(tool.fields[3].featured, true);
   assert.equal(tool.fields.length, app.fields.length);
   assert.equal(tool.rate, app.rate);
   assert.equal(tool.program, app.program);
   assert.deepEqual(app, original);
-  assert.equal(
-    await designGuide("transform video", guide, async () => {
-      throw Error("quota");
-    }),
-    guide,
-  );
-  assert.ok(
-    (
-      await designGuide("other", guide, async (_p, _d, schema) =>
-        schema.parse({ index: -1 }),
-      )
-    ).choose,
-  );
+  assert.equal(arrange(app), app);
 });
 test("array options derived from the inspection change the price on edit", async () => {
   const { info, input, plan } = service();

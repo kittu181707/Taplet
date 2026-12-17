@@ -35,6 +35,7 @@ export type Guide = {
   unverified?: boolean;
   options: {
     key: string;
+    prepared?: Quote;
     query?: string;
     medianMs?: number;
     provider?: string;

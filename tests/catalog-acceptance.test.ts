@@ -110,7 +110,7 @@ test("an inspected mixed document/image field accepts a PDF handoff and preserve
     ),
   );
   const guide = await recommend(q, Infinity, send, verifiesSole);
-  assert.equal(guide.choose, false);
+  assert.equal(guide.choose, true);
   assert.equal(guide.unverified, undefined);
   const [o] = guide.options;
   const field = o.studio!.fields[0];
@@ -307,7 +307,11 @@ test("a planner outage returns inspected, explicitly unverified candidates witho
   );
   assert.deepEqual(Object.keys(payload).sort(), ["guided", "query", "tools"]);
   assert.ok(calls.includes(model), "planner gateway path was exercised");
-  assert.ok(calls.includes(inspection), "catalog options were inspected");
+  assert.equal(
+    calls.filter((url) => url === inspection).length,
+    1,
+    "shared candidate was inspected once",
+  );
   assert.ok(
     calls.every((url) => [model, home, discovery, inspection].includes(url)),
   );

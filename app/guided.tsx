@@ -45,14 +45,7 @@ export function GuidedSearch({
   const [pending, setPending] = useState(false);
   const currentSearch = useRef<AbortController | null>(null);
   const [guide, setGuide] = useState<Guide | undefined>(task.tools);
-  const [key, pick] = useState(
-    !task.tools?.choose &&
-      !task.tools?.unverified &&
-      task.tools?.options.length === 1 &&
-      task.tools.options[0]?.studio
-      ? task.tools.options[0].key
-      : "",
-  );
+  const [key, pick] = useState("");
   const [error, setError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const fieldsHeading = useRef<HTMLHeadingElement>(null);
@@ -99,6 +92,7 @@ export function GuidedSearch({
     const handle = new AbortController();
     currentSearch.current = handle;
     const from = document.activeElement;
+    void import("./studio").catch(() => {});
     setPending(true);
     setError("");
     flow.setError("");
@@ -155,12 +149,15 @@ export function GuidedSearch({
     : undefined;
   return (
     <section
+      data-tool-view={
+        active ? "setup" : guide?.options.length ? "choices" : undefined
+      }
       tabIndex={-1}
       className={
         "panel guided" +
         (icon
           ? " instrument"
-          : task.direct
+          : task.direct && !guide?.options.length
             ? " picker catalog-page"
             : " picker")
       }
@@ -199,9 +196,6 @@ export function GuidedSearch({
           </button>
         </div>
       </div>
-      {active?.studio && task.tools?.options.length === 1 && (
-        <div className="automatic-filter">{priceFilter}</div>
-      )}
       {active?.studio && icon ? (
         <div className="tool-header">
           <AppMark design={icon} title={active.name} />
@@ -234,7 +228,9 @@ export function GuidedSearch({
           </h2>
           <p>
             {guide?.options.length
-              ? "Check what each tool does and what it costs before choosing."
+              ? guide.options.length === 1
+                ? "One match found. Select it to continue."
+                : "Compare rates and select a tool to continue."
               : "Search by task, format, or provider."}
           </p>
         </div>
@@ -341,6 +337,10 @@ export function GuidedSearch({
                     style={{ "--match": design.base } as React.CSSProperties}
                     aria-pressed={key === o.key}
                     onClick={(event) => {
+                      if (o.prepared) {
+                        flow.review(o.prepared, true);
+                        return;
+                      }
                       const from = document.activeElement;
                       const choose = () => {
                         focusIntent.current = {

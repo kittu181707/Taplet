@@ -1013,3 +1013,276 @@ html[data-plane]
     width: min(100%, 38dvh);
   }
 }
+
+/* Keep the desktop fixed while longer generated controls scroll in their window. */
+.session[data-front]:has(
+    .home .quote,
+    .home > div:not([hidden]) > [data-tool-view]
+  ) {
+  overflow: clip;
+  height: 100dvh;
+  &:has(.switcher) {
+    height: calc(100dvh - var(--dock-room));
+  }
+  > header {
+    min-height: clamp(52px, 8dvh, 78px);
+  }
+  > footer {
+    display: none;
+  }
+  > main.home,
+  > main.home > div:not([hidden]):has(> [data-tool-view]) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    padding-block: 0;
+  }
+  > main.home {
+    padding-bottom: clamp(8px, 2dvh, 20px);
+  }
+  .panel:is(.quote, [data-tool-view]) {
+    margin-block: auto;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    max-height: 100%;
+    min-height: 0;
+    padding: clamp(14px, 2.4dvh, 24px);
+  }
+}
+.guided[data-tool-view] .catalog-heading {
+  margin: 8px 0 12px;
+}
+.guided.picker[data-tool-view] .catalog-heading h2 {
+  font-size: clamp(24px, 3.6dvh, 36px);
+}
+.guided[data-tool-view] .catalog-intent {
+  max-height: 10dvh;
+  overflow: auto;
+}
+.guided.picker[data-tool-view] .match-body small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@media (min-height: 550px) {
+  .guided[data-tool-view="choices"],
+  .guided[data-tool-view].instrument,
+  .guided.instrument .studio-inputs {
+    display: flex;
+    flex-direction: column;
+  }
+  .guided[data-tool-view="choices"] > *,
+  .guided.instrument > *,
+  .guided.instrument .studio-inputs > * {
+    flex-shrink: 0;
+  }
+  .guided[data-tool-view="choices"] .choices,
+  .guided.instrument .studio-inputs .studio-scroll {
+    min-height: 96px;
+    flex-shrink: 1;
+    overflow: auto;
+    scrollbar-width: thin;
+    padding: 4px;
+    margin-inline: -4px;
+    scroll-padding-block: 8px;
+  }
+  .guided.instrument .studio-inputs {
+    min-height: 0;
+    flex-shrink: 1;
+    margin-top: 10px;
+    gap: 10px;
+  }
+  .guided.instrument .tool-header {
+    margin: 0;
+    padding: 10px 0;
+  }
+}
+@media (max-height: 780px), (max-width: 640px) {
+  .guided.instrument .studio-flow-heading {
+    display: flex;
+    align-items: center;
+    padding-bottom: 6px;
+  }
+  .guided.instrument .studio-flow-heading h3 {
+    font-size: 15px;
+    margin: 0;
+  }
+  .guided.instrument .studio-kicker,
+  .guided[data-tool-view] .catalog-heading p {
+    display: none;
+  }
+  .guided.instrument .studio-readiness {
+    flex: 1;
+  }
+  .guided.instrument .studio-review {
+    padding: 9px;
+    gap: 6px;
+  }
+  .guided[data-tool-view] .match-card {
+    padding: 9px;
+    gap: 7px;
+  }
+  .guided.picker[data-tool-view] .match-body small {
+    -webkit-line-clamp: 1;
+  }
+}
+.result-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  padding: 0 11px;
+  color: var(--muted);
+  cursor: text;
+}
+.result-name:focus-within {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px var(--soft);
+}
+.result-name input {
+  width: clamp(145px, 20vw, 260px);
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+.result-name input:focus-visible {
+  outline: none;
+}
+.save-strip .save-info:has(.result-name) {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+@media (max-width: 810px) {
+  .save-info:has(.result-name) small {
+    display: none;
+  }
+  .save-strip:has(.result-name) {
+    flex-wrap: wrap;
+  }
+  .save-strip .save-info:has(.result-name) {
+    flex: 1 1 146px;
+  }
+  .result-name {
+    width: 100%;
+  }
+  .result-name input {
+    flex: 1;
+    font-size: 16px;
+  }
+  .save-strip .save-actions {
+    margin-left: auto;
+  }
+}
+.recent-caption {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+  gap: 2px;
+}
+.recent-caption small {
+  font-size: clamp(10px, 0.8vw, 12px);
+  color: var(--muted);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.recent-caption :is(.dock-label, .edge-label) {
+  font-weight: 650;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.workspace-actions .print-label:has(.recent-caption) {
+  width: 88%;
+  max-width: 88%;
+  margin-top: 5%;
+  padding: 8px;
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .workspace-actions .print-label:has(.recent-caption) {
+    padding: 5px;
+    gap: 4px;
+  }
+  .recent-caption small {
+    font-size: 9px;
+  }
+}
+
+@media (max-height: 670px) {
+  .guided.instrument .studio-review strong {
+    display: none;
+  }
+  .guided.instrument .studio-review {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .guided.instrument .studio-review .primary {
+    font-size: 12px;
+    padding: 10px 8px;
+  }
+  .guided.instrument .studio-review small {
+    font-size: 11px;
+  }
+  .guided.instrument .studio-flow-heading h3 {
+    font-size: 13px;
+  }
+  .guided.instrument .tool-header .app-mark {
+    display: none;
+  }
+  .guided.instrument .tool-header h2 {
+    font-size: 16px;
+  }
+}
+@media (max-height: 670px) and (max-width: 610px) {
+  .guided.picker[data-tool-view="choices"] .match-body small {
+    display: none;
+  }
+  .guided.picker[data-tool-view="choices"] .match-card {
+    padding: 7px 8px;
+    gap: 2px 6px;
+  }
+  .guided.picker[data-tool-view="choices"] .match-source {
+    flex-wrap: nowrap;
+  }
+  .guided.picker[data-tool-view="choices"] .match-source span {
+    display: none;
+  }
+  .guided.picker[data-tool-view="choices"] .match-card .app-mark {
+    font-size: 26px;
+  }
+  .guided.picker[data-tool-view="choices"] .catalog-search {
+    margin-bottom: 2px;
+  }
+}
+.session[data-front]:has(.wide) {
+  overflow: clip;
+}
+.session[data-front]:has(.wide) > footer {
+  display: none;
+}
+.session[data-front] > .wide {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-block: 0;
+}
+.wide > [data-step]:not([hidden]) {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 4px;
+  margin-inline: -4px;
+}

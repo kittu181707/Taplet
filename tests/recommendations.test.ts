@@ -48,19 +48,16 @@ function catalog(
 test("three verified choices keep catalog rates and independent OpenUI layouts", async () => {
   const items = ["first", "first", "second", "third", "fourth"].map(candidate);
   const send = catalog(items);
+  let calls = 0;
   const infer: Infer = async (_prompt, data, schema) => {
-    if ("records" in (data as object))
-      return schema.parse({
-        matches: [1, 0, 1, 2, 3, 999],
-        remaining: "transcribe it",
-      });
+    calls++;
+    assert.ok("records" in (data as object));
     return schema.parse({
-      index: 0,
-      layout: "canvas",
-      lead: [0, 900],
-      price: -999,
-      alternatives: [
-        { index: 1, layout: "grid", featured: [1] },
+      matches: [1, 0, 1, 2, 3, 999],
+      remaining: "transcribe it",
+      forms: [
+        { index: 1, layout: "canvas", lead: [0, 900], price: -999 },
+        { index: 0, layout: "grid", featured: [1] },
         { index: 2, layout: "focus" },
       ],
     });
@@ -71,6 +68,7 @@ test("three verified choices keep catalog rates and independent OpenUI layouts",
     send,
     infer,
   );
+  assert.equal(calls, 1);
   assert.equal(g.choose, true);
   assert.deepEqual(
     g.options.map((o) => o.provider),
@@ -99,11 +97,11 @@ test("a discovery retry carries the full goal and authenticates the exact altern
     );
   };
   const g = await recommend(goal, Infinity, send, infer);
-  assert.equal(g.choose, false);
+  assert.equal(g.choose, true);
   assert.equal(g.options.length, 1);
   assert.ok(catalogQuery(goal).length <= 120);
   assert.ok(catalogQuery(goal).endsWith("narration from text"));
-  assert.deepEqual(goals, [goal, goal, goal]);
+  assert.deepEqual(goals, [goal, goal]);
   const o = g.options[0];
   assert.equal(o.query, retry);
   const selection = {

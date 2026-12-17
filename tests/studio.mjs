@@ -103,6 +103,7 @@ try {
     }
     const d = r.request().postDataJSON();
     requests.push(d.action);
+    if (d.action === "usage") return r.fulfill({ json: { available: 5 } });
     if (d.action === "approve") return r.fulfill({ json: output });
     if (!d.selection)
       return r.fulfill({
@@ -141,8 +142,29 @@ try {
   });
   await p.getByLabel("Describe your task").fill("new operation");
   await click("Build my app");
+  await p.getByRole("heading", { name: "Choose a tool" }).waitFor();
+  assert.equal(await p.locator(".studio-inputs").count(), 0);
+  await p.locator("[data-front] .match-card").click();
   const drop = p.locator(".file-drop small");
   await drop.waitFor();
+  await p.waitForTimeout(400);
+  assert.ok(
+    await p.locator(".studio-review .primary").evaluate((button) => {
+      const rect = button.getBoundingClientRect();
+      const pane = document.querySelector(".session[data-front]");
+      return (
+        pane.scrollHeight <= pane.clientHeight &&
+        document.documentElement.scrollHeight <= innerHeight &&
+        button.contains(
+          document.elementFromPoint(
+            rect.x + rect.width / 2,
+            rect.y + rect.height / 2,
+          ),
+        )
+      );
+    }),
+    "Keep the review button visible above the scrolling fields",
+  );
   assert.match(await drop.innerText(), /Provider limits apply/);
   assert.doesNotMatch(await drop.innerText(), /40 MB/);
   assert.equal(
@@ -242,11 +264,11 @@ try {
   await p.locator(".asset video").waitFor();
   assert.equal(await p.locator(".asset").count(), 5);
   assert.equal(await p.locator(".asset audio").count(), 1);
-  assert.deepEqual(requests, ["plan", "upload", "plan", "approve"]);
+  assert.deepEqual(requests, ["plan", "upload", "plan", "approve", "usage"]);
   await click("Run again");
   await p.locator("dialog .file-drop").waitFor();
   await click("Close saved apps");
-  assert.deepEqual(requests, ["plan", "upload", "plan", "approve"]);
+  assert.deepEqual(requests, ["plan", "upload", "plan", "approve", "usage"]);
   await click("Minimize window");
   await click("Restore New Tool");
   assert.equal(
@@ -262,6 +284,7 @@ try {
   await click("Minimize window");
   await p.getByLabel("Describe your task").fill("new operation");
   await click("Build my app");
+  await p.locator("[data-front] .match-card").click();
   await drop.waitFor();
   assert.match(await drop.innerText(), /up to 1 MB/);
   await p.locator("input[type=file]").setInputFiles({
@@ -273,7 +296,14 @@ try {
     .locator(".studio-field [role=alert]")
     .filter({ hasText: "Choose a file up to 1 MB." })
     .waitFor();
-  assert.deepEqual(requests, ["plan", "upload", "plan", "approve", "plan"]);
+  assert.deepEqual(requests, [
+    "plan",
+    "upload",
+    "plan",
+    "approve",
+    "usage",
+    "plan",
+  ]);
   assert.deepEqual(failures, []);
   console.log(
     "Passed schema-generated OpenUI controls, deferred upload, approval, mixed outputs and dock restoration.",

@@ -628,10 +628,11 @@ export async function studioTicket(
   checkData(goal);
   checkData(selection.query);
   const t = selection.studio!;
-  const d = readSpec(
-    await send("inspect", { provider: t.provider, endpoint: t.endpoint }),
-    t,
-  );
+  const [raw, listings] = await Promise.all([
+    send("inspect", { provider: t.provider, endpoint: t.endpoint }),
+    send("discover/endpoints", { q: selection.query, limit: 12 }),
+  ]);
+  const d = readSpec(raw, t);
   await verifyScope(d, selection.query, send);
   if (fingerprint(d) !== selection.key)
     throw new Problem("Tool details changed. Search again before running.");
@@ -643,9 +644,7 @@ export async function studioTicket(
   if (amount.price > budget)
     throw new Problem("This tool requires a paid run.");
   // Use the authenticated catalog for the display name, never a client label.
-  const listing = z
-    .object({ items: z.array(z.unknown()) })
-    .parse(await send("discover/endpoints", { q: selection.query, limit: 12 }));
+  const listing = z.object({ items: z.array(z.unknown()) }).parse(listings);
   const c = listing.items
     .map((v) => card.safeParse(v).data)
     .find(

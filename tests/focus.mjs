@@ -124,6 +124,8 @@ try {
 
   await task.fill("Transcribe my sample clip");
   await button("Build my app").press("Enter");
+  await focused(heading("Choose a tool"));
+  await optionCard.press("Enter");
   await focused(heading("Transcribe a clip"));
   await p.reload();
   await task.waitFor();

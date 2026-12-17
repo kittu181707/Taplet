@@ -438,9 +438,9 @@ export function useFlow(
     setGeneration((g) => g + 1);
     setSteps(data.steps.map((s) => ({ ...s, phase: "done" })));
   }
-  function review(quote: Quote) {
+  function review(quote: Quote, keepBudget = false) {
     visit(0);
-    setBudget("all");
+    if (!keepBudget) setBudget("all");
     setSteps([{ quote, phase: "review" }]);
   }
   function snapshot() {

@@ -17,6 +17,7 @@ import { presentation } from "@/server/presentation";
 import { catalogQuery, dataGuide, recommend } from "@/server/discovery";
 import {
   model,
+  type Transport,
   plan,
   verify,
   guide,
@@ -38,6 +39,26 @@ import { funded, Unconfirmed, sharedAvailable } from "@/server/billing";
 import { Problem } from "@/server/contracts";
 import { deployed, trustedOrigin } from "@/server/access";
 import { maxWorkspaceRequestBytes } from "@/lib/workspace";
+
+// Share identical catalog reads between the form and public lookup discovery paths.
+// Scope the promises to this request so quotes and executions always revalidate.
+function searchTools(goal: string, budget: number) {
+  const reads = new Map<string, Promise<unknown>>();
+  const catalog: Transport = (path, body, id) => {
+    if (id || (path !== "inspect" && path !== "discover/endpoints"))
+      return monid(path, body, id);
+    const key = JSON.stringify([path, body]);
+    let pending = reads.get(key);
+    if (!pending) {
+      pending = monid(path, body);
+      reads.set(key, pending);
+    }
+    return pending;
+  };
+  return recommend(goal, budget, catalog, model, (q, b) =>
+    guide(q, b, undefined, catalog, true),
+  );
+}
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -184,9 +205,7 @@ export async function POST(request: NextRequest) {
         return success(
           dataGuide(data.query, await guide(data.query, data.budget, parent)),
         );
-      return success(
-        await recommend(data.query, data.budget, monid, model, guide),
-      );
+      return success(await searchTools(data.query, data.budget));
     }
     if (data.action === "list") return success(await listApps(session));
     if (data.action === "save") return success(await saveApp(session, data));
@@ -281,35 +300,46 @@ export async function POST(request: NextRequest) {
       return success(await runs.run(session, ticket.id, ticket));
     }
     if (!data.selection) {
-      const compare =
-        /\b(?:tools?|providers?|services?|alternatives?|options?)\b/i.test(
-          data.goal,
-        ) &&
-        /\b(?:show|compare|recommend|suggest|choose|options?|alternatives?|best|top)\b/i.test(
-          data.goal,
-        );
-      const tools = await recommend(
-        data.goal,
-        data.budget,
-        monid,
-        model,
-        compare ? guide : undefined,
-      ).catch(() => undefined);
+      const tools = await searchTools(data.goal, data.budget).catch(
+        () => undefined,
+      );
       if (tools?.options.length)
-        return success({ tools, query: catalogQuery(data.goal) });
+        return success({
+          tools,
+          query: catalogQuery(data.goal),
+          ...(tools.unverified ? { guided: true } : {}),
+        });
     }
-    return success(
-      await funded(
-        await plan(
-          data.goal,
-          session,
-          data.budget,
-          undefined,
-          undefined,
-          data.selection,
-        ),
+    const quote = await funded(
+      await plan(
+        data.goal,
+        session,
+        data.budget,
+        undefined,
+        undefined,
+        data.selection,
       ),
     );
+    if (data.selection) return success(quote);
+    // A planner retry may find a single public lookup with prefilled inputs.
+    // Keep its signed quote behind the same explicit choice as catalog results.
+    return success({
+      query: quote.discovery,
+      tools: {
+        choose: true,
+        options: [
+          {
+            key: quote.id,
+            provider: quote.provider,
+            name: quote.source,
+            summary: quote.reason,
+            price: quote.price,
+            parameters: quote.parameters ?? [],
+            prepared: quote,
+          },
+        ],
+      },
+    });
   } catch (error) {
     if (error instanceof GatewayUnavailable || error instanceof RateLimited) {
       // Preserve the task and show live candidates directly during model outages.

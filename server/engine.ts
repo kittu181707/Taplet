@@ -191,8 +191,9 @@ export async function candidates(
   budget: number,
   send: Transport = monid,
   seen = new Set<string>(),
+  includeOffers = send === monid,
 ) {
-  const extra = send === monid ? supplements(query) : Promise.resolve([]);
+  const extra = includeOffers ? supplements(query) : Promise.resolve([]);
   const response = z
     .object({ items: z.array(z.unknown()) })
     .parse(
@@ -225,7 +226,19 @@ export async function candidates(
     else return true;
     return false;
   });
-  const additions = (await extra)
+  // A cold supplementary feed should not hold up live comparison searches.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const offers =
+    (ranked.length || send !== monid) && includeOffers
+      ? await Promise.race([
+          extra,
+          new Promise<[]>((resolve) => {
+            timer = setTimeout(() => resolve([]), 350);
+          }),
+        ])
+      : await extra;
+  clearTimeout(timer);
+  const additions = offers
     .filter((c) => publicOffer(c) && !seen.has(JSON.stringify(identity(c))))
     .slice(0, 2);
   // Preserve the top catalog matches, even when supplementary listings match.
@@ -291,10 +304,11 @@ export async function guide(
   budget: number,
   parent?: Parent,
   send: Transport = monid,
+  includeOffers = send === monid,
 ): Promise<Guide> {
   checkData(query);
   const fields = parent ? context(parent).fields : undefined;
-  const batch = await candidates(query, budget, send);
+  const batch = await candidates(query, budget, send, undefined, includeOffers);
   const options = batch.options.flatMap(({ data, source, medianMs }) => {
     const hints = parameters(data.input);
     for (const [section, schema] of Object.entries(data.input)) {

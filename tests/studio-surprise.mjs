@@ -80,21 +80,15 @@ const send = async (path, data) => {
   throw Error("Fixture rejects all execution");
 };
 const infer = async (prompt, data, shape) =>
-  shape.parse(
-    "records" in data
-      ? { matches: [0] }
-      : {
-          index: 0,
-          layout: "canvas",
-          lead: [0],
-          featured: [],
-          expanded: [],
-          alternatives: [],
-        },
-  );
+  shape.parse({
+    matches: [0],
+    forms: [
+      { index: 0, layout: "canvas", lead: [0], featured: [], expanded: [] },
+    ],
+  });
 const guide = await recommend(task, 0, send, infer);
 assert.equal(guide.unverified, undefined);
-assert.equal(guide.choose, false);
+assert.equal(guide.choose, true);
 assert.equal(guide.options.length, 1);
 const app = guide.options[0].studio;
 assert.ok(app.program.includes("Attachment"));
@@ -199,6 +193,7 @@ try {
   await p.getByLabel("Describe your task").fill(task);
   assert.equal(await p.locator(".recents, .switcher, .studio").count(), 0);
   await button("Build my app").click();
+  await p.locator("[data-front] .match-card").click();
   await p
     .getByRole("heading", { name: endpoint.displayName, exact: true })
     .waitFor();
@@ -288,6 +283,7 @@ try {
   await button("Taplet home").click();
   await p.getByLabel("Describe your task").fill(secondTask);
   await button("Build my app").click();
+  await p.locator("[data-front] .match-card").click();
   await p.getByRole("heading", { name: alternate.displayName }).waitFor();
   const current = p.locator("[data-front] .studio-inputs");
   assert.equal(await current.locator("input[type=file]").count(), 0);

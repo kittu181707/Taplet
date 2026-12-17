@@ -7,7 +7,8 @@ import {
   useState,
   useLayoutEffect,
 } from "react";
-import type { Opened } from "@/lib/library";
+import { post, reference } from "./use-flow";
+import type { Opened, Summary } from "@/lib/library";
 import type { VersionRef } from "@/lib/workspace";
 
 export type DockApp = {
@@ -26,6 +27,7 @@ type Session = {
 };
 
 const dockLimit = 5;
+const savedOrderKey = "taplet-recent-versions-v1";
 const recentKey = "cinderkit-recent-dock-v1";
 
 function savedEntries(value: unknown): RecentDockApp[] {
@@ -96,7 +98,42 @@ export function useDesktop() {
   const [recent, setRecent] = useState<RecentDockApp[]>([]);
   const [historyReady, setHistoryReady] = useState(false);
   useLayoutEffect(() => {
+    const controller = new AbortController();
     try {
+      // A fresh tab only has opaque version references. Recover names and icons
+      // from this browser's authenticated library, never from another session.
+      if (sessionStorage.getItem(recentKey) === null) {
+        const order: unknown = JSON.parse(
+          localStorage.getItem(savedOrderKey) ?? "[]",
+        );
+        if (Array.isArray(order) && order.length) {
+          post<Summary[]>({ action: "list" }, controller.signal)
+            .then((items) => {
+              if (controller.signal.aborted) return;
+              const restored = order.slice(0, dockLimit).flatMap((ref) => {
+                const match = items.find(
+                  (a) => a.appId === ref?.appId && a.version === ref?.version,
+                );
+                if (!match || removedSaved.current.has(match.appId)) return [];
+                const { name, icon, version, appId } = match;
+                return [{ title: name, icon, saved: { appId, version, name } }];
+              });
+              setRecent((live) =>
+                [
+                  ...live,
+                  ...restored.filter(
+                    (a) => !live.some((b) => b.saved?.appId === a.saved.appId),
+                  ),
+                ].slice(0, dockLimit),
+              );
+            })
+            .catch(() => {})
+            .finally(() => {
+              if (!controller.signal.aborted) setHistoryReady(true);
+            });
+          return () => controller.abort();
+        }
+      }
       const initial = savedEntries(
         JSON.parse(sessionStorage.getItem(recentKey) ?? "[]"),
       );
@@ -122,6 +159,11 @@ export function useDesktop() {
         entry.saved ? [entry.saved] : [],
       );
       sessionStorage.setItem(recentKey, JSON.stringify(pointers));
+      if (pointers.length)
+        localStorage.setItem(
+          savedOrderKey,
+          JSON.stringify(pointers.map(reference)),
+        );
     } catch {
       // Keep in-memory history.
     }
@@ -166,6 +208,16 @@ export function useDesktop() {
   }, []);
   const forgetSaved = useCallback((appId: string) => {
     removedSaved.current.add(appId);
+    try {
+      const order = JSON.parse(localStorage.getItem(savedOrderKey) ?? "[]");
+      if (Array.isArray(order))
+        localStorage.setItem(
+          savedOrderKey,
+          JSON.stringify(order.filter((ref) => ref?.appId !== appId)),
+        );
+    } catch {
+      /* Storage may be disabled. */
+    }
     setParked((list) =>
       list.map((entry) =>
         entry.app.saved?.appId === appId

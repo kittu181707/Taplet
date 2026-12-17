@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
   RotateCw,
-  Layers,
+  PencilLine,
   Check,
   ChevronDown,
   LoaderCircle,
@@ -425,12 +425,16 @@ function LinkedInputs({ quote, onReview, refs }: InputProps) {
 }
 
 export function Library({
+  appName,
+  nameApp,
   flow,
   panel,
   setPanel,
   onOpen,
   onDelete,
 }: {
+  appName: string;
+  nameApp: (name: string) => void;
   flow: Flow;
   panel: Panel;
   setPanel: (p: Panel) => void;
@@ -456,11 +460,10 @@ export function Library({
       return;
     }
     if (!dialog.current?.open) dialog.current?.showModal();
-    if (panel === "save") nameInput.current?.focus();
+    if (panel === "save") nameInput.current?.select();
     setMessage("");
     setError("");
     setCopy(false);
-    setName(savedApp?.name ?? first?.title?.slice(0, 80) ?? "");
     if (panel !== "list") return;
     const controller = new AbortController();
     setItems(undefined);
@@ -496,6 +499,12 @@ export function Library({
     } finally {
       setPending(false);
     }
+  }
+  function openSave() {
+    setName(
+      savedApp?.name ?? (appName.trim() || first?.title?.slice(0, 80) || ""),
+    );
+    setPanel("save");
   }
   function save() {
     if (pending || !name.trim()) return;
@@ -583,12 +592,22 @@ export function Library({
                 </span>
               </>
             ) : (
-              <span>
-                <Layers size={15} />
-                {result.adapted && !result.assets
-                  ? "Adaptive layout"
-                  : "OpenUI workspace"}
-              </span>
+              <label className="result-name">
+                <PencilLine size={15} aria-hidden />
+                <input
+                  aria-label="Name this app"
+                  placeholder="Name your app"
+                  maxLength={80}
+                  value={appName}
+                  onChange={(e) => nameApp(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      openSave();
+                    }
+                  }}
+                />
+              </label>
             )}
             <small>
               {date(result.fetchedAt)} ·{" "}
@@ -602,7 +621,7 @@ export function Library({
                 Run again
               </button>
             )}
-            <button className="save-button" onClick={() => setPanel("save")}>
+            <button className="save-button" onClick={openSave}>
               <Bookmark size={16} />
               {savedApp ? "Save version" : "Save app"}
             </button>
@@ -749,7 +768,7 @@ export function Library({
                   <button
                     type="button"
                     className="resume-secondary"
-                    onClick={() => setPanel("save")}
+                    onClick={openSave}
                   >
                     <Bookmark size={15} />
                     {savedApp ? "Save current version" : "Save current app"}

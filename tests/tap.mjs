@@ -94,6 +94,7 @@ try {
   const tap = (name) => button(name).tap();
   await p.getByLabel("Describe your task").fill(goal);
   await tap("Build my app");
+  await p.locator("[data-front] .match-card").tap();
   await button("Spring collection").waitFor({ timeout: 30000 });
   assert.equal(await p.getByLabel("Content", { exact: true }).inputValue(), "");
   const checkSize = async (width) => {

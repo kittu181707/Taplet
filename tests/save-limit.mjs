@@ -5,7 +5,10 @@ const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || "msedge",
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+  });
+  const page = await context.newPage();
   page.setDefaultTimeout(12000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -54,6 +57,7 @@ try {
   // Below the per-edit cap; six edits exceed the request cap only in bytes.
   const longEdit = "界".repeat(30_000);
   for (let i = 0; i < 6; i++) await editors.nth(i).fill(longEdit);
+  await page.getByLabel("Name this app").fill("Kept transcripts");
   await click("Save app");
   const dialog = page.getByRole("dialog", { name: "Save app", exact: true });
   const name = dialog.getByLabel("App name");
@@ -63,7 +67,7 @@ try {
     true,
     "Opening Save app should put keyboard focus in the app name",
   );
-  await name.fill("Kept transcripts");
+  assert.equal(await name.inputValue(), "Kept transcripts");
   await name.press("Enter");
   const error = await dialog.getByRole("alert").innerText();
   const size = error.match(/This save is (\d+) KB \(limit: 512 KB\)/);
@@ -80,7 +84,7 @@ try {
     assert.equal(await editors.nth(i).inputValue(), longEdit);
   await editors.nth(5).fill("Shorter final transcript.");
   await click("Save app");
-  await name.fill("Kept transcripts");
+  assert.equal(await name.inputValue(), "Kept transcripts");
   await name.press("Enter");
   await page
     .getByText("Saved · Kept transcripts · V1", { exact: true })
@@ -95,9 +99,45 @@ try {
   assert.equal(edited.length, 6);
   assert.equal(edited[0].text, longEdit);
   assert.equal(edited[5].text, "Shorter final transcript.");
+  await click("Minimize window");
+  await page
+    .locator(".workspace-actions .dock-label", { hasText: "Kept transcripts" })
+    .waitFor();
+  const tab = await context.newPage();
+  const tabCalls = [];
+  await tab.route("**/api/**", (route) => {
+    const { action } = route.request().postDataJSON();
+    tabCalls.push(action);
+    if (action === "list")
+      return route.fulfill({
+        json: [
+          {
+            appId: "fixture-app",
+            version: 1,
+            name: "Kept transcripts",
+            receipts: [],
+            savedAt: Date.now(),
+          },
+        ],
+      });
+    return route.abort();
+  });
+  await tab.goto(page.url());
+  await tab
+    .getByRole("button", { name: "Reopen Kept transcripts" })
+    .waitFor({ timeout: 6000 });
+  assert.deepEqual(tabCalls, ["list"]);
+  assert.ok(
+    !(await tab.evaluate(() =>
+      localStorage
+        .getItem("taplet-recent-versions-v1")
+        .includes("Kept transcripts"),
+    )),
+  );
+  await tab.close();
   assert.deepEqual(errors, []);
   console.log(
-    "Passed keyboard save, UTF-8 size validation, and a single successful retry.",
+    "Passed keyboard save, UTF-8 size validation, a single successful retry, and named cards in a new tab.",
   );
 } finally {
   await browser.close();

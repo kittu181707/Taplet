@@ -280,8 +280,11 @@ export function RecentWheel(
               {app ? (
                 <>
                   <TaskIcon app={app} />
-                  <span className={edge ? "edge-label" : "dock-label"}>
-                    {app.title}
+                  <span className="recent-caption">
+                    <small>{app.saved ? "Saved app" : "Recently used"}</small>
+                    <span className={edge ? "edge-label" : "dock-label"}>
+                      {app.title}
+                    </span>
                   </span>
                 </>
               ) : (

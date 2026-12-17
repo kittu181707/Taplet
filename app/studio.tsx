@@ -1307,15 +1307,17 @@ export function StudioForm({
           </div>
         )}
       </div>
-      <fieldset ref={formRef} disabled={uploading}>
-        <form.Provider value={bindings}>
-          <Renderer
-            response={studio.program}
-            library={inputs}
-            isStreaming={false}
-          />
-        </form.Provider>
-      </fieldset>
+      <div className="studio-scroll">
+        <fieldset ref={formRef} disabled={uploading}>
+          <form.Provider value={bindings}>
+            <Renderer
+              response={studio.program}
+              library={inputs}
+              isStreaming={false}
+            />
+          </form.Provider>
+        </fieldset>
+      </div>
       {totalBytes > 0 &&
         (uploading ? (
           <div className="uploading">

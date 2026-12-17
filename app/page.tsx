@@ -215,15 +215,7 @@ function Session({
     guide: typeof flow.guide;
     option?: import("@/lib/workspace").Guide["options"][number];
   }>();
-  const tool =
-    manual && manual.guide === flow.guide
-      ? manual.option
-      : !flow.guide?.tools?.choose &&
-          !flow.guide?.tools?.unverified &&
-          flow.guide?.tools?.options.length === 1 &&
-          flow.guide.tools.options[0].studio
-        ? flow.guide.tools.options[0]
-        : undefined;
+  const tool = manual?.guide === flow.guide ? manual?.option : undefined;
   const currentTitle = quote?.title || tool?.name || goal;
   const icon =
     quote?.icon ?? quote?.studio?.icon ?? result?.icon ?? tool?.studio?.icon;
@@ -242,7 +234,11 @@ function Session({
     if (removed) flow.setSavedApp(undefined);
   }, [removed, flow.setSavedApp]);
   const actualApp = Boolean(first?.result || first?.quote.studio || tool);
-  const dockTitle = saved?.name ?? first?.quote.title ?? tool?.name;
+  const [draft, setDraft] = useState<{ id: string; name: string }>();
+  const appName =
+    first && draft && draft.id === first.quote.id ? draft.name : "";
+  const dockTitle =
+    saved?.name ?? (appName.trim() || first?.quote.title) ?? tool?.name;
   const dockIcon =
     first?.quote.icon ??
     first?.quote.studio?.icon ??
@@ -371,7 +367,7 @@ function Session({
   const searching = busy === "plan" || busy === "next";
   useEffect(() => {
     // Fetch the controls while the catalog request is in flight.
-    if (searching) void import("./guided").catch(() => {});
+    if (searching) void import("./studio").catch(() => {});
   }, [searching]);
   const launching = !quote && !busy && !flow.guide;
   function showSaved() {
@@ -493,6 +489,10 @@ function Session({
       <main className={result ? "wide" : "home"} inert={opening}>
         {front && (
           <Library
+            appName={appName}
+            nameApp={(name) => {
+              if (first) setDraft({ id: first.quote.id, name });
+            }}
             flow={flow}
             panel={panel}
             setPanel={setPanel}
