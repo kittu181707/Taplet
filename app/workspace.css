@@ -735,3 +735,72 @@
   border-radius: 7px;
   font-size: 12px;
 }
+
+.view-settings {
+  grid-column: 1/-1;
+  min-width: 0;
+  text-align: left;
+  margin-top: 6px;
+}
+.view-settings summary {
+  display: inline-flex;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--muted);
+  align-items: center;
+  padding: 7px 4px;
+  cursor: pointer;
+}
+.view-settings summary::-webkit-details-marker {
+  display: none;
+}
+.view-settings[open] summary,
+.view-settings summary:hover {
+  color: var(--accent);
+}
+.view-settings > div {
+  display: grid;
+  gap: 10px;
+  border-radius: 14px;
+  background: var(--soft);
+  padding: 12px;
+}
+.view-settings > div > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.view-settings strong {
+  font-size: 13px;
+  min-width: 130px;
+  font-weight: 600;
+}
+.view-settings strong small {
+  color: var(--muted);
+  font-weight: 450;
+  margin-left: 6px;
+}
+.view-settings button {
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  padding: 7px 12px;
+  min-height: 35px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.view-settings button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: var(--focus);
+  opacity: 1;
+}
+@media (max-width: 600px) {
+  .view-settings strong {
+    width: 100%;
+  }
+}

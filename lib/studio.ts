@@ -7,6 +7,7 @@ export type Control = {
   optional: boolean;
   initial?: string;
   choices?: string[];
+  uniqueItems?: boolean;
   min?: number;
   max?: number;
   help?: string;
@@ -61,10 +62,30 @@ export function aspect(value: string) {
   if (!m || !+m[1] || !+m[2]) return;
   return +m[1] / +m[2];
 }
+function validOption(item: Control, value: string) {
+  if (!["string", "number", "integer", "boolean"].includes(item.kind))
+    return false;
+  try {
+    decodeControl(item, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
 export function controlName(f: Control) {
   if (f.file) return "Attachment";
   if (f.entries?.length) return "Group";
-  if (f.item) return "Collection";
+  if (f.item) {
+    const options = f.item.choices;
+    if (
+      options?.length &&
+      options.length <= 16 &&
+      options.every((o) => o && o.length <= 32 && validOption(f.item!, o)) &&
+      new Set(options).size === options.length
+    )
+      return "PickList";
+    return "Collection";
+  }
   if (
     f.choices?.length &&
     f.choices.length <= 12 &&
@@ -77,9 +98,10 @@ export function controlName(f: Control) {
   if (f.format === "date" || f.format === "time") return "Calendar";
   if (f.format === "color" || f.format === "hex-color") return "Swatches";
   if (
-    f.expanded ||
-    /prompt|text|script|content|description/i.test(f.key) ||
-    ((f.maxLength ?? 0) > 500 && f.format !== "uri")
+    (!f.format || f.format === "text") &&
+    (f.expanded ||
+      /prompt|text|script|content|description/i.test(f.key) ||
+      (f.maxLength ?? 0) > 500)
   )
     return "Composer";
   return "Entry";
@@ -127,9 +149,14 @@ export function composition(
   // Never invent a default or implicitly enable a paid option.
   if (editors.length === 1 && !side.length) {
     const useful = extra.filter((i) =>
-      ["Choices", "Frames", "Quantity", "Swatches", "Calendar"].includes(
-        controlName(fields[i]),
-      ),
+      [
+        "Choices",
+        "Frames",
+        "Quantity",
+        "Swatches",
+        "Calendar",
+        "PickList",
+      ].includes(controlName(fields[i])),
     );
     const frame = useful.find((i) => controlName(fields[i]) === "Frames");
     if (frame !== undefined) side.push(frame);

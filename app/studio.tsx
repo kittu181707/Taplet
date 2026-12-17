@@ -61,6 +61,7 @@ import {
   type Studio,
 } from "@/lib/studio";
 import type { ToolInput, Quote, Result } from "@/lib/workspace";
+import { numericStops, requestOptions } from "@/lib/input-options";
 import { AudioDeck, Picture } from "./media";
 import { stageFile, uploadLimit } from "@/lib/upload";
 import { post } from "./use-flow";
@@ -68,6 +69,8 @@ import { post } from "./use-flow";
 type FileItem = { file: File; src: string };
 type Binding = {
   field: Control;
+  suggestions?: string[];
+  issue?: string;
   value: string;
   set: (s: string) => void;
   files?: FileItem[];
@@ -129,11 +132,16 @@ function Field({
   field,
   children,
   descriptionId,
+  after,
 }: {
+  after?: ReactNode;
   field: Control;
   children: ReactNode;
   descriptionId?: string;
 }) {
+  const bindings = useContext(form);
+  const index = bindings.findIndex((b) => b.field === field);
+  const issue = bindings[index]?.issue;
   const baseId = useId();
   const labelId = baseId + "-label";
   const helpId = descriptionId ?? baseId + "-help";
@@ -143,6 +151,7 @@ function Field({
     <div
       className="studio-field"
       data-control={controlName(field)}
+      data-field-index={index >= 0 ? index : undefined}
       role={!isEntry && field.help ? "group" : undefined}
       aria-labelledby={!isEntry && field.help ? labelId : undefined}
       aria-describedby={!isEntry && field.help ? helpId : undefined}
@@ -154,6 +163,12 @@ function Field({
         </strong>
         {children}
       </FieldBody>
+      {issue && (
+        <small className="field-issue" role="alert">
+          {issue}
+        </small>
+      )}
+      {after}
       {field.help && (
         <small id={helpId} className="field-help">
           {field.help}
@@ -192,6 +207,7 @@ function FileControl({
   value,
   set,
   files,
+  suggestions,
   attach,
   measure,
 }: Binding) {
@@ -221,7 +237,22 @@ function FileControl({
     attach([...(files ?? []).map((x) => x.file), ...Array.from(list)]);
   }
   return (
-    <Field field={f}>
+    <Field
+      field={f}
+      after={
+        !files?.length &&
+        !value && (
+          <RequestChips
+            field={f}
+            options={suggestions}
+            choose={(link) => {
+              toggle(true);
+              set(link);
+            }}
+          />
+        )
+      }
+    >
       <div className="file-box" data-kind={f.file} data-over={over}>
         <input
           hidden
@@ -372,11 +403,92 @@ function FrameControl({ field: f, value, set }: Binding) {
     </Field>
   );
 }
+function ChoiceLabel({ option }: { option: string }) {
+  return /^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(option) ? (
+    <>
+      <i
+        aria-hidden
+        className="option-color"
+        style={{ backgroundColor: option }}
+      />
+      {option}
+    </>
+  ) : (
+    caption(option)
+  );
+}
+
+function PickList({ field: f, value, set }: Binding) {
+  const item = f.item!;
+  const picked: unknown[] = value ? JSON.parse(value) : [];
+  const full = picked.length >= (f.maxItems ?? Infinity);
+  function update(next: unknown[]) {
+    set(next.length ? JSON.stringify(next) : "");
+  }
+  const remove = (index: number) =>
+    update(picked.filter((_, i) => i !== index));
+  return (
+    <Field field={f}>
+      <div
+        className="studio-pills option-set"
+        role="group"
+        aria-label={caption(f.key)}
+      >
+        {item.choices!.map((option) => {
+          const index = picked.findIndex((v) => String(v) === option);
+          const selected = !!f.uniqueItems && index >= 0;
+          return (
+            <button
+              type="button"
+              key={option}
+              aria-pressed={f.uniqueItems ? selected : undefined}
+              disabled={full && !selected}
+              onClick={() =>
+                selected
+                  ? remove(index)
+                  : update([...picked, decodeControl(item, option)])
+              }
+            >
+              {selected ? (
+                <Check size={14} />
+              ) : (
+                !f.uniqueItems && <Plus size={14} />
+              )}
+              <ChoiceLabel option={option} />
+            </button>
+          );
+        })}
+      </div>
+      {!f.uniqueItems && !!picked.length && (
+        <div className="picked-order">
+          {picked.map((v, i) => (
+            <button
+              type="button"
+              key={i}
+              aria-label={"Remove " + String(v) + " at position " + (i + 1)}
+              onClick={() => remove(i)}
+            >
+              <small>{i + 1}</small> {String(v)} <X size={13} />
+            </button>
+          ))}
+        </div>
+      )}
+      <small>
+        {picked.length}
+        {f.maxItems != null ? " / " + f.maxItems : ""} selected
+        {f.minItems && picked.length < f.minItems
+          ? " · minimum " + f.minItems
+          : ""}
+      </small>
+    </Field>
+  );
+}
+
 function ChoicesControl({ field: f, value, set }: Binding) {
   const options = f.choices ?? ["true", "false"];
   return (
     <Field field={f}>
-      {options.length <= 5 && options.every((o) => o.length <= 22) ? (
+      {options.length <= 8 && options.every((o) => o.length <= 22) ? (
         <div className="studio-pills" role="group" aria-label={caption(f.key)}>
           {options.map((o) => (
             <button
@@ -386,11 +498,15 @@ function ChoicesControl({ field: f, value, set }: Binding) {
               onClick={() => set(f.optional && value === o ? "" : o)}
             >
               {value === o && <Check size={13} />}
-              {f.kind === "boolean"
-                ? o === "true"
-                  ? "On"
-                  : "Off"
-                : caption(o)}
+              {f.kind === "boolean" ? (
+                o === "true" ? (
+                  "On"
+                ) : (
+                  "Off"
+                )
+              ) : (
+                <ChoiceLabel option={o} />
+              )}
             </button>
           ))}
         </div>
@@ -416,6 +532,7 @@ function QuantityControl({ field: f, value, set }: Binding) {
   const min = f.min === undefined ? undefined : f.min / scale,
     max = f.max === undefined ? undefined : f.max / scale;
   const step = f.step ? f.step / scale : f.kind === "integer" ? 1 : undefined;
+  const stops = numericStops(f);
   const range = min !== undefined && max !== undefined && min < max;
   const attrs = {
     min,
@@ -449,7 +566,30 @@ function QuantityControl({ field: f, value, set }: Binding) {
             : undefined
         }
       >
-        {range ? (
+        {stops.length > 1 ? (
+          <div
+            className="studio-pills option-set"
+            role="group"
+            aria-label={"Set " + inputLabel(f)}
+          >
+            {stops.map((stop) => (
+              <button
+                key={stop}
+                type="button"
+                aria-pressed={value !== "" && Number(value) === Number(stop)}
+                onClick={() =>
+                  set(
+                    f.optional && value !== "" && Number(value) === Number(stop)
+                      ? ""
+                      : stop,
+                  )
+                }
+              >
+                {stop}
+              </button>
+            ))}
+          </div>
+        ) : range ? (
           <input
             type="range"
             aria-label={"Adjust " + caption(f.key)}
@@ -494,7 +634,38 @@ function QuantityControl({ field: f, value, set }: Binding) {
     </Field>
   );
 }
-function EntryControl({ field: f, value, set }: Binding) {
+function RequestChips({
+  field,
+  options,
+  choose,
+}: {
+  field: Control;
+  options?: string[];
+  choose: (value: string) => void;
+}) {
+  if (!options?.length) return null;
+  return (
+    <div
+      className="reuse"
+      role="group"
+      aria-label={"Reuse request for " + inputLabel(field)}
+    >
+      <small>From your request</small>
+      {options.map((option) => (
+        <button
+          type="button"
+          key={option}
+          title={option}
+          onClick={() => choose(option)}
+        >
+          <Plus size={14} />
+          <span>{option}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+function EntryControl({ field: f, value, set, suggestions }: Binding) {
   const helpId = useId();
   const long =
     controlName(f) === "Composer" || ["object", "array"].includes(f.kind);
@@ -515,7 +686,13 @@ function EntryControl({ field: f, value, set }: Binding) {
     maxLength: f.maxLength,
   };
   return (
-    <Field field={f} descriptionId={helpId}>
+    <Field
+      field={f}
+      descriptionId={helpId}
+      after={
+        !value && <RequestChips field={f} options={suggestions} choose={set} />
+      }
+    >
       {long ? (
         <div className="writing">
           <textarea rows={4} {...attrs} />
@@ -590,6 +767,7 @@ function Structured(binding: Binding) {
               {React.createElement(render, {
                 ...binding,
                 field: child,
+                suggestions: undefined,
                 value: encodeControl(child, data[key]),
                 set: update,
               })}
@@ -642,6 +820,7 @@ const widgets: Record<string, React.ComponentType<Binding>> = {
   Swatches: EntryControl,
   Group: Structured,
   Collection: Structured,
+  PickList,
 };
 const controls = Object.entries(widgets).map(([name, Widget]) =>
   defineComponent({
@@ -716,14 +895,17 @@ const inputs = createLibrary({
 });
 export function StudioForm({
   studio,
+  request = "",
   input = {},
   onReview,
 }: {
   studio: Studio;
+  request?: string;
   input?: ToolInput;
   onReview: (data: ToolInput) => void;
 }) {
   const fields = studio.fields;
+  const formRef = useRef<HTMLFieldSetElement>(null);
   const [values, change] = useState(() =>
     fields.map((f) => {
       const v = input[f.section]?.[f.key];
@@ -755,7 +937,12 @@ export function StudioForm({
   const [files, update] = useState<Record<number, FileItem[]>>({});
   const previews = useRef(new Set<string>());
   const invalidDuration = useRef(new Set<number>());
-  const [error, fail] = useState("");
+  const [error, setError] = useState("");
+  const [invalidField, setInvalidField] = useState<number>();
+  function fail(message: string, index?: number) {
+    setError(message);
+    setInvalidField(index);
+  }
   const [uploading, start] = useState(false);
   const [progress, setProgress] = useState(0);
   const transfer = useRef<AbortController | undefined>(undefined);
@@ -769,11 +956,20 @@ export function StudioForm({
       for (const u of set) URL.revokeObjectURL(u);
     };
   }, []);
+  const hints = React.useMemo(() => {
+    const { hero } = composition(fields, studio.layout, studio.lead);
+    return fields.map((f, i) => requestOptions(f, request, hero.includes(i)));
+  }, [fields, request, studio.layout, studio.lead]);
   const bindings = fields.map((field, i) => ({
     field,
     value: values[i],
+    suggestions: hints[i],
+    issue: i === invalidField ? error : undefined,
     files: files[i],
-    set: (s: string) => change((prev) => prev.map((v, k) => (k === i ? s : v))),
+    set: (s: string) => {
+      fail("");
+      change((prev) => prev.map((v, k) => (k === i ? s : v)));
+    },
     attach: (selected: File[]) => {
       fail("");
       const limit = Math.min(uploadLimit, field.maxBytes ?? uploadLimit);
@@ -874,6 +1070,7 @@ export function StudioForm({
       return;
     }
     fail("");
+    let invalid: number | undefined;
     const controller = new AbortController();
     transfer.current = controller;
     setProgress(0);
@@ -881,6 +1078,7 @@ export function StudioForm({
     try {
       const data: ToolInput = {};
       for (const [i, f] of fields.entries()) {
+        invalid = i;
         const text = values[i].trim();
         if (files[i]) {
           if (files[i].length < (f.minItems ?? 1))
@@ -889,11 +1087,17 @@ export function StudioForm({
         }
         if (!text) {
           if (f.optional) continue;
-          throw Error("Add " + caption(f.key) + ".");
+          throw Error("Add " + inputLabel(f) + ".");
         }
         let value;
         try {
           value = decodeControl(f, text);
+          if (
+            typeof value === "string" &&
+            (value.length < (f.minLength ?? 0) ||
+              value.length > (f.maxLength ?? Infinity))
+          )
+            throw Error();
           if (
             Array.isArray(value) &&
             (value.includes(null) ||
@@ -914,6 +1118,7 @@ export function StudioForm({
             ? durationInput(f, value)
             : value;
       }
+      invalid = undefined;
       let sent = 0;
       for (const [i, f] of fields.entries()) {
         if (!files[i]) continue;
@@ -943,7 +1148,26 @@ export function StudioForm({
       if (!controller.signal.aborted)
         fail(
           e instanceof Error ? e.message : "Check the fields and try again.",
+          invalid,
         );
+      if (invalid !== undefined && !controller.signal.aborted) {
+        const field = formRef.current?.querySelector<HTMLElement>(
+          '[data-field-index="' + invalid + '"]',
+        );
+        if (field) {
+          const details = field.closest("details");
+          if (details) details.open = true;
+          requestAnimationFrame(() => {
+            if (!field.isConnected) return;
+            field.scrollIntoView({ block: "center" });
+            field
+              .querySelector<HTMLElement>(
+                "textarea, input:not([hidden]), select, button:not(:disabled)",
+              )
+              ?.focus({ preventScroll: true });
+          });
+        }
+      }
     } finally {
       transfer.current = undefined;
       start(false);
@@ -958,7 +1182,7 @@ export function StudioForm({
       : "controls");
   return (
     <div className="studio studio-inputs" data-surface={inputTone}>
-      <fieldset disabled={uploading}>
+      <fieldset ref={formRef} disabled={uploading}>
         <form.Provider value={bindings}>
           <Renderer
             response={studio.program}
@@ -982,7 +1206,7 @@ export function StudioForm({
             to send it to {studio.provider}.
           </small>
         ))}
-      {error && <p role="alert">{error}</p>}
+      {error && invalidField === undefined && <p role="alert">{error}</p>}
       <button
         type="button"
         className="primary"

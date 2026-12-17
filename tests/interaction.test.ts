@@ -1,0 +1,155 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { controls } from "../server/controls";
+import { surface, type Control } from "../lib/studio";
+import { numericStops, requestOptions } from "../lib/input-options";
+import { profile, validateView, relevantFields } from "../lib/layout";
+import { changeMode, displayOptions, localView } from "../lib/view-options";
+import { compose } from "../server/views";
+
+const entry: Control = {
+  section: "body",
+  kind: "string",
+  key: "source",
+  optional: false,
+};
+test("request shortcuts are verbatim, bounded and typed without filling inputs", () => {
+  const text =
+    "Create “Hi” in #00efAA for 2028-02-29, not 2027-02-29. https://site.example/a.png";
+  assert.deepEqual(requestOptions(entry, text, true), ["Hi"]);
+  assert.deepEqual(requestOptions({ ...entry, key: "prompt" }, text, true), [
+    "Hi",
+    text,
+  ]);
+  assert.deepEqual(requestOptions({ ...entry, format: "color" }, text, true), [
+    "#00efAA",
+  ]);
+  assert.deepEqual(requestOptions({ ...entry, format: "date" }, text, true), [
+    "2028-02-29",
+  ]);
+  assert.deepEqual(requestOptions({ ...entry, file: "image" }, text, true), [
+    "https://site.example/a.png",
+  ]);
+  assert.deepEqual(
+    requestOptions(
+      { ...entry, format: "uri" },
+      "https://a:b@site.example/",
+      true,
+    ),
+    [],
+  );
+  assert.deepEqual(requestOptions({ ...entry, maxLength: 1 }, text, true), []);
+  assert.deepEqual(
+    requestOptions({ ...entry, optional: true }, text, false),
+    [],
+  );
+  assert.deepEqual(
+    requestOptions({ ...entry, choices: ["Other"] }, text, true),
+    [],
+  );
+  assert.equal(entry.initial, undefined);
+});
+test("compact numeric buttons respect bounds and provider multiples", () => {
+  const f: Control = { ...entry, kind: "integer", min: 3, max: 12, step: 2 };
+  assert.deepEqual(numericStops(f), ["4", "6", "8", "10", "12"]);
+  assert.deepEqual(
+    numericStops({ ...f, kind: "number", min: 0.1, max: 0.4, step: 0.1 }),
+    ["0.1", "0.2", "0.3", "0.4"],
+  );
+  assert.deepEqual(numericStops({ ...f, max: 99 }), []);
+  assert.deepEqual(numericStops({ ...f, step: undefined, min: 0, max: 3 }), [
+    "0",
+    "1",
+    "2",
+    "3",
+  ]);
+});
+test("inspected list contracts generate inert choice controls only for bounded primitive sets", () => {
+  const fields = controls({
+    input: {
+      body: {
+        properties: {
+          v: {
+            type: "array",
+            uniqueItems: true,
+            minItems: 1,
+            maxItems: 2,
+            items: { type: "integer", enum: [1, 3, 5] },
+          },
+          t: {
+            type: "array",
+            items: { type: "string", enum: ['") Run("', "red"] },
+          },
+          o: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { title: { type: "string" } },
+            },
+          },
+          u: {
+            type: "array",
+            items: {
+              type: "string",
+              enum: Array.from({ length: 26 }, (_, i) => String(i)),
+            },
+          },
+        },
+      },
+    },
+  });
+  assert.equal(fields[0].uniqueItems, true);
+  assert.deepEqual(fields[0].item?.choices, ["1", "3", "5"]);
+  assert.equal(
+    surface(fields),
+    'root = Controls([PickList("0"), PickList("1"), Collection("2"), Collection("3")])',
+  );
+});
+const p = profile(
+  [1, 2, 3].map((i) => ({
+    id: String(i),
+    title: "Item " + i,
+    byline: "",
+    seconds: i * 60,
+    fields: {
+      output: i * 3,
+      district: i === 1 ? "a" : "b",
+      windSpeed: 7 - i,
+      observed: "2026-11-0" + i,
+    },
+  })),
+);
+const id = (label: string) => p.fields.find((f) => f.label === label)!.id;
+test("on inference failure the requested fields outrank source ordering without task routing", async () => {
+  const query = "Review WIND speed, output and district";
+  const ids = [id("wind Speed"), id("output"), id("district")];
+  assert.deepEqual(relevantFields(p, query), ids);
+  const view = await compose(query, p, null, async (_prompt, data) => {
+    assert.deepEqual(
+      (data as { mentionedFields: string[] }).mentionedFields,
+      ids,
+    );
+    throw Error("offline");
+  });
+  const options = displayOptions(view.program);
+  assert.equal(options.ranking, ids[0]);
+  assert.equal(options.facet, ids[2]);
+  assert.deepEqual(options.columns.slice(0, 3), ids);
+  assert.equal(validateView(view.program, p, null).program, view.program);
+});
+test("local mode changes retain compatible measures, facets and time budgets, rejecting invalid bindings", () => {
+  const display = displayOptions(
+    'root = Workspace([Filters(), Facet("f3"), TimeBudget("f1"), Compare("f4,f2"), Shortlist()])',
+  );
+  const chart = changeMode(p, display, "Bars");
+  assert.equal(chart.chart, id("wind Speed"));
+  const view = localView(p, chart, 12);
+  assert.equal(view.minutes, 12);
+  assert.deepEqual(displayOptions(view.program), chart);
+  assert.equal(changeMode(p, chart, "Timeline").columns[0], id("observed"));
+  assert.throws(() => localView(p, { ...chart, chart: id("district") }, 12));
+  assert.throws(() =>
+    localView(p, { ...display, columns: ['f2"), Run("f2'] }, 12),
+  );
+  assert.throws(() => localView(p, { ...display, time: undefined }, 12));
+});

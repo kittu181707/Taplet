@@ -7,6 +7,7 @@ import {
   durationBudget,
   fallback,
   instructions,
+  relevantFields,
   profile,
   validateView,
   type Profile,
@@ -30,7 +31,7 @@ Return {"program":"root = Workspace([...])","minutes":null}. Inside the array us
 Start with Filters(), then useful optional controls, then exactly ONE primary view from Results, Compare, Timeline, Editor. Finish with Shortlist(). Never repeat controls.
 Prefer one-click controls over instructions. If the goal involves choosing or ranking, include QuickPicks bound to the most decision-relevant eligible field. It replaces the shortlist with up to three matches from the visible rows. Prefer a meaningful measure or date. Use only controls that advance the task, avoid redundant rankings and keep the primary view compact.
 Use Compare with the requested columns for comparing alternatives. For visual rankings add Bars on the most relevant measure before the primary view. Use Facet for meaningful grouping. Favor Timeline when chronology matters. Use Editor when the person needs to correct or rename items. For reading or choosing, Results with up to three informative fields is best. Titles are always visible. Avoid identifiers, links and duplicate fields. When an explicit total duration is specified and TimeBudget is available, you MUST include TimeBudget with the eligible seconds field before the main view and set minutes to the requested total. Otherwise leave it out. Do not invent a limit.
-The current request takes priority over the previous view. Reuse only the controls still useful for this decision.`;
+Use mentionedFields as hints, in request order, only when eligible. If the user cares about a specific measure, keep that measure consistent across the primary view, chart and quick picks. Avoid showing the same ranked data twice. A single item usually needs only Results with its most useful details. The current request takes priority over the previous view. Reuse only the controls still useful for this decision.`;
 
 type Infer = typeof model;
 export async function compose(
@@ -48,6 +49,7 @@ export async function compose(
     requiredMinutes,
     previous,
     records: p.count,
+    mentionedFields: relevantFields(p, goal),
     fields: p.fields.map(({ id, label, kind, coverage, distinct }) => ({
       id,
       label,
@@ -86,7 +88,7 @@ export async function compose(
       else break;
     }
   }
-  return fallback(p, requiredMinutes);
+  return fallback(p, requiredMinutes, goal);
 }
 
 // Scoped to presentation only. No user rows, provider tokens or run inputs

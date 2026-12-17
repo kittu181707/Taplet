@@ -23,6 +23,7 @@ const field = z.object({
   minLength: z.number().optional(),
   maxItems: z.number().optional(),
   minItems: z.number().optional(),
+  uniqueItems: z.boolean().optional(),
   enum: z.array(primitive).optional(),
   default: z.unknown().optional(),
   const: primitive.optional(),
@@ -124,6 +125,7 @@ function control(
     c.maxBytes = f.maxFileSizeBytes ?? f.maxSizeBytes ?? item?.maxSizeBytes;
     c.maxDuration = f.maxDurationSeconds ?? item?.maxDurationSeconds;
   } else if (f.type === "array" && item) {
+    if (f.uniqueItems) c.uniqueItems = true;
     c.item = control(section, "item", f.items, false, depth + 1);
     if (!c.item) return;
   } else if (f.type === "object" && f.properties) {

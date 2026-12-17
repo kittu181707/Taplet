@@ -234,6 +234,7 @@ export function GuidedSearch({
         <StudioForm
           key={key}
           studio={active.studio}
+          request={task.direct ? query : (task.task ?? flow.goal)}
           onReview={(input) =>
             flow.guided({
               query: active.query ?? query,
@@ -267,6 +268,7 @@ export function GuidedSearch({
             )}
             <Inputs
               quote={{ parameters: active.parameters, input: {} }}
+              request={task.direct ? query : (task.task ?? flow.goal)}
               refs={guide?.fields}
               onReview={(input) =>
                 flow.guided({ query: active.query ?? query, key, input })

@@ -8,8 +8,8 @@ A job that takes five minutes can come with a monthly subscription. Taplet lets 
 
 1. Type or dictate a task, choose **Browse tools**, or use **Find by format** to pick an input and output. Select **Free tools only** to exclude paid tools from any search.
 2. Pick a matching tool if there are alternatives. Check the provider and rate. The form comes from its live input schema.
-3. Add your inputs and review the quote. Each operation needs approval. The demo pays from a shared Monid wallet. A metered tool may need a higher authorization than the estimated usage. The receipt shows the reported charge.
-4. Work directly with the result. Edit text, compare media, or filter, rank and export records. Open **Use this … in another tool** to continue with a compatible input.
+3. Tap a suggestion to reuse text, a date, a color or a link from your request. Available controls follow the selected tool’s schema. Review the quote. Each operation needs approval. The demo pays from a shared Monid wallet. A metered tool may need a higher authorization than the estimated usage. The receipt shows the reported charge.
+4. Work directly with the result. Edit text, compare media, or filter, rank and export records. For records, **Customize view** lets you choose fields, a category filter and quick picks from the returned data without a new request. Open **Use this … in another tool** to continue with a compatible input.
 5. Minimize or save the app. **Recent apps** shows your five most recent apps, with filters for open and saved apps. The same apps appear in the switcher while you work. Use **Open windows** for older live windows. Saved shortcuts survive a refresh in the same tab. Use **Saved apps** to reopen saved versions in this browser. **Run again** lets you change inputs and review a new quote.
 
 For a quick walkthrough, ask for narration from a paragraph. Compare the voices and rates available, generate a short clip, then use the audio in a transcription tool. For a different experience, ask to compare US Census indicator codes about commuting. Available tools, prices and results depend on the live catalog.
@@ -56,7 +56,7 @@ npm.cmd run build
 The default tests use synthetic contracts. With a local server running, run the browser checks in Microsoft Edge or set `BROWSER_CHANNEL` to `chrome`. Set `PORT` if the app uses a port other than 3000.
 
 ```powershell
-foreach ($suite in 'studio','handoff','desktop','workspace','interface','flow','dictation','launcher','recent-dock') {
+foreach ($suite in 'studio','tap','handoff','desktop','workspace','interface','flow','dictation','launcher','recent-dock') {
   node "tests/$suite.mjs"
   if ($LASTEXITCODE -ne 0) { throw "Failed $suite" }
 }

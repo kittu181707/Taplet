@@ -189,28 +189,65 @@ export function instructions(p: Profile) {
   });
 }
 
-export function fallback(p: Profile, minutes: number | null = null): View {
+// Match labels as whole phrases. No task vocabulary, provider names or row
+// values are needed when inference is unavailable.
+export function relevantFields(p: Profile, goal: string) {
+  const normalize = (v: string) =>
+    " " +
+    v
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim() +
+    " ";
+  const query = normalize(goal);
+  return p.fields
+    .flatMap((f) => {
+      const label = normalize(f.label);
+      const index = label.length > 2 ? query.indexOf(label) : -1;
+      return index < 0 ? [] : [{ id: f.id, index, length: label.length }];
+    })
+    .sort((a, b) => a.index - b.index || b.length - a.length)
+    .map((f) => f.id);
+}
+export function fallback(
+  p: Profile,
+  minutes: number | null = null,
+  goal = "",
+): View {
   const available = rules(p);
   const timed = minutes && available.TimeBudget.keys[0];
-  const cols = p.fields
-    .filter((f) => available.Compare.keys.includes(f.id) && f.kind === "number")
-    .sort((a, b) => b.coverage - a.coverage)
+  const mentioned = relevantFields(p, goal);
+  const score = (f: Field) =>
+    mentioned.includes(f.id) ? mentioned.length - mentioned.indexOf(f.id) : 0;
+  const fields = [...p.fields].sort(
+    (a, b) => score(b) - score(a) || b.coverage - a.coverage,
+  );
+  const details = fields.filter(
+    (f) =>
+      available.Results.keys.includes(f.id) &&
+      f.key !== "seconds" &&
+      f.key !== "byline",
+  );
+  const cols = fields
+    .filter(
+      (f) =>
+        available.Compare.keys.includes(f.id) &&
+        (score(f) > 0 || (f.kind === "number" && f.canRank)),
+    )
     .slice(0, 4)
     .map((f) => f.id);
-  const date = available.Timeline.keys[0];
-  const facet = available.Facet.keys[0];
-  const rank = p.fields
-    .filter((f) => f.canRank)
-    .sort((a, b) => b.coverage - a.coverage)[0]?.id;
-  const details = available.Results.keys.slice(0, 2);
+  const date = fields.find((f) => available.Timeline.keys.includes(f.id));
+  const facet = fields.find((f) => f.canGroup)?.id;
+  const rank = fields.find((f) => f.canRank)?.id;
+  const detailIds = details.slice(0, 3).map((f) => f.id);
   const view = timed
     ? "Results()"
-    : cols.length >= 2
-      ? 'Compare("' + cols.join(",") + '")'
-      : date
-        ? 'Timeline("' + date + '")'
-        : details.length
-          ? 'Results("' + details.join(",") + '")'
+    : date && (cols.length < 2 || (score(date) > 0 && cols[0] === date.id))
+      ? 'Timeline("' + date.id + '")'
+      : cols.length >= 2
+        ? 'Compare("' + cols.join(",") + '")'
+        : detailIds.length
+          ? 'Results("' + detailIds.join(",") + '")'
           : "Results()";
   return {
     program:

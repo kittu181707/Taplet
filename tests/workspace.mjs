@@ -54,9 +54,13 @@ await page.route("**/api/workspace", (route) => {
   return route.fulfill({ json: action === "plan" ? quote : view });
 });
 try {
-  await page.goto("http://127.0.0.1:" + Number(process.env.PORT || 3000), {
-    timeout: 90000,
-  });
+  await page.goto(
+    process.env.LIVE_URL ||
+      "http://127.0.0.1:" + Number(process.env.PORT || 3000),
+    {
+      timeout: 90000,
+    },
+  );
   await page.locator("textarea").fill("test");
   await page.locator("form .primary").click();
   await page.locator(".quote .primary").click();
@@ -86,11 +90,59 @@ try {
   await page.locator(".timeline").waitFor();
   await mobile();
   await mode("Chart");
+  await page.getByLabel("Chart measure").selectOption("f2");
   await page.locator(".bar").first().click();
   await mobile();
   assert.equal(await page.locator(".queued").count(), 2);
   await mode("Compare");
   await page.locator("table").waitFor();
+  await page.locator(".view-settings summary").click();
+  const settings = page.locator(".view-settings");
+  const columns = settings.getByRole("group", { name: "Columns" });
+  assert.equal(
+    await page
+      .locator("th button")
+      .first()
+      .innerText()
+      .then((s) => s.trim().toLowerCase()),
+    "views",
+  );
+  const region = columns.getByRole("button", { name: "region", exact: true });
+  await region.click();
+  assert.equal(await page.locator('td[data-label="region"]').count(), 0);
+  await region.click();
+  assert.equal(await page.locator('td[data-label="region"]').count(), 3);
+  const category = settings
+    .getByRole("group", { name: "Filter by" })
+    .getByRole("button", { name: "region" });
+  await category.click();
+  assert.equal(await page.locator(".facets").count(), 0);
+  await category.click();
+  await settings.getByRole("button", { name: "Quick picks" }).click();
+  assert.equal(await page.locator(".quick-picks").count(), 0);
+  await settings.getByRole("button", { name: "Quick picks" }).click();
+  await page.getByRole("button", { name: "South", exact: true }).click();
+  await region.click();
+  assert.equal(await page.locator("tbody tr").count(), 2);
+  await region.click();
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  assert.equal(await page.locator(".queued").count(), 2);
+  assert.equal(
+    await page.getByLabel("Time budget in minutes").inputValue(),
+    "10",
+  );
+  assert.deepEqual(requests, ["plan", "approve"]);
+  await mobile();
+  if (process.env.CAPTURE_DIR) {
+    await page.setViewportSize({ width: 1320, height: 960 });
+    await page.waitForTimeout(650);
+    await page.screenshot({
+      path: process.env.CAPTURE_DIR + "/result-controls.png",
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+  await page.locator(".view-settings summary").click();
   const comparison = page.locator(".comparison .scroll");
   assert.ok(
     await comparison.evaluate((node) => node.scrollWidth <= node.clientWidth),

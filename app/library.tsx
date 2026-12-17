@@ -163,6 +163,7 @@ function fields(input: ToolInput) {
   );
 }
 type InputProps = {
+  request?: string;
   quote: Pick<Quote, "input" | "parameters">;
   onReview: (data: ToolInput) => void;
   refs?: Guide["fields"];
@@ -195,6 +196,7 @@ export function Inputs(props: InputProps) {
             rate: "",
           }}
           input={quote.input}
+          request={props.request}
           onReview={onReview}
         />
       </div>

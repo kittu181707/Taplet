@@ -21,6 +21,7 @@ import { z } from "zod";
 import {
   List,
   Sparkles,
+  SlidersHorizontal,
   ArrowRight,
   Columns3,
   ChartNoAxesColumn,
@@ -55,12 +56,19 @@ import {
   type Field,
   type View,
 } from "@/lib/layout";
+import {
+  changeMode,
+  displayOptions,
+  eligibleColumns,
+  localView,
+  type Display,
+} from "@/lib/view-options";
 const duration = (s: number) =>
   [Math.floor(s / 3600) || null, Math.floor(s / 60) % 60, Math.floor(s % 60)]
     .filter((x) => x !== null)
     .map((n, i) => (i === 0 ? String(n) : String(n).padStart(2, "0")))
     .join(":");
-function useDeskState(result: Result) {
+function useDeskState(result: Result, onView: (view: View) => void) {
   const shortlistId = useId();
   const filterInput = useRef<HTMLInputElement>(null);
   const [limit, setLimit] = useState(result.minutes);
@@ -139,7 +147,8 @@ function useDeskState(result: Result) {
     if (!facet || !program.includes('Facet("' + facet.id + '")')) setGroup("");
     setMessage("");
     setLimit(minutes);
-    setSort("");
+    if (displayOptions(result.program).main !== displayOptions(program).main)
+      setSort("");
     if (minutes !== null && minutes !== limit) pick(fit(selected, minutes));
   }
   function move(i: number, j: number) {
@@ -242,6 +251,11 @@ function useDeskState(result: Result) {
     undo,
     canUndo: history.length > 0,
     changeView,
+    setMetric(key: "ranking" | "chart", id: string) {
+      onView(
+        localView(p, { ...displayOptions(result.program), [key]: id }, limit),
+      );
+    },
     maxLimit: Math.max(120, result.minutes ?? 0),
     profile: p,
   };
@@ -402,8 +416,8 @@ const QuickPicks = defineComponent({
   component: function QuickPicks({ props }) {
     const { columns, visible, quickPick, undoPick, selected, limit, profile } =
       useDesk();
-    const [metric, setMetric] = useState(props.fields);
-    const field = columns(metric)[0];
+    const { setMetric } = useDesk();
+    const field = columns(props.fields)[0];
     if (!field?.canRank) return null;
     const ranked = visible.flatMap((row) => {
       const raw = value(row, field.key);
@@ -424,7 +438,7 @@ const QuickPicks = defineComponent({
           <select
             aria-label="Shortlist measure"
             value={field.id}
-            onChange={(e) => setMetric(e.target.value)}
+            onChange={(e) => setMetric("ranking", e.target.value)}
           >
             {profile.fields
               .filter((f) => f.canRank)
@@ -685,8 +699,8 @@ const Bars = defineComponent({
   props: binding(),
   component: function Bars({ props }) {
     const { visible, columns, fields, toggle, selected, limit } = useDesk();
-    const [metric, setMetric] = useState(props.fields);
-    const f = columns(metric)[0];
+    const { setMetric } = useDesk();
+    const f = columns(props.fields)[0];
     if (!f) return null;
     const ranked = visible
       .flatMap((r) => {
@@ -704,7 +718,7 @@ const Bars = defineComponent({
           <select
             aria-label="Chart measure"
             value={f.id}
-            onChange={(e) => setMetric(e.target.value)}
+            onChange={(e) => setMetric("chart", e.target.value)}
           >
             {fields
               .filter((col) => col.canChart)
@@ -980,6 +994,124 @@ const library = createLibrary({
   root: "Workspace",
 });
 
+function ViewSettings({
+  display,
+  apply,
+  disabled,
+}: {
+  display: Display;
+  apply: (next: Display) => void;
+  disabled: boolean;
+}) {
+  const { profile: p } = useDesk();
+  const { main, facet, ranking } = display;
+  const limits = rules(p);
+  const options = eligibleColumns(p, main);
+  const selected = display.columns.filter((id) =>
+    options.some((f) => f.id === id),
+  );
+  const { min, max } = limits[main];
+  const groups = p.fields.filter((f) => f.canGroup);
+  const measures = limits.QuickPicks.keys;
+  const title = {
+    Results: "Details",
+    Compare: "Columns",
+    Editor: "Editable fields",
+    Timeline: "Time axis",
+  }[main];
+  if (options.length <= min && !groups.length && !measures.length) return null;
+  return (
+    <details className="view-settings">
+      <summary>
+        <SlidersHorizontal size={15} />
+        Customize view
+      </summary>
+      <div>
+        {options.length > min && (
+          <div role="group" aria-label={title}>
+            <strong>
+              {title}{" "}
+              {max > 1 && (
+                <small>
+                  {selected.length} / {max}
+                </small>
+              )}
+            </strong>
+            {options.map((f) => {
+              const chosen = selected.includes(f.id);
+              const locked = chosen
+                ? selected.length <= min
+                : max > 1 && selected.length >= max;
+              return (
+                <button
+                  type="button"
+                  key={f.id}
+                  aria-pressed={chosen}
+                  disabled={disabled || locked}
+                  onClick={() => {
+                    const columns = chosen
+                      ? selected.filter((x) => x !== f.id)
+                      : max === 1
+                        ? [f.id]
+                        : [...selected, f.id];
+                    apply({ ...display, columns });
+                  }}
+                >
+                  {chosen && <Check size={14} />}
+                  {f.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {!!groups.length && (
+          <div role="group" aria-label="Filter by">
+            <strong>Filter by</strong>
+            {groups.map((f) => (
+              <button
+                type="button"
+                key={f.id}
+                aria-pressed={facet === f.id}
+                disabled={disabled}
+                onClick={() =>
+                  apply({
+                    ...display,
+                    facet: facet === f.id ? undefined : f.id,
+                  })
+                }
+              >
+                {facet === f.id && <Check size={14} />}
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {!!measures.length && (
+          <div>
+            <strong>Shortlist</strong>
+            <button
+              type="button"
+              aria-pressed={!!ranking}
+              disabled={disabled}
+              onClick={() =>
+                apply({
+                  ...display,
+                  ranking: ranking
+                    ? undefined
+                    : ([display.chart, ...selected].find(
+                        (id) => id && measures.includes(id),
+                      ) ?? measures[0]),
+                })
+              }
+            >
+              {ranking && <Check size={14} />}Quick picks
+            </button>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
 function Redesign({
   result,
   onView,
@@ -1017,22 +1149,13 @@ function Redesign({
     onView(view);
     setError("");
   }
+  const display = displayOptions(result.program);
+  function apply(next: Display) {
+    const view = localView(p, next, limit);
+    if (view.program !== result.program) show(view);
+  }
   function switchTo(mode: (typeof modes)[number]["name"]) {
-    const rule = ruleset[mode];
-    const ids = rule.keys.slice(0, mode === "Editor" ? 1 : rule.max);
-    const main =
-      mode + "(" + (ids.length ? JSON.stringify(ids.join(",")) : "") + ")";
-    const controls = [
-      "Filters()",
-      ...(result.program.match(/(?:Facet|TimeBudget|QuickPicks)\("f\d+"\)/g) ??
-        []),
-      main,
-      ...(mode === "Bars" ? ["Results()"] : []),
-      "Shortlist()",
-    ];
-    show(
-      validateView("root = Workspace([" + controls.join(", ") + "])", p, limit),
-    );
+    if (mode !== current) apply(changeMode(p, display, mode));
   }
   async function redesign() {
     if (pending || request.trim().length < 3) return;
@@ -1177,6 +1300,7 @@ function Redesign({
           </button>
         )}
       </div>
+      <ViewSettings display={display} apply={apply} disabled={pending} />
       {pending && (
         <small role="status">OpenUI is arranging your results…</small>
       )}
@@ -1201,7 +1325,7 @@ export function Desk({
   prioritizeNext: boolean;
   continuation: (selection: Row[]) => React.ReactNode;
 }) {
-  const state = useDeskState(result);
+  const state = useDeskState(result, onView);
   useImperativeHandle(capture, () => state.snapshot);
   return (
     <Context.Provider value={state}>
