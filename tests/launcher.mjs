@@ -19,6 +19,7 @@ try {
       const body = route.request().postDataJSON();
       requests.push(body);
       if (body.action === "list") return route.fulfill({ json: [] });
+      if (body.action === "guide" && body.query === "image to data") return;
       if (body.action === "guide")
         return route.fulfill({
           json: {
@@ -59,6 +60,7 @@ try {
     const product = await page.evaluate(
       () => document.querySelector('meta[name="application-name"]').content,
     );
+    assert.equal(product, "Taplet");
     assert.equal(await brand.getAttribute("aria-label"), product + " home");
     const press = (loc) => (touch ? loc.tap() : loc.click());
     await input.waitFor();
@@ -69,7 +71,7 @@ try {
         await page.evaluate(() => document.documentElement.scrollWidth),
         page.viewportSize().width,
       );
-    await page.getByRole("heading", { name: "App in a tap." }).waitFor();
+    await page.getByRole("heading", { name: "An app in a tap." }).waitFor();
     assert.equal(
       await page.evaluate(
         () => getComputedStyle(document.documentElement).colorScheme,
@@ -87,40 +89,36 @@ try {
     );
     await fits();
     assert.equal(await page.locator(".recents").count(), 0);
-    await page.locator(".deck").evaluate(async (root) => {
-      await Promise.all(
-        root
-          .getAnimations({ subtree: true })
-          .map((a) => a.finished.catch(() => {})),
-      );
-    });
-    assert.equal(await page.locator(".case").count(), 3);
-    // Each overlapping card must be reachable at its center, including on touch.
-    assert.ok(
-      await page.locator(".case").evaluateAll((cards) =>
-        cards.every((card) => {
-          const box = card.getBoundingClientRect();
-          return card.contains(
-            document.elementFromPoint(
-              box.x + box.width / 2,
-              box.y + box.height / 2,
-            ),
-          );
-        }),
-      ),
-    );
-    const saved = button("Open saved apps");
+    assert.equal(await page.locator(".format-choices button").count(), 6);
+    const saved = button("Saved apps");
     await press(saved);
     await page.getByRole("heading", { name: "No saved apps yet" }).waitFor();
     await press(button("Close saved apps"));
     await fits();
     await input.fill("My own request");
     await press(brand);
-    await press(free);
+    // The caption, prompt, and empty row space must not toggle the price filter.
+    for (const expected of [false, true]) {
+      await press(page.locator(".price-filter > span"));
+      assert.equal(await free.isChecked(), expected);
+      await press(input);
+      assert.equal(await free.isChecked(), expected);
+      const price = await page.locator(".price-filter").boundingBox();
+      const mic = await page.locator(".dictate").boundingBox();
+      const x = (price.x + price.width + mic.x) / 2;
+      const y = price.y + price.height / 2;
+      if (touch) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+      assert.equal(await free.isChecked(), expected);
+      await press(free);
+      assert.equal(await free.isChecked(), !expected);
+    }
+    await free.press("Space");
+    assert.ok(await free.isChecked());
     await press(button("Browse tools"));
     const query = page.getByLabel("Tool search");
     await query.waitFor();
-    await page.locator(".finder .catalog").waitFor();
+
     await fits();
     assert.equal(await query.inputValue(), "");
     await press(button("Go back"));
@@ -129,6 +127,32 @@ try {
       requests.map((r) => r.action),
       ["list"],
     );
+    requests.length = 0;
+    await press(button("Text"));
+    assert.ok(await button("Find tools (free only)").isDisabled());
+    await press(button("Audio"));
+    await press(button("Swap formats"));
+    await fits();
+    assert.deepEqual(requests, []);
+    await press(button("Find tools (free only)"));
+    await page.locator(".option").waitFor();
+    assert.deepEqual(requests, [
+      { action: "guide", query: "audio to text", budget: "free" },
+    ]);
+    assert.equal(await query.inputValue(), "audio to text");
+    await press(button("Go back"));
+    assert.equal(await input.inputValue(), "My own request");
+    await press(button("Input format, Audio"));
+    await press(button("Image"));
+    await press(button("Output format, Text"));
+    await press(button("Data"));
+    const held = page.waitForRequest("**/api/workspace");
+    await press(button("Find tools (free only)"));
+    assert.equal((await held).postDataJSON().query, "image to data");
+    await press(button("Cancel"));
+    await press(button("Reset"));
+    assert.ok(await button("Find tools (free only)").isDisabled());
+    assert.equal(await input.inputValue(), "My own request");
     requests.length = 0;
     for (const motion of ["no-preference", "reduce"]) {
       await page.emulateMedia({ reducedMotion: motion });
@@ -171,7 +195,7 @@ try {
     await page.close();
   }
   console.log(
-    "Passed desktop and touch card controls, direct catalog review, free-only search, cancellation, motion and drafts.",
+    "Passed desktop and touch format selection, switch hit area, direct catalog review, free-only search, cancellation, motion and drafts.",
   );
 } finally {
   await browser.close();

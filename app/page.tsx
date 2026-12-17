@@ -27,7 +27,9 @@ import { Progress, Origin, Handoff } from "./chain";
 import { useDictation } from "./use-dictation";
 
 import { useDesktop, type RecentDockApp } from "./desktop";
-import { Deck, Cover, Ripple } from "./cards";
+import { Listening, Ripple, moveCard } from "./cards";
+import { FormatPicker, type Pair } from "./formats";
+import { tagline } from "./identity";
 import { Brand, Dock } from "./launcher";
 
 // Keep the OpenUI renderer and editors off the initial launcher path.
@@ -174,6 +176,7 @@ function Session({
   } = flow;
   const input = useRef<HTMLTextAreaElement>(null);
   const help = useRef<HTMLDialogElement>(null);
+  const [pair, changePair] = useState<Pair>({ editing: "input" });
   const voice = useDictation(goal, setGoal);
   useLayoutEffect(() => {
     const bar = input.current;
@@ -350,7 +353,7 @@ function Session({
       setOpening(false);
     }
   }
-  const searching = busy === "plan" || busy === "next";
+  const searching = busy === "catalog" || busy === "plan" || busy === "next";
   useEffect(() => {
     // Fetch the controls while the catalog request is in flight.
     if (searching) void import("./guided").catch(() => {});
@@ -456,17 +459,17 @@ function Session({
         {launching && (
           <div className="hero">
             <div className="composer">
-              <h1 aria-label="App in a tap.">
+              <h1 aria-label={tagline}>
                 <span>
-                  <b>App in</b>
+                  <b>An app</b>
                 </span>
                 <span>
                   <b>
-                    a tap<em>.</em>
+                    in a tap<em>.</em>
                   </b>
                 </span>
               </h1>
-              <p>Pay per use. No subscription.</p>
+              <p>Choose a tool. Pay per use. No subscription.</p>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -506,8 +509,9 @@ function Session({
                   }}
                 />
                 <div className="task-actions">
-                  <label>
+                  <span className="price-filter">
                     <input
+                      aria-label="Free tools only"
                       type="checkbox"
                       checked={flow.budget === "free"}
                       disabled={!flow.ready}
@@ -515,8 +519,8 @@ function Session({
                         setBudget(e.target.checked ? "free" : "all")
                       }
                     />
-                    Free tools only
-                  </label>
+                    <span aria-hidden="true">Free tools only</span>
+                  </span>
                   <button
                     type="button"
                     className="dictate"
@@ -570,35 +574,38 @@ function Session({
                 {voice.notice}
               </div>
               {alert}
+              <button
+                type="button"
+                className="browse"
+                disabled={!flow.ready || voice.active || opening}
+                onClick={() =>
+                  moveCard(() => {
+                    voice.reset();
+                    void flow.browse();
+                  })
+                }
+              >
+                <Search size={17} /> Browse tools <ArrowRight size={15} />
+              </button>
             </div>
-            <Deck
-              disabled={!flow.ready || opening}
-              listening={voice.active}
-              library={() => {
-                voice.reset();
-                setPanel("list");
-              }}
-              dictate={() => {
-                setError("");
-                voice.toggle();
-              }}
-              browse={() => {
-                voice.reset();
-                flow.browse();
-              }}
-            />
+            {voice.active ? (
+              <Listening stop={voice.toggle} />
+            ) : (
+              <FormatPicker
+                pair={pair}
+                change={changePair}
+                disabled={!flow.ready || opening}
+                free={flow.budget === "free"}
+                search={(query) => {
+                  voice.reset();
+                  void flow.browse(query);
+                }}
+              />
+            )}
           </div>
         )}
         {flow.guide && (
-          <div
-            hidden={!!busy}
-            className={flow.guide.direct && !tool ? "finder" : undefined}
-          >
-            {flow.guide.direct && !tool && (
-              <div className="catalog-inset">
-                <Cover kind="catalog" />
-              </div>
-            )}
+          <div hidden={!!busy}>
             <GuidedSearch
               flow={flow}
               minimize={() => switchApp()}
@@ -629,6 +636,9 @@ function Session({
                       ? "Finding the next tool"
                       : "Finding your tools"}
             </h2>
+            {busy === "catalog" && (
+              <p className="requested-task">{flow.formatQuery}</p>
+            )}
             {searching && busy === "plan" && (
               <p className="requested-task" title={goal}>
                 {goal}

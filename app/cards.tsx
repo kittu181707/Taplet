@@ -1,4 +1,3 @@
-import { ArrowUpRight, Bookmark, Mic, Search } from "lucide-react";
 import { flushSync } from "react-dom";
 
 // Keep navigation synchronous when the browser can't animate the two states.
@@ -16,30 +15,6 @@ export function moveCard(update: () => void, source?: Element | null) {
     if (source instanceof HTMLElement) source.style.viewTransitionName = "";
     flushSync(update);
   });
-}
-
-type Kind = "catalog" | "saved" | "voice";
-const designs = {
-  catalog: { title: "Tools", caption: "Browse catalog", Icon: Search },
-  saved: { title: "Saved", caption: "Your apps", Icon: Bookmark },
-  voice: { title: "Voice", caption: "Dictate task", Icon: Mic },
-};
-
-export function Cover({ kind }: { kind: Kind }) {
-  const { title, caption, Icon } = designs[kind];
-  return (
-    <span className={"cover " + kind} aria-hidden="true">
-      <span className="cover-title">
-        {title}
-        <Icon />
-      </span>
-      <span className="object" />
-      <span className="cover-foot">
-        {caption}
-        <ArrowUpRight />
-      </span>
-    </span>
-  );
 }
 
 const levels = [
@@ -63,65 +38,18 @@ function Signal() {
   );
 }
 
-export function Deck({
-  disabled,
-  listening,
-  browse,
-  library,
-  dictate,
-}: {
-  disabled: boolean;
-  listening: boolean;
-  browse: () => void;
-  library: () => void;
-  dictate: () => void;
-}) {
+export function Listening({ stop }: { stop: () => void }) {
   return (
-    <div className="deck" data-listening={listening || undefined}>
-      <div className="orbits" aria-hidden="true" />
-      {listening ? (
-        <button
-          className="listening"
-          type="button"
-          aria-label="Finish voice input"
-          onClick={dictate}
-        >
-          <Signal />
-          <span>Tap to finish</span>
-        </button>
-      ) : (
-        <>
-          <button
-            className="case tools-case"
-            aria-label="Browse tools"
-            disabled={disabled}
-            onFocus={() => void import("./guided").catch(() => {})}
-            onPointerEnter={() => void import("./guided").catch(() => {})}
-            type="button"
-            onClick={() => moveCard(browse)}
-          >
-            <Cover kind="catalog" />
-          </button>
-          <button
-            className="case saved-case"
-            aria-label="Open saved apps"
-            disabled={disabled}
-            onClick={library}
-            type="button"
-          >
-            <Cover kind="saved" />
-          </button>
-          <button
-            className="case voice-case"
-            aria-label="Start voice input"
-            disabled={disabled}
-            onClick={dictate}
-            type="button"
-          >
-            <Cover kind="voice" />
-          </button>
-        </>
-      )}
+    <div className="voice-stage">
+      <button
+        className="listening"
+        type="button"
+        aria-label="Finish voice input"
+        onClick={stop}
+      >
+        <Signal />
+        <span>Tap to finish</span>
+      </button>
     </div>
   );
 }

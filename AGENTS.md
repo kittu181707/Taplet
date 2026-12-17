@@ -16,7 +16,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
-## Cinderkit · Burn the subscription
+## Taplet · An app in a tap
 
 Build one-off tools that people can save and reuse. The Burn the Chat targets are the Application track and Best Use of Monid. The public deployment is https://burn-the-subscription.vercel.app/.
 

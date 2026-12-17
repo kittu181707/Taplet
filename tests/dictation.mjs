@@ -39,7 +39,7 @@ try {
     page.getByRole("button", { name, exact: true }).click();
   const start = () => click("Dictate task");
   assert.equal(await page.locator(".hero select, .hero canvas").count(), 0);
-  await click("Start voice input");
+  await start();
   assert.equal(await page.locator(".signal i").count(), 19);
   await click("Finish voice input");
   assert.equal(await page.locator(".signal").count(), 0);

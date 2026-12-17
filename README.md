@@ -1,12 +1,12 @@
-# Cinderkit · Burn the subscription
+# Taplet · An app in a tap
 
-[Open Cinderkit](https://burn-the-subscription.vercel.app/)
+[Open Taplet](https://burn-the-subscription.vercel.app/)
 
-A job that takes five minutes can come with a monthly subscription. Cinderkit lets you describe the job, compare available tools, and use one through a small app built for that task. Keep the app if you need it again.
+A job that takes five minutes can come with a monthly subscription. Taplet lets you describe the job, compare available tools, and use one through a small app built for that task. Keep the app if you need it again.
 
 ## Try it
 
-1. Type or dictate a task, or open the **Tools** card to search by tool or provider. Select **Free tools only** before either search to exclude paid tools. The **Saved** and **Voice** cards open your library and start dictation.
+1. Type or dictate a task, choose **Browse tools**, or use **Find by format** to pick an input and output. Select **Free tools only** to exclude paid tools from any search.
 2. Pick a matching tool if there are alternatives. Check the provider and rate. The form comes from its live input schema.
 3. Add your inputs and review the quote. Each operation needs approval. The demo pays from a shared Monid wallet. A metered tool may need a higher authorization than the estimated usage. The receipt shows the reported charge.
 4. Work directly with the result. Edit text, compare media, or filter, rank and export records. Open **Use this … in another tool** to continue with a compatible input.

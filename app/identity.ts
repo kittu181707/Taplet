@@ -1,2 +1,2 @@
-export const product = "Cinderkit";
-export const tagline = "Burn the subscription";
+export const product = "Taplet";
+export const tagline = "An app in a tap.";

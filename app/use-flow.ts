@@ -85,6 +85,7 @@ export function useFlow(
     tools?: Guide;
     query?: string;
   }>();
+  const [formatQuery, setFormatQuery] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [ready, setReady] = useState(!boot);
@@ -385,6 +386,40 @@ export function useFlow(
       }
     }
   }
+  async function browse(query = "") {
+    if (active.current || !ready) return;
+    const start = { action: "plan" as const, before: 0, direct: true, query };
+    setError("");
+    if (!query) {
+      setGuide(start);
+      return;
+    }
+    const controller = new AbortController();
+    active.current = controller;
+    setFormatQuery(query);
+    setBusy("catalog");
+    window.scrollTo(0, 0);
+    try {
+      const tools = await post<Guide>(
+        { action: "guide", query, budget },
+        controller.signal,
+      );
+      if (!controller.signal.aborted)
+        setGuide({ ...start, tools: { ...tools, choose: true } });
+    } catch (e) {
+      if (!controller.signal.aborted)
+        setError(
+          e instanceof Rejected
+            ? e.message
+            : "Couldn’t search for tools. Try again.",
+        );
+    } finally {
+      if (active.current === controller) {
+        active.current = null;
+        setBusy("");
+      }
+    }
+  }
   function submit() {
     if (!quote && goal.trim().length < 3) return;
     return request(quote ? "approve" : "plan");
@@ -439,10 +474,8 @@ export function useFlow(
     transferAsset,
     submit,
     guide,
-    browse: () => {
-      setError("");
-      setGuide({ action: "plan", before: 0, direct: true, query: "" });
-    },
+    browse,
+    formatQuery,
     guided: (selection: Selection) =>
       guide &&
       request(guide.action, guide.row, guide.task, guide.before, selection),
