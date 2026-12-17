@@ -129,46 +129,63 @@ export function RecentWheel(
   useEffect(() => {
     const root = wheel.current!;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    let phase = 0,
+    const rotor = root.querySelector<HTMLElement>(".wheel-rotor")!;
+    let motion: Animation | undefined;
+    let settled = 0,
       target = 0,
-      resting = 0,
-      frame = 0,
-      last = 0;
-    // Only change which prints occupy the two wings at a half-step. The
-    // fractional angle and both edge copies move together between detents.
-    function tick(now: number) {
-      const elapsed = Math.max(1, Math.min(48, now - last));
-      last = now;
-      phase += (target - phase) * (1 - Math.exp(-elapsed / 82));
-      if (reduced.matches || Math.abs(target - phase) < 0.004) phase = target;
-      const nearest = Math.round(phase);
-      root.style.setProperty("--turn", String(phase - nearest));
-      if (nearest !== resting) {
-        resting = nearest;
-        flushSync(() => setOffset(slot(nearest)));
+      from = 0,
+      to = 0;
+
+    // Spin one composited layer. Recycle the edge prints only at a detent.
+    function settle(next: number) {
+      settled = next;
+      flushSync(() => setOffset(slot(settled)));
+    }
+    function move(start: number) {
+      from = start;
+      to = settled + Math.sign(target - settled);
+      if (Math.abs(to - start) < 0.001) {
+        settle(to);
+        return;
       }
-      frame = phase === target ? 0 : requestAnimationFrame(tick);
+      const angle = (position: number) => ({
+        transform: "rotate(calc(" + (position - settled) + " * var(--pitch)))",
+      });
+      const turn = rotor.animate([angle(from), angle(to)], {
+        duration: 260,
+        easing: "cubic-bezier(.2,.66,.28,1)",
+        fill: "forwards",
+      });
+      motion = turn;
+      turn.onfinish = () => {
+        if (motion !== turn) return;
+        motion = undefined;
+        turn.cancel();
+        settle(to);
+        if (target !== settled) move(settled);
+      };
     }
     rotate.current = (direction, absolute = false) => {
-      if (absolute)
-        target = Math.round(phase) + slot(direction - Math.round(phase));
-      else {
-        if ((target - phase) * direction < 0)
-          target = direction > 0 ? Math.floor(phase) : Math.ceil(phase);
-        target =
-          Math.round(phase) +
-          Math.max(-3, Math.min(3, target + direction - Math.round(phase)));
-      }
+      const progress = motion?.effect?.getComputedTiming().progress ?? 0;
+      const position = motion ? from + (to - from) * progress : settled;
+      const nearest = Math.round(position);
+      target = absolute
+        ? nearest + slot(direction - nearest)
+        : target + direction;
+      if (!absolute)
+        target = Math.max(nearest - 1, Math.min(nearest + 1, target));
+      motion?.cancel();
+      motion = undefined;
       if (reduced.matches) {
-        cancelAnimationFrame(frame);
-        tick(performance.now());
-      } else if (!frame) {
-        last = performance.now();
-        frame = requestAnimationFrame(tick);
+        settle(target);
+        return;
       }
+      if (nearest !== settled) settle(nearest);
+      move(position);
     };
     let sum = 0,
-      previous = -Infinity;
+      previous = -Infinity,
+      consumed = false;
     function scroll(e: WheelEvent) {
       if (
         !wheel.current ||
@@ -183,18 +200,23 @@ export function RecentWheel(
         wheel.current.querySelector(".action-card:hover")
       )
         return;
-      const fresh = e.timeStamp - previous > 160 || sum * e.deltaY < 0;
+      // A trackpad keeps emitting smaller deltas after the fingers lift.
+      // Count the whole burst once, but accept a deliberate reversal at once.
+      if (e.timeStamp - previous > 145 || sum * e.deltaY < 0) {
+        sum = 0;
+        consumed = false;
+      }
       previous = e.timeStamp;
-      if (fresh) sum = 0;
+      if (consumed) return;
       sum += e.deltaY * (e.deltaMode ? 36 : 1);
-      if (Math.abs(sum) < (fresh ? 26 : 90)) return;
+      if (Math.abs(sum) < 24) return;
+      consumed = true;
       rotate.current(Math.sign(sum));
-      sum = 0;
     }
     window.addEventListener("wheel", scroll, { passive: true });
     return () => {
       window.removeEventListener("wheel", scroll);
-      cancelAnimationFrame(frame);
+      motion?.cancel();
     };
   }, []);
   return (
@@ -226,94 +248,96 @@ export function RecentWheel(
         touch.current = null;
       }}
     >
-      {[...positions, -3, 3].map((initial, i) => {
-        const edge = i >= positions.length;
-        const position = edge ? initial : slot(initial + offset);
-        const index = edge ? positions.indexOf(slot(initial - offset)) : i;
-        const [kind, title] = cards[index];
-        const app = ordered[index];
-        const style = { "--position": position } as CSSProperties;
-        const caption = (
-          <span className="print-label" aria-hidden>
-            {app ? (
-              <>
-                <TaskIcon app={app} />
-                <span className={edge ? "edge-label" : "dock-label"}>
-                  {app.title}
-                </span>
-              </>
-            ) : (
-              title
-            )}
-            {app && app === props.restoring ? (
-              <small>Opening…</small>
-            ) : (
-              <ArrowUpRight size={14} />
-            )}
-          </span>
-        );
-        if (edge)
+      <div className="wheel-rotor">
+        {[...positions, -3, 3].map((initial, i) => {
+          const edge = i >= positions.length;
+          const position = edge ? initial : slot(initial + offset);
+          const index = edge ? positions.indexOf(slot(initial - offset)) : i;
+          const [kind, title] = cards[index];
+          const app = ordered[index];
+          const style = { "--position": position } as CSSProperties;
+          const caption = (
+            <span className="print-label" aria-hidden>
+              {app ? (
+                <>
+                  <TaskIcon app={app} />
+                  <span className={edge ? "edge-label" : "dock-label"}>
+                    {app.title}
+                  </span>
+                </>
+              ) : (
+                title
+              )}
+              {app && app === props.restoring ? (
+                <small>Opening…</small>
+              ) : (
+                <ArrowUpRight size={14} />
+              )}
+            </span>
+          );
+          if (edge)
+            return (
+              <div
+                key={initial}
+                className={"wheel-print edge-print " + kind}
+                style={style}
+                aria-hidden
+              >
+                {caption}
+              </div>
+            );
           return (
-            <div
-              key={initial}
-              className={"wheel-print edge-print " + kind}
+            <button
+              type="button"
+              key={kind}
+              className={"wheel-print action-card " + kind}
+              data-slot={position}
               style={style}
-              aria-hidden
+              data-app={app?.id}
+              data-reopen={app && app.id === undefined ? "" : undefined}
+              aria-busy={(app && app === props.restoring) || undefined}
+              aria-label={app ? label(app) : title}
+              title={app?.title ?? title}
+              disabled={props.disabled}
+              onPointerDown={() => {
+                moved.current = false;
+              }}
+              onClick={(e) => {
+                if (moved.current && e.detail) {
+                  moved.current = false;
+                  return;
+                }
+                if (app) props.open(app);
+                else props.actions[kind]();
+              }}
+              onFocus={(e) => {
+                if (e.currentTarget.matches(":focus-visible"))
+                  rotate.current(-positions[index], true);
+              }}
+              onKeyDown={(e) => {
+                if (
+                  !["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp"].includes(
+                    e.key,
+                  )
+                )
+                  return;
+                e.preventDefault();
+                const next = positions.indexOf(
+                  slot(
+                    positions[index] +
+                      (["ArrowRight", "ArrowUp"].includes(e.key) ? 1 : -1),
+                  ),
+                );
+                wheel.current
+                  ?.querySelectorAll("button")
+                  [next].focus({ preventScroll: true });
+              }}
             >
               {caption}
-            </div>
+            </button>
           );
-        return (
-          <button
-            type="button"
-            key={kind}
-            className={"wheel-print action-card " + kind}
-            data-slot={position}
-            style={style}
-            data-app={app?.id}
-            data-reopen={app && app.id === undefined ? "" : undefined}
-            aria-busy={(app && app === props.restoring) || undefined}
-            aria-label={app ? label(app) : title}
-            title={app?.title ?? title}
-            disabled={props.disabled}
-            onPointerDown={() => {
-              moved.current = false;
-            }}
-            onClick={(e) => {
-              if (moved.current && e.detail) {
-                moved.current = false;
-                return;
-              }
-              if (app) props.open(app);
-              else props.actions[kind]();
-            }}
-            onFocus={(e) => {
-              if (e.currentTarget.matches(":focus-visible"))
-                rotate.current(-positions[index], true);
-            }}
-            onKeyDown={(e) => {
-              if (
-                !["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp"].includes(
-                  e.key,
-                )
-              )
-                return;
-              e.preventDefault();
-              const next = positions.indexOf(
-                slot(
-                  positions[index] +
-                    (["ArrowRight", "ArrowUp"].includes(e.key) ? 1 : -1),
-                ),
-              );
-              wheel.current
-                ?.querySelectorAll("button")
-                [next].focus({ preventScroll: true });
-            }}
-          >
-            {caption}
-          </button>
-        );
-      })}
+        })}
+      </div>
     </div>
   );
 }

@@ -202,21 +202,25 @@ try {
       await page.mouse.wheel(0, -120);
       await page.locator('.create[data-slot="0"]').waitFor();
       await page.waitForTimeout(500);
-      await page.evaluate(() => {
-        for (let i = 0; i < 3; i++)
-          document.body.dispatchEvent(
-            new WheelEvent("wheel", { bubbles: true, deltaY: 100 }),
-          );
-      });
-      await page.locator('.create[data-slot="-2"]').waitFor();
-      await page.waitForTimeout(500);
-      await page.evaluate(() => {
-        for (let i = 0; i < 3; i++)
-          document.body.dispatchEvent(
-            new WheelEvent("wheel", { bubbles: true, deltaY: -100 }),
-          );
-      });
-      await page.locator('.create[data-slot="0"]').waitFor();
+      // High-resolution trackpads emit an entire train of inertial events.
+      for (const direction of [1, -1]) {
+        await page.evaluate(async (sign) => {
+          for (const delta of [6, 11, 24, 98, 122, 103, 66, 34, 13, 4, 1]) {
+            document.body.dispatchEvent(
+              new WheelEvent("wheel", {
+                bubbles: true,
+                deltaY: sign * delta,
+              }),
+            );
+            await new Promise(requestAnimationFrame);
+          }
+        }, direction);
+        await page.waitForTimeout(350);
+        assert.equal(
+          await center.getAttribute("data-slot"),
+          direction > 0 ? "1" : "0",
+        );
+      }
       await center.hover();
       await page.mouse.wheel(0, 110);
       await page.waitForTimeout(330);

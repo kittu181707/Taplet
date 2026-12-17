@@ -324,13 +324,20 @@ body:has([data-front] .launchpad) {
   user-select: none;
   animation: micro-slide 0.42s var(--ease);
 }
-.workspace-actions .wheel-print {
-  --angle: calc((var(--position) + var(--turn, 0)) * var(--pitch));
-  --lift: 0px;
+.wheel-rotor {
   position: absolute;
   left: 50%;
   top: min(6.6dvh, 17%);
   margin-left: calc(-0.5 * var(--print));
+  width: var(--print);
+  aspect-ratio: 3/4;
+  transform-origin: 50% 289%;
+}
+.workspace-actions .wheel-print {
+  --angle: calc(var(--position) * var(--pitch));
+  --lift: 0px;
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -662,7 +669,7 @@ body:has([data-front] .launchpad) {
     --print: min(32vw, 32dvh);
     margin-top: 1.4dvh;
   }
-  .workspace-actions .wheel-print {
+  .wheel-rotor {
     top: 12%;
   }
   .print-label {
