@@ -1,4 +1,4 @@
-import { StudioForm } from "./studio";
+import dynamic from "next/dynamic";
 import { isTemporary, surface } from "@/lib/studio";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -16,9 +16,10 @@ import {
 import { dollars } from "@/lib/workspace";
 import type { Quote, VersionRef, ToolInput, Guide } from "@/lib/workspace";
 import type { Opened, Summary } from "@/lib/library";
-import { AppMark } from "./art";
-import { resolveIcon } from "@/lib/dock-icon";
+import { AppMark } from "./lazy-icons";
 import { post, reference, type useFlow } from "./use-flow";
+
+const StudioForm = dynamic(() => import("./studio").then((m) => m.StudioForm));
 
 export type Panel = "save" | "list" | "rerun" | null;
 const date = (t: number) =>
@@ -98,7 +99,7 @@ function History({
         return (
           <article key={app.appId}>
             <div className="between">
-              <AppMark design={resolveIcon(app.name, app.icon)} />
+              <AppMark title={app.name} design={app.icon} />
               <h3>{app.name}</h3>
               <button
                 className="icon"

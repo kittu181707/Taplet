@@ -102,7 +102,7 @@ export function GuidedSearch({
       </div>
       {active?.studio && icon ? (
         <div className="tool-header">
-          <AppMark design={icon} />
+          <AppMark design={icon} title={active.name} />
           <div>
             <h2>{active.name}</h2>
             <p>{active.studio.rate}</p>
@@ -185,7 +185,7 @@ export function GuidedSearch({
                     flow.setError("");
                   }}
                 >
-                  <AppMark design={design} />
+                  <AppMark design={design} title={o.name} />
                   <span className="match-body">
                     <span className="match-source">
                       {o.provider ?? o.studio?.provider ?? "Monid"}

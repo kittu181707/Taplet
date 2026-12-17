@@ -508,23 +508,14 @@ export function TaskIcon({ app }: { app: Pick<DockApp, "title" | "icon"> }) {
 
 export const AppMark = memo(function AppMark({
   design,
+  title,
 }: {
-  design: IconDesign;
+  design?: IconDesign;
+  title: string;
 }) {
   return (
     <span aria-hidden="true" className="app-mark">
-      <AppIcon design={design} />
+      <AppIcon design={resolveIcon(title, design)} />
     </span>
   );
 });
-
-export function Activity({ design }: { design?: IconDesign }) {
-  return (
-    <div className="activity" aria-hidden="true">
-      <i />
-      <i />
-      <i />
-      {design ? <AppMark design={design} /> : <span className="brand-mark" />}
-    </div>
-  );
-}

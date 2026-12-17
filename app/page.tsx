@@ -1,5 +1,5 @@
 "use client";
-import { StudioResults } from "./studio";
+import dynamic from "next/dynamic";
 import { isTemporary, measurementScale, inputLabel } from "@/lib/studio";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Opened } from "@/lib/library";
@@ -12,28 +12,38 @@ import {
   CircleAlert,
   ArrowUp,
   Mic,
-  Square,
   ReceiptText,
   Search,
   PanelsTopLeft,
   X,
 } from "lucide-react";
-import { AssetHandoff } from "./asset-handoff";
 import { dollars, maxSteps } from "@/lib/workspace";
 import type { Quote, Result } from "@/lib/workspace";
-import { Activity, AppMark } from "./art";
-import { resolveIcon } from "@/lib/dock-icon";
+import { AppMark } from "./lazy-icons";
 import { AppWindow } from "./window";
-import { Desk } from "./desk";
 import { Library, type Panel } from "./library";
 import { post, reference, Rejected, useFlow } from "./use-flow";
-import { GuidedSearch } from "./guided";
 import { Progress, Origin, Handoff } from "./chain";
 
 import { useDictation } from "./use-dictation";
-import { Landscape } from "./scene";
+import { Landscape, SearchField } from "./scene";
 import { useDesktop, type RecentDockApp } from "./desktop";
 import { Brand, Dock } from "./launcher";
+
+// Keep the OpenUI renderer and editors off the initial launcher path.
+const GuidedSearch = dynamic(
+  () => import("./guided").then((m) => m.GuidedSearch),
+  {
+    loading: () => <p role="status">Opening tools…</p>,
+  },
+);
+const StudioResults = dynamic(() =>
+  import("./studio").then((m) => m.StudioResults),
+);
+const AssetHandoff = dynamic(() =>
+  import("./asset-handoff").then((m) => m.AssetHandoff),
+);
+const Desk = dynamic(() => import("./desk").then((m) => m.Desk));
 
 function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
   return (
@@ -197,10 +207,7 @@ function Session({
         ? flow.guide.tools.options[0]
         : undefined;
   const currentTitle = quote?.title || tool?.name || goal;
-  const icon = resolveIcon(
-    currentTitle,
-    quote?.icon ?? result?.icon ?? tool?.studio?.icon,
-  );
+  const icon = quote?.icon ?? result?.icon ?? tool?.studio?.icon;
   const current =
     quote || flow.guide
       ? {
@@ -337,6 +344,11 @@ function Session({
       setOpening(false);
     }
   }
+  const searching = busy === "plan" || busy === "next";
+  useEffect(() => {
+    // Fetch the controls while the catalog request is in flight.
+    if (searching) void import("./guided").catch(() => {});
+  }, [searching]);
   const running = busy === "approve" || busy === "status";
   const message = error || (!busy && stage?.problem);
   const alert = message && (
@@ -351,7 +363,7 @@ function Session({
       hidden={!front}
       data-front={front ? "" : undefined}
       style={
-        current
+        current && icon && /^#[a-f0-9]{6}$/i.test(icon.base)
           ? ({ "--app-color": icon.base } as React.CSSProperties)
           : undefined
       }
@@ -434,9 +446,12 @@ function Session({
         <Progress steps={steps} index={index} visit={visit} />
         {!quote && !busy && !flow.guide && (
           <>
-            <div className="hero" data-listening={voice.active}>
+            <div className="hero">
               <h1>
-                One task. <span>No subscription.</span>
+                <span>App</span> <span>in a</span>{" "}
+                <span>
+                  tap<b>.</b>
+                </span>
               </h1>
               <div className="composer">
                 <form
@@ -449,7 +464,7 @@ function Session({
                     rows={1}
                     readOnly={voice.active}
                     placeholder={
-                      voice.active ? "Listening." : "What tool do you need?"
+                      voice.active ? voice.notice : "What tool do you need?"
                     }
                     aria-label="Describe your task"
                     maxLength={500}
@@ -493,7 +508,13 @@ function Session({
                     }}
                   >
                     {voice.active ? (
-                      <Square size={15} fill="currentColor" />
+                      <span className="voice-wave" aria-hidden="true">
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                      </span>
                     ) : (
                       <Mic size={21} />
                     )}
@@ -510,16 +531,14 @@ function Session({
                     <ArrowUp size={23} />
                   </button>
                 </form>
-                <div className="voice-status" role="status">
-                  {voice.active && (
-                    <span aria-hidden="true">
-                      <i />
-                      <i />
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  )}
+                <div
+                  className={
+                    voice.active && !(voice.partial || goal)
+                      ? "sr-only"
+                      : "voice-status"
+                  }
+                  role="status"
+                >
                   {voice.notice}
                 </div>
               </div>
@@ -544,7 +563,20 @@ function Session({
         )}
         {busy && (
           <section className="panel loading" role="status">
-            <Activity design={running ? icon : undefined} />
+            {searching ? (
+              <SearchField />
+            ) : (
+              <div className="activity" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                {running ? (
+                  <AppMark title={currentTitle} design={icon} />
+                ) : (
+                  <span className="brand-mark" />
+                )}
+              </div>
+            )}
             <h2>
               {busy === "restore"
                 ? "Restoring your work"
@@ -554,7 +586,7 @@ function Session({
                     ? "Running your tool"
                     : busy === "next"
                       ? "Finding the next tool"
-                      : "Building your plan"}
+                      : "Finding your tools"}
             </h2>
             {running && <p>Stopping here won’t cancel the provider’s run.</p>}
             {busy !== "restore" && (
@@ -594,7 +626,7 @@ function Session({
           stage.phase !== "waiting" && (
             <section className="panel quote">
               <div className="plan-heading">
-                <AppMark design={icon} />
+                <AppMark title={currentTitle} design={icon} />
                 <div>
                   <span className="eyebrow">
                     {stage.phase === "failed"
@@ -763,7 +795,7 @@ function Session({
                 data-step={i + 1}
               >
                 <AppWindow
-                  design={resolveIcon(quote.title, quote.icon ?? result.icon)}
+                  design={quote.icon ?? result.icon}
                   title={quote.title}
                   source={quote.source}
                   count={result.assets?.length ?? result.rows.length}

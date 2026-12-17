@@ -3,8 +3,7 @@
 import { useState, useLayoutEffect, useRef } from "react";
 import type { RecentDockApp } from "./desktop";
 import { product, tagline } from "./identity";
-import { Flame } from "./scene";
-import { TaskIcon } from "./art";
+import { TaskIcon } from "./lazy-icons";
 
 export function Brand({
   disabled,
@@ -26,7 +25,6 @@ export function Brand({
       }}
     >
       <span className="flame" aria-hidden="true">
-        <Flame />
         {flare > 0 && (
           <i
             key={flare}

@@ -3,7 +3,7 @@
 import { useState, useRef, useId, useEffect, type ReactNode } from "react";
 import { Maximize2, Minimize2, Minus, X, PanelsTopLeft } from "lucide-react";
 
-import { AppMark } from "./art";
+import { AppMark } from "./lazy-icons";
 import type { IconDesign } from "@/lib/dock-icon";
 type Mode = "open" | "closed" | "zoomed";
 
@@ -17,7 +17,7 @@ export function AppWindow({
   children,
 }: {
   title: string;
-  design: IconDesign;
+  design?: IconDesign;
   source: string;
   count: number;
   edit: () => void;
@@ -106,7 +106,7 @@ export function AppWindow({
             </button>
           </div>
           <div className="window-title" onDoubleClick={toggleZoom}>
-            <AppMark design={design} />
+            <AppMark title={title} design={design} />
             <div>
               <h2>{title}</h2>
               <small>

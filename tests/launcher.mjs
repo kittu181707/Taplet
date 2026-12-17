@@ -56,26 +56,18 @@ try {
       .locator(".hero h1")
       .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     assert.ok(headline <= (touch ? 38 : 60));
-    await page.locator(".landscape[data-ready]").waitFor();
-    const frames = () =>
-      page.locator(".landscape, .flame canvas").evaluateAll((nodes) =>
-        nodes.map((node) => {
-          // Read a thumbnail so repeated pixel checks don't force the live
-          // animation canvas into software rendering.
-          const copy = new OffscreenCanvas(96, 64);
-          const ctx = copy.getContext("2d", { willReadFrequently: true });
-          ctx.drawImage(node, 0, 0, copy.width, copy.height);
-          const data = ctx.getImageData(0, 0, copy.width, copy.height).data;
-          let sum = 0;
-          for (let i = 0; i < data.length; i += 4)
-            sum += data[i] + data[i + 1] + data[i + 2];
-          return sum;
-        }),
+    assert.equal(await page.locator(".hero h1").textContent(), "App in a tap.");
+    assert.equal(await page.locator(".landscape svg").count(), 2);
+    assert.equal(await page.locator("canvas").count(), 0);
+    const animations = (selector) =>
+      page.locator(selector).evaluate((node) =>
+        node
+          .getAnimations({ subtree: true })
+          .filter((a) => a.playState === "running")
+          .map((a) => a.animationName),
       );
-    const snapshot = await frames();
-    assert.equal(snapshot.length, 2);
-    await page.waitForTimeout(240);
-    (await frames()).forEach((sum, i) => assert.notEqual(sum, snapshot[i]));
+    assert.deepEqual(await animations(".landscape"), []);
+    assert.ok((await animations(".hero h1")).includes("title-wave"));
     const before = await bounds();
     assert.equal(before[2], 0);
     await press(brand);
@@ -91,19 +83,38 @@ try {
     assert.equal(await input.inputValue(), "My own request");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.waitForTimeout(900);
-    const still = await frames();
-    await page.waitForTimeout(120);
-    assert.deepEqual(await frames(), still);
+    assert.deepEqual(await animations(".hero h1"), []);
     assert.equal(
       await page.getByRole("group", { name: "Recent apps" }).count(),
       0,
     );
     assert.deepEqual(requests, []);
+    // Hold the search open locally. No tool request can reach the server.
+    await page.route("**/api/workspace", () => {});
+    for (const motion of ["no-preference", "reduce"]) {
+      await page.emulateMedia({ reducedMotion: motion });
+      await press(page.getByLabel("Build my app"));
+      const rings = page.locator(".search-rings");
+      await rings.waitFor();
+      assert.deepEqual(await rings.boundingBox(), {
+        x: 0,
+        y: 0,
+        ...page.viewportSize(),
+      });
+      assert.equal(
+        (await animations(".search-rings")).includes("search-pulse"),
+        motion === "no-preference",
+      );
+      await press(page.getByRole("button", { name: "Cancel", exact: true }));
+      await input.waitFor();
+      assert.equal(await input.inputValue(), "My own request");
+      assert.equal(await rings.count(), 0);
+    }
     assert.deepEqual(errors, []);
     await page.close();
   }
   console.log(
-    "Passed desktop and touch launcher, empty recent dock, and draft retention without API calls.",
+    "Passed desktop and touch launcher, empty recent dock, search, cancellation, reduced motion and draft retention.",
   );
 } finally {
   await browser.close();

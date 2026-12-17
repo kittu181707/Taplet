@@ -41,6 +41,8 @@ try {
   assert.equal(await page.locator(".hero select, .hero canvas").count(), 0);
   await input.fill("Look for");
   await start();
+  assert.equal(await page.locator(".dictate .voice-wave i").count(), 5);
+  assert.equal(await page.locator(".dictate svg").count(), 0);
   await page.evaluate(() => window.testSpeech.speak("a cookbook"));
   await page.waitForFunction(
     () => document.querySelector("textarea").value === "Look for a cookbook",
@@ -49,6 +51,8 @@ try {
   await input.press("Enter");
   assert.equal(await page.locator(".launch").isDisabled(), true);
   await click("Stop dictation");
+  assert.equal(await page.locator(".dictate .voice-wave").count(), 0);
+  assert.equal(await page.locator(".dictate svg").count(), 1);
   assert.equal(await input.inputValue(), "Look for a cookbook");
   assert.equal(await input.isEditable(), true);
   await start();
