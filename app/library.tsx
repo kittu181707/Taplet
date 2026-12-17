@@ -1,5 +1,5 @@
 import dynamic from "next/dynamic";
-import { isTemporary, surface } from "@/lib/studio";
+import { canSaveStudioText, isTemporary, surface } from "@/lib/studio";
 import { useEffect, useRef, useState } from "react";
 import {
   Bookmark,
@@ -448,12 +448,21 @@ export function Library({
     }
   }
   function save() {
+    const snapshot = flow.snapshot();
+    if (
+      snapshot.some((s) => s.textEdits?.some((e) => !canSaveStudioText(e.text)))
+    ) {
+      setError(
+        "Use 32,000 characters or fewer per text edit and remove non-printing characters before saving.",
+      );
+      return;
+    }
     return act(async () => {
       const ref = await post<VersionRef>({
         action: "save",
         name: name.trim(),
         ref: savedApp && !copy ? reference(savedApp) : undefined,
-        steps: flow.snapshot(),
+        steps: snapshot,
         index,
       });
       flow.setSavedApp(ref);

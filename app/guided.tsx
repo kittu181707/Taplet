@@ -12,10 +12,15 @@ import {
   Check,
   Timer,
 } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { dollars, type Guide } from "@/lib/workspace";
 import { Inputs } from "./library";
 import { post, type useFlow } from "./use-flow";
+type FocusIntent = {
+  target: "heading" | "query" | "fields";
+  from?: Element | null;
+};
+
 export function GuidedSearch({
   flow,
   minimize,
@@ -40,9 +45,32 @@ export function GuidedSearch({
       : "",
   );
   const [error, setError] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const fieldsHeading = useRef<HTMLHeadingElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  // A guide only mounts after an explicit task or catalog navigation. Parked
+  // workspaces keep this tree mounted, so reopening one does not run this again.
+  const focusIntent = useRef<FocusIntent | undefined>({
+    target: task.direct && !task.tools?.options.length ? "query" : "heading",
+  });
+  useLayoutEffect(() => {
+    const intent = focusIntent.current;
+    focusIntent.current = undefined;
+    if (!intent || !document.hasFocus()) return;
+    const focused = document.activeElement;
+    if (focused !== document.body && focused !== intent.from) return;
+    const target =
+      intent.target === "query"
+        ? searchInput.current
+        : intent.target === "fields"
+          ? fieldsHeading.current
+          : heading.current;
+    if (target && !target.closest("[hidden], [inert]")) target.focus();
+  });
   const active = guide?.options.find((o) => o.key === key);
   async function search() {
     if (pending || query.trim().length < 2) return;
+    const from = document.activeElement;
     setPending(true);
     setError("");
     flow.setError("");
@@ -53,14 +81,15 @@ export function GuidedSearch({
         task.action === "next"
           ? { parent: flow.steps[task.before - 1].quote.id, row: task.row }
           : undefined;
-      setGuide(
-        await post<Guide>({
-          action: "guide",
-          query,
-          budget: flow.budget,
-          origin,
-        }),
-      );
+      const results = await post<Guide>({
+        action: "guide",
+        query,
+        budget: flow.budget,
+        origin,
+      });
+      if (results.options.length)
+        focusIntent.current = { target: "heading", from };
+      setGuide(results);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Search failed. Try again.");
     } finally {
@@ -107,13 +136,19 @@ export function GuidedSearch({
         <div className="tool-header">
           <AppMark design={icon} title={active.name} />
           <div>
-            <h2>{active.name}</h2>
+            <h2 ref={heading} tabIndex={-1}>
+              {active.name}
+            </h2>
             <p>{active.studio.rate}</p>
           </div>
           <button
             type="button"
             className="change-input"
             onClick={() => {
+              focusIntent.current = {
+                target: "heading",
+                from: document.activeElement,
+              };
               pick("");
               selected();
             }}
@@ -124,7 +159,9 @@ export function GuidedSearch({
         </div>
       ) : (
         <>
-          <h2>{guide?.options.length ? "Choose a tool" : "Find a tool"}</h2>
+          <h2 ref={heading} tabIndex={-1}>
+            {guide?.options.length ? "Choose a tool" : "Find a tool"}
+          </h2>
         </>
       )}
       {!active?.studio && (
@@ -140,12 +177,12 @@ export function GuidedSearch({
           >
             <Search size={17} aria-hidden="true" />
             <input
-              autoFocus={task.direct && !guide}
+              ref={searchInput}
               aria-label="Tool search"
               placeholder="Tool or provider"
               value={query}
               maxLength={120}
-              disabled={pending}
+              readOnly={pending}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setGuide(undefined);
@@ -154,7 +191,8 @@ export function GuidedSearch({
             />
             <button
               className="primary"
-              disabled={pending || query.trim().length < 2}
+              aria-disabled={pending || undefined}
+              disabled={query.trim().length < 2}
             >
               {pending ? "Searching…" : "Find tools"}
             </button>
@@ -190,7 +228,12 @@ export function GuidedSearch({
                     style={{ "--match": design.base } as React.CSSProperties}
                     aria-pressed={key === o.key}
                     onClick={(event) => {
+                      const from = document.activeElement;
                       const choose = () => {
+                        focusIntent.current = {
+                          target: active || o.studio ? "heading" : "fields",
+                          from,
+                        };
                         pick(active ? "" : o.key);
                         selected(active ? undefined : o);
                         flow.setError("");
@@ -262,7 +305,9 @@ export function GuidedSearch({
       ) : (
         active && (
           <div key={key} className="guided-fields">
-            <h3>Set your inputs</h3>
+            <h3 ref={fieldsHeading} tabIndex={-1}>
+              Set your inputs
+            </h3>
             {guide?.fields && (
               <p>Connect one or more fields from your selected record.</p>
             )}

@@ -77,7 +77,7 @@ const changed = {
   queryParams: { year: 2026 },
   body: { open: false },
 };
-function setup(t: TestContext) {
+function setup(t: TestContext, textResult = false) {
   const dir = mkdtempSync(join(tmpdir(), "burn-versions-"));
   t.after(() => rmSync(dir, { force: true, recursive: true }));
   const { owner, cookie } = guest(undefined, dir);
@@ -134,6 +134,16 @@ function setup(t: TestContext) {
       send,
       render: async (artifact) => ({
         ...artifact,
+        ...(textResult
+          ? {
+              assets: [
+                { kind: "text", text: "Original transcript" },
+                { kind: "audio", url: "https://output.example.test/result.wav?sig=fixture" },
+              ],
+              rows: [],
+              sourceJSON: '{"transcript":"Original transcript"}',
+            }
+          : {}),
         program,
         minutes: null,
         adapted: false,
@@ -328,6 +338,99 @@ test("edited views and multi-step history stay isolated from original execution 
   assert.equal(reopened.steps.length, 2);
   assert.equal(reopened.steps[0].quote.remaining, "Look up details");
   assert.deepEqual(reopened.steps[0].result.desk, desk);
+});
+test("studio text edits reopen as private view state, without changing provider artifacts or reruns", async (t) => {
+  const { dir, owner, ticket, process, calls, send, start } = setup(t, true);
+  const first = await start();
+  const textEdits = [{ index: 0, text: "Corrected transcript\n<script>literal</script>" }];
+  const request = {
+    action: "save",
+    name: "Transcript",
+    index: 0,
+    ref: first,
+    steps: [{ id: ticket.id, program, textEdits }],
+  };
+  const ref = { appId: first.appId, version: first.version };
+  const save = saveRequest.parse({ ...request, ref });
+  const rejectedShape = (edits: unknown) =>
+    saveRequest.safeParse({
+      ...save,
+      steps: [{ ...save.steps[0], textEdits: edits }],
+    }).success;
+  assert.equal(rejectedShape([{ index: 0, text: "x".repeat(32001) }]), false);
+  assert.equal(rejectedShape([{ index: 0, text: "\u0000hidden" }]), false);
+  assert.equal(rejectedShape([{ index: 20, text: "wrong slot" }]), false);
+  assert.equal(
+    rejectedShape([{ ...textEdits[0], url: "https://signed.example.test/" }]),
+    false,
+  );
+  for (const edits of [
+    [...textEdits, ...textEdits],
+    [{ index: 1, text: "Audio is not text" }],
+    [{ index: 3, text: "No such asset" }],
+  ]) {
+    const forged = saveRequest.parse({
+      ...save,
+      steps: [{ ...save.steps[0], textEdits: edits }],
+    });
+    await assert.rejects(saveApp(owner, forged, dir), /no longer match/);
+  }
+  const other = guest(undefined, dir).owner;
+  await assert.rejects(saveApp(other, save, dir));
+  const version2 = await saveApp(owner, save, dir);
+  await assert.rejects(openApp(other, version2, dir));
+  const [original, edited] = await Promise.all([
+    openApp(owner, first, dir),
+    openApp(owner, version2, dir),
+  ]);
+  assert.equal(original.steps[0].result.textEdits, undefined);
+  const result = edited.steps[0].result;
+  assert.deepEqual(result.textEdits, textEdits);
+  assert.deepEqual(result.assets, original.steps[0].result.assets);
+  assert.equal(result.assets?.[0].text, "Original transcript");
+  assert.equal(result.sourceJSON, '{"transcript":"Original transcript"}');
+  assert.equal(result.cost, original.steps[0].result.cost);
+  assert.deepEqual((await listApps(owner, dir))[0].receipts[0].input, input);
+  assert.deepEqual(calls, [ticket.id]);
+
+  const next = await bindDraft(
+    owner,
+    {
+      ...ticket,
+      id: randomUUID(),
+      step: 2,
+      goal: "Classify the transcript",
+      operation: "Classify the transcript",
+      remaining: undefined,
+      library: { base: 2, from: 2, appId: first.appId },
+      origin: {
+        parent: ticket.id,
+        row: "0",
+        title: "Transcript",
+        bindings: [{ from: "Edited text", to: "Content" }],
+      },
+    },
+    dir,
+  );
+  await process().run(owner, next.id, verify(next.token, owner));
+  const current = (await listApps(owner, dir))[0];
+  assert.deepEqual(
+    (await openApp(owner, current, dir)).steps[0].result.textEdits,
+    textEdits,
+  );
+  const rerunQuote = await rerun(owner, current, changed, send, dir);
+  assert.deepEqual(rerunQuote.input, changed);
+  assert.equal(rerunQuote.remaining, "Classify the transcript");
+  assert.equal(rerunQuote.price, 0);
+  assert.equal("textEdits" in rerunQuote, false);
+  assert.deepEqual(calls, [ticket.id, next.id]);
+  await process().run(owner, rerunQuote.id, verify(rerunQuote.token, owner));
+  const fresh = (await listApps(owner, dir))[0];
+  assert.equal((await openApp(owner, fresh, dir)).steps[0].result.textEdits, undefined);
+  assert.deepEqual(
+    (await openApp(owner, current, dir)).steps[0].result.textEdits,
+    textEdits,
+  );
 });
 test("new published catalog entries are ranked by metadata and restricted to public reads", () => {
   const items = listings(

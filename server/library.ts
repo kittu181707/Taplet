@@ -3,6 +3,7 @@ import { refreshStudio } from "./studio";
 import { resolveIcon } from "@/lib/dock-icon";
 import { z } from "zod";
 import { profile, value, validateView } from "@/lib/layout";
+import { canSaveStudioText, maxStudioTextEditLength } from "@/lib/studio";
 import {
   maxSteps,
   type Quote,
@@ -73,6 +74,20 @@ export const saveRequest = z
             id: z.uuid(),
             program: z.string().max(650),
             desk: settings.optional(),
+            textEdits: z
+              .array(
+                z
+                  .object({
+                    index: z.number().int().min(0).max(19),
+                    text: z
+                      .string()
+                      .max(maxStudioTextEditLength)
+                      .refine(canSaveStudioText),
+                  })
+                  .strict(),
+              )
+              .max(20)
+              .optional(),
           })
           .strict(),
       )
@@ -85,6 +100,17 @@ export const reprice = z
   .strict();
 
 function checked(step: SavedStep, result: Result) {
+  // The editor overlay is view state, not a new provider result or a receipt.
+  const edited = new Set<number>();
+  for (const { index, text } of step.textEdits ?? []) {
+    if (
+      edited.has(index) ||
+      result.assets?.[index]?.kind !== "text" ||
+      !canSaveStudioText(text)
+    )
+      throw new Problem("These text edits no longer match the original result.");
+    edited.add(index);
+  }
   const p = profile(result.rows),
     desk = step.desk;
   if (!p.count) return;
@@ -187,6 +213,7 @@ export async function openApp(
           result: {
             ...result,
             desk: s.desk,
+            textEdits: s.textEdits,
             program: s.program ?? result.program,
             minutes: s.desk ? s.desk.limit : result.minutes,
             viewToken: issueView(profile(result.rows), owner),

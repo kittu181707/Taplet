@@ -234,6 +234,24 @@ export function useFlow(
       ),
     );
   }
+  function updateTextEdit(id: string, position: number, text: string) {
+    setSteps((current) =>
+      current.map((step) => {
+        const result = step.result;
+        const source = result?.assets?.[position];
+        if (step.quote.id !== id || !result || source?.kind !== "text")
+          return step;
+        const edits = (result.textEdits ?? []).filter(
+          (e) => e.index !== position,
+        );
+        if (text !== (source.text ?? "")) edits.push({ index: position, text });
+        return {
+          ...step,
+          result: { ...result, textEdits: edits.length ? edits : undefined },
+        };
+      }),
+    );
+  }
   async function request(
     action: "plan" | "next" | "approve" | "status",
     row?: string,
@@ -444,6 +462,7 @@ export function useFlow(
         id: s.quote.id,
         program: s.result!.program,
         desk: desks.current.get(s.quote.id)?.(),
+        textEdits: s.result!.textEdits,
       }));
   }
   return {
@@ -471,6 +490,7 @@ export function useFlow(
     visit,
     reset,
     updateView,
+    updateTextEdit,
     transferAsset,
     submit,
     guide,

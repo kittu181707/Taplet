@@ -22,7 +22,7 @@ export function JobReceipt({ steps }: { steps: ReceiptStep[] }) {
     }));
   if (!completed.length) return null;
 
-  const unresolved = steps.some(
+  const unresolved = steps.find(
     ({ phase, quote }) =>
       phase === "waiting" || (phase === "failed" && quote.price > 0),
   );
@@ -57,7 +57,11 @@ export function JobReceipt({ steps }: { steps: ReceiptStep[] }) {
       <details style={{ width: "100%", minWidth: 0 }}>
         <summary>
           <b role="status">
-            <ReceiptText size={16} aria-hidden="true" />
+            <ReceiptText
+              className="receipt-icon"
+              size={16}
+              aria-hidden="true"
+            />
             {micros === null
               ? "Total pending"
               : "Task total " + dollars(micros / 1e6)}
@@ -67,6 +71,15 @@ export function JobReceipt({ steps }: { steps: ReceiptStep[] }) {
             <ChevronDown size={15} aria-hidden="true" />
           </span>
         </summary>
+        {micros === null && (
+          <p className="receipt-note">
+            {unresolved?.phase === "waiting"
+              ? `Waiting for the result of step ${unresolved.quote.step}.`
+              : unresolved
+                ? `Step ${unresolved.quote.step} failed. Its charge is unconfirmed.`
+                : "A completed step has no confirmed charge."}
+          </p>
+        )}
         <dl>
           {completed.map(({ quote, cost }) => (
             <Fragment key={quote.step}>

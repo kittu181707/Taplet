@@ -358,8 +358,11 @@ details[open] > :not(summary),
   margin: 20px 0 25px;
   font-size: 14px;
 }
-details[open] summary svg {
+details[open] summary svg:not(.receipt-icon) {
   transform: rotate(180deg);
+}
+.bill .receipt-note {
+  margin: 10px 0 0;
 }
 dl {
   display: grid;

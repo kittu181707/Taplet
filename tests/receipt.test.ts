@@ -37,6 +37,8 @@ test("chain itemizes actual Monid charges and limits without exposing raw data",
   );
   assert.match(html, /Task total \$0\.010117/);
   assert.match(html, /Monid receipt · 3 steps/);
+  assert.match(html, /<svg[^>]*class="[^"]*\breceipt-icon\b/);
+  assert.doesNotMatch(html, /receipt-note/);
   assert.match(
     html,
     /Tool 1.*Provider 1.*Approved max \$0\.02 · Charged \$0\.01/,
@@ -58,6 +60,7 @@ test("missing or invalid actuals never turn into a free call or a partial total"
     const html = render(a, line(2, 0.01, cost));
     assert.match(html, /Total pending/);
     assert.match(html, /Charge unconfirmed/);
+    assert.match(html, /A completed step has no confirmed charge\./);
     assert.doesNotMatch(html, /Task total|Charged \$0\.00/);
   }
   assert.match(
@@ -72,9 +75,13 @@ test("review is not a charge; waiting and failed paid steps prevent a final tota
   const review = render(...done, { ...next, phase: "review" });
   assert.match(review, /Task total \$0\.01/);
   assert.doesNotMatch(review, /Tool 3|Provider 3|\$0\.04/);
-  for (const phase of ["waiting", "failed"] as const) {
+  for (const [phase, reason] of [
+    ["waiting", /Waiting for the result of step 3\./],
+    ["failed", /Step 3 failed\. Its charge is unconfirmed\./],
+  ] as const) {
     const html = render(...done, { ...next, phase });
     assert.match(html, /Total pending/);
+    assert.match(html, reason);
     assert.doesNotMatch(html, /Task total|Tool 3/);
   }
 });

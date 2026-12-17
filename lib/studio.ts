@@ -51,6 +51,14 @@ export type Asset = {
   mime?: string;
   expires?: string;
 };
+export type StudioTextEdit = { index: number; text: string };
+export const maxStudioTextEditLength = 32000;
+export function canSaveStudioText(text: string) {
+  return (
+    text.length <= maxStudioTextEditLength &&
+    !/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(text)
+  );
+}
 export function caption(key: string) {
   return key
     .replace(/([a-z])([A-Z])/g, "$1 $2")

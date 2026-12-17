@@ -21,7 +21,12 @@ export type Entry = { ticket: Ticket; expires: number } & (
   | { status: "failed"; error: string }
 );
 
-export type SavedStep = { id: string; program?: string; desk?: DeskState };
+export type SavedStep = {
+  id: string;
+  program?: string;
+  desk?: DeskState;
+  textEdits?: Result["textEdits"];
+};
 export type Revision = VersionRef & {
   savedAt: number;
   goal: string;

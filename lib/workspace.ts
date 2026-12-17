@@ -117,6 +117,7 @@ export type Result = Artifact &
     viewToken: string;
     saved?: VersionRef;
     desk?: DeskState;
+    textEdits?: import("./studio").StudioTextEdit[];
   };
 
 export function dollars(amount: number) {

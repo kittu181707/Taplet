@@ -871,6 +871,9 @@ function Session({
                     <StudioResults
                       result={result}
                       quote={quote}
+                      onTextEdit={(position, text) =>
+                        flow.updateTextEdit(quote.id, position, text)
+                      }
                       renderHandoff={(asset, position) => (
                         <AssetHandoff
                           key={position}

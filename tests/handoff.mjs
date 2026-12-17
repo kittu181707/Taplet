@@ -36,6 +36,13 @@ try {
     fields: [field, { ...field, key: "quality", choices: ["low", "high"] }],
     rate: "$0.05 per run",
   };
+  const secondResult = {
+    ...result,
+    assets: [{ kind: "text", text: "Second result" }],
+    cost: 0.05,
+  };
+  const saved = { appId: "transcript-app", version: 1, name: "Transcript app" };
+  let secondQuote, savedSteps;
   await p.route("**/api/workspace", (r) => {
     const d = r.request().postDataJSON();
     calls.push(d);
@@ -55,8 +62,8 @@ try {
           { name: "Correct type", key: "b", studio, query: "alternate search" },
         ],
       });
-    if (d.action === "handoff")
-      return ok({
+    if (d.action === "handoff") {
+      secondQuote = {
         ...quote,
         step: 2,
         id: "b",
@@ -71,17 +78,44 @@ try {
           row: "0",
           bindings: [{ from: "Edited text", to: "Content" }],
         },
-      });
+      };
+      return ok(secondQuote);
+    }
     if (d.action === "approve")
-      return ok(
-        d.token === "a"
-          ? result
-          : {
-              ...result,
-              assets: [{ kind: "text", text: "Second result" }],
-              cost: 0.05,
-            },
-      );
+      return ok(d.token === "a" ? result : secondResult);
+    if (d.action === "save") {
+      savedSteps = d.steps;
+      return ok(saved);
+    }
+    if (d.action === "list")
+      return ok([{ ...saved, receipts: [], savedAt: Date.now() }]);
+    if (d.action === "open")
+      return ok({
+        ref: saved,
+        goal: "Process an existing file",
+        index: 1,
+        steps: [
+          {
+            quote: { ...quote, token: "", remaining: "Classify text" },
+            task: "Process an existing file",
+            result: { ...result, textEdits: savedSteps[0].textEdits },
+          },
+          {
+            quote: { ...secondQuote, token: "" },
+            task: "Classify text",
+            result: secondResult,
+          },
+        ],
+      });
+    if (d.action === "rerun")
+      return ok({
+        ...quote,
+        title: saved.name,
+        id: "fresh",
+        token: "fresh",
+        price: 0.05,
+        remaining: "Classify text",
+      });
     return r.abort();
   });
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
@@ -139,10 +173,32 @@ try {
   assert.ok(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
+  await click("Save app");
+  await p.getByLabel("App name").fill(saved.name);
+  await click("Save to library");
+  await p.getByText("Saved · Transcript app · V1", { exact: true }).waitFor();
+  assert.deepEqual(savedSteps[0].textEdits, [{ index: 0, text: "Public edit" }]);
+  assert.equal(savedSteps[1].textEdits, undefined);
+  assert.equal(JSON.stringify(savedSteps).includes("Source copy"), false);
+  await p.evaluate(() => sessionStorage.clear());
+  await p.reload();
+  await click("Saved apps");
+  await click("Open");
+  await p.locator('[data-step="2"]').waitFor();
+  await p.locator(".progress button").nth(0).click();
+  const editor = p.locator('[data-step="1"]').getByLabel("Editable result");
+  assert.equal(await editor.inputValue(), "Public edit");
+  const afterOpen = calls.length;
+  await click("Restore original text");
+  assert.equal(await editor.inputValue(), "Source copy");
+  assert.equal(calls.length, afterOpen);
+  await click("Run again");
+  await click("Review fresh quote");
+  await p.getByRole("button", { name: "Approve $0.05 & run", exact: true }).waitFor();
+  assert.deepEqual(calls.at(-1), { action: "rerun", ref: { appId: saved.appId, version: 1 }, input: {} });
+  assert.equal(calls.filter((c) => c.action === "approve").length, 2);
   assert.deepEqual(errors, []);
-  console.log(
-    "Passed result handoff, compatible filtering, edited text, step navigation and separate approvals.",
-  );
+  console.log("Passed edited-text handoff, private save/reopen, restore and fresh rerun approval.");
 } finally {
   await browser.close();
 }

@@ -59,6 +59,7 @@ import {
   type Control,
   type Asset,
   type Studio,
+  type StudioTextEdit,
 } from "@/lib/studio";
 import type { ToolInput, Quote, Result } from "@/lib/workspace";
 import { numericStops, requestOptions } from "@/lib/input-options";
@@ -81,6 +82,10 @@ const form = createContext<Binding[]>([]);
 const output = createContext<Asset[]>([]);
 type Handoff = (asset: Asset, index: number) => ReactNode;
 const handoff = createContext<Handoff | undefined>(undefined);
+const textEditor = createContext<{
+  edits?: StudioTextEdit[];
+  update: (index: number, text: string) => void;
+}>({ update: () => {} });
 const originalMedia = createContext<{ kind?: Control["file"]; url: string }>({
   url: "",
 });
@@ -1258,7 +1263,9 @@ function Player({ asset, index }: { asset: Asset; index: number }) {
   const [match, select] = useState(0);
   const [failed, fail] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [text, edit] = useState(asset.text ?? "");
+  const { edits, update } = useContext(textEditor);
+  const originalText = asset.text ?? "";
+  const text = edits?.find((e) => e.index === index)?.text ?? originalText;
   if (asset.kind === "text") {
     const count = query ? text.split(query).length - 1 : 0;
     const words = text.match(/\S+/g)?.length ?? 0;
@@ -1329,9 +1336,9 @@ function Player({ asset, index }: { asset: Asset; index: number }) {
             type="button"
             aria-label="Restore original text"
             title="Restore original text"
-            disabled={text === asset.text}
+            disabled={text === originalText}
             onClick={() => {
-              edit(asset.text ?? "");
+              update(index, originalText);
               select(-1);
               find("");
             }}
@@ -1348,7 +1355,7 @@ function Player({ asset, index }: { asset: Asset; index: number }) {
           )}
           value={text}
           onChange={(e) => {
-            edit(e.target.value);
+            update(index, e.target.value);
             select(-1);
           }}
         />
@@ -1544,10 +1551,12 @@ const players = createLibrary({
 export function StudioResults({
   quote,
   result,
+  onTextEdit,
   renderHandoff,
 }: {
   quote: Quote;
   result: Result;
+  onTextEdit: (index: number, text: string) => void;
   renderHandoff?: Handoff;
 }) {
   const [files, setFiles] = useState(result.assets!);
@@ -1568,6 +1577,16 @@ export function StudioResults({
         action: "links",
         id: quote.id,
       });
+      // Refreshing file links must not swap the outputs an editor is bound to.
+      if (
+        files.length !== updated.assets.length ||
+        files.some(
+          (file, i) =>
+            file.kind !== updated.assets[i].kind ||
+            (file.kind === "text" && file.text !== updated.assets[i].text),
+        )
+      )
+        throw Error("These outputs changed. Run again to get new results.");
       setFiles(updated.assets);
       set("Links refreshed");
     } catch (e) {
@@ -1602,13 +1621,17 @@ export function StudioResults({
             url: src.startsWith("https://") ? src : "",
           }}
         >
-          <output.Provider value={files}>
-            <Renderer
-              library={players}
-              response={program}
-              isStreaming={false}
-            />
-          </output.Provider>
+          <textEditor.Provider
+            value={{ edits: result.textEdits, update: onTextEdit }}
+          >
+            <output.Provider value={files}>
+              <Renderer
+                library={players}
+                response={program}
+                isStreaming={false}
+              />
+            </output.Provider>
+          </textEditor.Provider>
         </originalMedia.Provider>
       </handoff.Provider>
       {result.receiptId && files.some((f) => f.url?.startsWith("https://")) && (
