@@ -54,13 +54,7 @@ export function Brand({
             d="M14 14 29 19.5 23.6 21.7 28.6 26.7 26 29.3 21 24.3 19 29Z"
           />
         </svg>
-        <strong>
-          {Array.from(product).map((letter, i) => (
-            <b key={i} style={{ "--i": i } as CSSProperties}>
-              {letter}
-            </b>
-          ))}
-        </strong>
+        <strong>{product}</strong>
       </span>
     </button>
   );
@@ -247,9 +241,6 @@ export function RecentWheel(props: RecentProps & { disabled: boolean }) {
             );
           })}
         </div>
-        {!apps.length && (
-          <p className="empty-recents">Your apps will appear here</p>
-        )}
       </div>
     </section>
   );

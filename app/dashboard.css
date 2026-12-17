@@ -29,18 +29,17 @@ header .brand {
 .taplet-lockup {
   display: inline-flex;
   align-items: center;
-  gap: 0.31em;
+  gap: 0.2em;
 }
 .taplet-lockup svg {
   width: 1.12em;
   height: 1.12em;
 }
 .taplet-lockup strong {
+  display: block;
   font-weight: 850;
-}
-.taplet-lockup b {
-  display: inline-block;
-  font-weight: inherit;
+  font-kerning: normal;
+  letter-spacing: -0.075em;
 }
 .taplet-window {
   opacity: 0;
@@ -56,8 +55,8 @@ header .brand {
   .taplet-window {
     animation: taplet-open 1.1s var(--ease);
   }
-  .taplet-lockup b {
-    animation: taplet-wave 0.38s calc(0.32s + var(--i) * 0.045s) var(--ease);
+  .taplet-lockup strong {
+    animation: taplet-wave 0.38s 0.32s var(--ease);
   }
   @keyframes taplet-press {
     0%,
@@ -499,22 +498,6 @@ body:has([data-front] .launchpad) {
   -webkit-box-orient: vertical;
   text-shadow: 0 1px 4px #17131b50;
 }
-.empty-recents {
-  z-index: 3;
-  pointer-events: none;
-  position: absolute;
-  top: calc(min(5dvh, 14%) + 2dvh);
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  margin: 0;
-  padding: 7px 12px;
-  background: #fffdf7;
-  border-radius: 9px;
-  font-size: clamp(11px, 1vw, 15px);
-  box-shadow: 0 2px 8px #2614251f;
-  color: #494236;
-}
 .workspace-actions:not([data-turning]) .action-card:focus-visible:enabled {
   --lift: max(-3.5dvh, -30px);
   z-index: 4;
@@ -544,11 +527,6 @@ body:has([data-front] .launchpad) {
   .cover-meta > svg {
     width: 13px;
   }
-  .empty-recents {
-    top: calc(10% + 1dvh);
-    font-size: 11px;
-    padding: 6px 8px;
-  }
 }
 @media (max-height: 640px) {
   .recent-wheel {
@@ -563,7 +541,6 @@ body:has([data-front] .launchpad) {
   .recent-wheel {
     margin-top: 2px;
   }
-  .empty-recents,
   .cover-meta {
     display: none;
   }
