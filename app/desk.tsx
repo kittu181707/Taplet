@@ -63,6 +63,12 @@ import {
   localView,
   type Display,
 } from "@/lib/view-options";
+import {
+  nextRecordSort,
+  orderRecords,
+  recordSortOptions,
+  readRecordSort,
+} from "@/lib/record-sort";
 const duration = (s: number) =>
   [Math.floor(s / 3600) || null, Math.floor(s / 60) % 60, Math.floor(s % 60)]
     .filter((x) => x !== null)
@@ -107,26 +113,19 @@ function useDeskState(result: Result, onView: (view: View) => void) {
       : [];
   }
   const facet = columns(/Facet\("(f\d+)"\)/.exec(result.program)?.[1])[0];
-  const visible = rows.filter(
-    (r) =>
-      (!onlyPicked || ids.includes(r.id)) &&
-      (!facet || !group || String(value(r, facet.key) ?? "") === group) &&
-      [r.title, r.byline, ...Object.values(r.fields ?? {})]
-        .join(" ")
-        .toLowerCase()
-        .includes(filter.trim().toLowerCase()),
+  const order = readRecordSort(fields, sort);
+  const visible = orderRecords(
+    rows.filter(
+      (r) =>
+        (!onlyPicked || ids.includes(r.id)) &&
+        (!facet || !group || String(value(r, facet.key) ?? "") === group) &&
+        [r.title, r.byline, ...Object.values(r.fields ?? {})]
+          .join(" ")
+          .toLowerCase()
+          .includes(filter.trim().toLowerCase()),
+    ),
+    order,
   );
-  const sorted = columns(sort)[0];
-  if (sorted)
-    visible.sort((a, b) => {
-      const x = value(a, sorted.key),
-        y = value(b, sorted.key);
-      if (x === undefined || y === undefined)
-        return Number(x === undefined) - Number(y === undefined);
-      if (typeof x === "number" && typeof y === "number")
-        return sorted.key === "seconds" ? x - y : y - x;
-      return String(x).localeCompare(String(y), undefined, { numeric: true });
-    });
   function pick(next: Row[]) {
     setRestoreIds(null);
     setIds(next.map((r) => r.id));
@@ -220,6 +219,7 @@ function useDeskState(result: Result, onView: (view: View) => void) {
     filter,
     setFilter,
     sort,
+    order,
     setSort,
     limit,
     resize,
@@ -341,6 +341,7 @@ const Filters = defineComponent({
       filterInput,
       setFilter,
       sort,
+      order,
       setSort,
       fields,
       onlyPicked,
@@ -358,16 +359,13 @@ const Filters = defineComponent({
         />
         <select
           aria-label="Sort results"
-          value={sort}
+          value={order ? sort : ""}
           onChange={(e) => setSort(e.target.value)}
         >
           <option value="">Source order</option>
-          {fields.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.kind === "number" && f.key !== "seconds"
-                ? "Highest "
-                : "Sort by "}
-              {f.label}
+          {fields.flatMap(recordSortOptions).map(({ id, label }) => (
+            <option key={id} value={id}>
+              {label}
             </option>
           ))}
         </select>
@@ -618,7 +616,7 @@ const Compare = defineComponent({
   description: catalog.Compare,
   props: binding(),
   component: function Compare({ props }) {
-    const { visible, columns, setSort, sort } = useDesk();
+    const { visible, columns, setSort, sort, order } = useDesk();
     const [differences, show] = useState(false);
     const cols = columns(props.fields).filter(
       (f) =>
@@ -653,19 +651,37 @@ const Compare = defineComponent({
             <table>
               <thead>
                 <tr>
-                  <th>Pick</th>
-                  <th>Result</th>
-                  {cols.map((f) => (
-                    <th key={f.id}>
-                      <button
-                        onClick={() => setSort(sort === f.id ? "" : f.id)}
-                        aria-pressed={sort === f.id}
-                      >
-                        {f.label}
-                        <ArrowUpDown size={13} />
-                      </button>
-                    </th>
-                  ))}
+                  <th scope="col">Pick</th>
+                  <th scope="col">Result</th>
+                  {cols.map((f) => {
+                    const direction =
+                      order?.field.id === f.id ? order.direction : undefined;
+                    const next = nextRecordSort(f, sort);
+                    const label = recordSortOptions(f).find(
+                      (item) => item.id === next,
+                    )?.label;
+                    const Icon =
+                      direction === "ascending"
+                        ? ArrowUp
+                        : direction === "descending"
+                          ? ArrowDown
+                          : ArrowUpDown;
+                    return (
+                      <th key={f.id} scope="col" aria-sort={direction}>
+                        <button
+                          type="button"
+                          onClick={() => setSort(next)}
+                          aria-pressed={!!direction}
+                          title={
+                            label ? "Sort by " + label : "Restore source order"
+                          }
+                        >
+                          {f.label}
+                          <Icon size={13} aria-hidden="true" />
+                        </button>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>

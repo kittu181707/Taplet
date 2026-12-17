@@ -32,6 +32,12 @@ const endpoint = {
           maxFileSizeBytes: 6_000_000,
         },
         plant_date: { type: "string", format: "date" },
+        label_gap_mm: {
+          type: "number",
+          minimum: 1,
+          maximum: 21,
+          multipleOf: 2,
+        },
         surface: { type: "string", enum: ["laminated", "matte"] },
         tool_options: {
           type: "object",
@@ -52,6 +58,7 @@ const endpoint = {
       required: [
         "manifest_url",
         "plant_date",
+        "label_gap_mm",
         "surface",
         "locales",
         "tool_options",
@@ -159,6 +166,24 @@ try {
     await p.getByLabel("Plant date", { exact: true }).inputValue(),
     date,
   );
+  const gap = p.getByLabel("Label gap mm", { exact: true });
+  const slider = p.getByRole("slider", {
+    name: "Adjust Label gap mm",
+    exact: true,
+  });
+  await p.getByText("2 to 20, in steps of 2", { exact: true }).waitFor();
+  assert.equal(await gap.inputValue(), "");
+  await slider.press("Home");
+  assert.equal(await gap.inputValue(), "2");
+  await slider.press("ArrowRight");
+  assert.equal(await gap.inputValue(), "4");
+  await slider.press("End");
+  assert.equal(await gap.inputValue(), "20");
+  await p.setViewportSize({ width: 320, height: 844 });
+  assert.equal(
+    await p.evaluate(() => document.documentElement.scrollWidth),
+    320,
+  );
   await button("Laminated").click();
   await button("Eng").click();
   await button("Fra").click();
@@ -190,6 +215,7 @@ try {
   assert.deepEqual(calls.at(-1).selection.input.body, {
     manifest_url: url,
     plant_date: date,
+    label_gap_mm: 20,
     surface: "laminated",
     locales: ["eng", "fra"],
     tool_options: { border: false },
@@ -208,7 +234,7 @@ try {
     true,
   );
   console.log(
-    "PASS independent synthetic catalog schema, 5 distinct typed controls, real local quote validation. No external network, upload, approval, or tool run.",
+    "PASS independent synthetic catalog schema, 6 distinct typed controls, real local quote validation. No external network, upload, approval, or tool run.",
   );
 } finally {
   await browser.close();

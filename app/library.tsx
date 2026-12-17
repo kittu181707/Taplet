@@ -394,6 +394,7 @@ export function Library({
 }) {
   const { savedApp, steps, index, result, quote, busy } = flow;
   const dialog = useRef<HTMLDialogElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<Summary[]>([]);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -407,6 +408,7 @@ export function Library({
       return;
     }
     dialog.current?.showModal();
+    if (panel === "save") nameInput.current?.focus();
     setMessage("");
     setError("");
     setCopy(false);
@@ -448,6 +450,7 @@ export function Library({
     }
   }
   function save() {
+    if (pending || !name.trim()) return;
     const snapshot = flow.snapshot();
     if (
       snapshot.some((s) => s.textEdits?.some((e) => !canSaveStudioText(e.text)))
@@ -615,7 +618,12 @@ export function Library({
             </>
           )}
           {panel === "save" && (
-            <>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save();
+              }}
+            >
               <p>
                 Save results, layout and edits. Clearing this browser’s cookies
                 removes access.
@@ -624,6 +632,7 @@ export function Library({
                 <label>
                   App name
                   <input
+                    ref={nameInput}
                     maxLength={80}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -640,15 +649,11 @@ export function Library({
                   Save as a separate app
                 </label>
               )}
-              <button
-                className="primary"
-                disabled={!name.trim()}
-                onClick={save}
-              >
+              <button type="submit" className="primary" disabled={!name.trim()}>
                 <Bookmark size={16} />
                 {savedApp && !copy ? "Save new version" : "Save to library"}
               </button>
-            </>
+            </form>
           )}
           {panel === "rerun" && first && (
             <>

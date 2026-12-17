@@ -12,10 +12,10 @@ import {
   Check,
   Timer,
 } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { dollars, type Guide } from "@/lib/workspace";
 import { Inputs } from "./library";
-import { post, type useFlow } from "./use-flow";
+import { post, Rejected, type useFlow } from "./use-flow";
 type FocusIntent = {
   target: "heading" | "query" | "fields";
   from?: Element | null;
@@ -36,6 +36,7 @@ export function GuidedSearch({
     return task.query ?? (request.length <= 120 ? request : "");
   });
   const [pending, setPending] = useState(false);
+  const currentSearch = useRef<AbortController | null>(null);
   const [guide, setGuide] = useState<Guide | undefined>(task.tools);
   const [key, pick] = useState(
     !task.tools?.choose &&
@@ -68,13 +69,31 @@ export function GuidedSearch({
           : heading.current;
     if (target && !target.closest("[hidden], [inert]")) target.focus();
   });
+  useEffect(
+    () => () => {
+      currentSearch.current?.abort();
+      currentSearch.current = null;
+    },
+    [],
+  );
   const active = guide?.options.find((o) => o.key === key);
+  function cancelSearch() {
+    const cancelled = currentSearch.current;
+    currentSearch.current = null;
+    cancelled?.abort();
+    focusIntent.current = undefined;
+    setPending(false);
+  }
   async function search() {
-    if (pending || query.trim().length < 2) return;
+    const requested = query.trim();
+    if (currentSearch.current || requested.length < 2) return;
+    const handle = new AbortController();
+    currentSearch.current = handle;
     const from = document.activeElement;
     setPending(true);
     setError("");
     flow.setError("");
+    if (key) selected();
     pick("");
     setGuide(undefined);
     try {
@@ -82,19 +101,26 @@ export function GuidedSearch({
         task.action === "next"
           ? { parent: flow.steps[task.before - 1].quote.id, row: task.row }
           : undefined;
-      const results = await post<Guide>({
-        action: "guide",
-        query,
-        budget: flow.budget,
-        origin,
-      });
+      const results = await post<Guide>(
+        { action: "guide", query: requested, budget: flow.budget, origin },
+        handle.signal,
+      );
+      if (currentSearch.current !== handle) return;
       if (results.options.length)
         focusIntent.current = { target: "heading", from };
       setGuide(results);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Search failed. Try again.");
+      if (currentSearch.current === handle)
+        setError(
+          e instanceof Rejected
+            ? e.message
+            : "Couldn't reach the tool catalog. Try searching again.",
+        );
     } finally {
-      setPending(false);
+      if (currentSearch.current === handle) {
+        currentSearch.current = null;
+        setPending(false);
+      }
     }
   }
   const icon = active?.studio
@@ -128,7 +154,13 @@ export function GuidedSearch({
               <Minus size={15} />
             </button>
           )}
-          <button className="subtle" onClick={flow.stop}>
+          <button
+            className="subtle"
+            onClick={() => {
+              cancelSearch();
+              flow.stop();
+            }}
+          >
             <ArrowLeft size={14} /> Go back
           </button>
         </div>
@@ -183,10 +215,12 @@ export function GuidedSearch({
               placeholder="Tool or provider"
               value={query}
               maxLength={120}
-              readOnly={pending}
               onChange={(e) => {
+                cancelSearch();
                 setQuery(e.target.value);
+                setError("");
                 setGuide(undefined);
+                if (key) selected();
                 pick("");
               }}
             />
@@ -198,6 +232,21 @@ export function GuidedSearch({
               {pending ? "Searching…" : "Find tools"}
             </button>
           </form>
+          {pending && (
+            <div className="between">
+              <small role="status">Searching the Monid catalog.</small>
+              <button
+                type="button"
+                className="subtle"
+                onClick={() => {
+                  cancelSearch();
+                  searchInput.current?.focus();
+                }}
+              >
+                Cancel search
+              </button>
+            </div>
+          )}
           {error && <p role="alert">{error}</p>}
           {guide?.unverified && (
             <p role="status">
@@ -208,8 +257,8 @@ export function GuidedSearch({
           )}
           {guide && !guide.unverified && !guide.options.length && (
             <p role="status">
-              No compatible tools found. Try a shorter description or another
-              source.
+              No compatible {flow.budget === "free" ? "free " : ""}tools found.
+              Try naming the input and result, like PDF to text.
             </p>
           )}
           <div

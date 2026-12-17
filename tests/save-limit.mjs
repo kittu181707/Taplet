@@ -57,8 +57,14 @@ try {
   await click("Save app");
   const dialog = page.getByRole("dialog", { name: "Save app", exact: true });
   const name = dialog.getByLabel("App name");
+  await dialog.waitFor();
+  assert.equal(
+    await name.evaluate((input) => document.activeElement === input),
+    true,
+    "Opening Save app should put keyboard focus in the app name",
+  );
   await name.fill("Kept transcripts");
-  await click("Save to library");
+  await name.press("Enter");
   const error = await dialog.getByRole("alert").innerText();
   const size = error.match(/This save is (\d+) KB \(limit: 512 KB\)/);
   assert.ok(Number(size?.[1]) > 512, error);
@@ -75,7 +81,7 @@ try {
   await editors.nth(5).fill("Shorter final transcript.");
   await click("Save app");
   await name.fill("Kept transcripts");
-  await click("Save to library");
+  await name.press("Enter");
   await page
     .getByText("Saved · Kept transcripts · V1", { exact: true })
     .waitFor();
@@ -90,7 +96,9 @@ try {
   assert.equal(edited[0].text, longEdit);
   assert.equal(edited[5].text, "Shorter final transcript.");
   assert.deepEqual(errors, []);
-  console.log("Passed UTF-8 save limit, kept edits, and successful retry.");
+  console.log(
+    "Passed keyboard save, UTF-8 size validation, and a single successful retry.",
+  );
 } finally {
   await browser.close();
 }

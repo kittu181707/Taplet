@@ -536,11 +536,39 @@ function ChoicesControl({ field: f, value, set }: Binding) {
     </Field>
   );
 }
+// A native range steps from min. Schema multiples are measured from zero, so
+// shift the endpoints to the first and last valid values before using it.
+function steppedEdge(
+  bound: number | undefined,
+  step: number | undefined,
+  upper = false,
+) {
+  if (bound === undefined || !step) return bound;
+  const tick = bound / step;
+  const tolerance = Math.min(
+    1e-8,
+    Number.EPSILON * Math.max(1, Math.abs(tick)) * 4,
+  );
+  const index = upper
+    ? Math.floor(tick + tolerance)
+    : Math.ceil(tick - tolerance);
+  return Number.isSafeInteger(index)
+    ? Number((index * step).toPrecision(15))
+    : bound;
+}
 function QuantityControl({ field: f, value, set }: Binding) {
   const scale = measurementScale(f) ?? 1;
-  const min = f.min === undefined ? undefined : f.min / scale,
-    max = f.max === undefined ? undefined : f.max / scale;
   const step = f.step ? f.step / scale : f.kind === "integer" ? 1 : undefined;
+  const min = steppedEdge(
+      f.min === undefined ? undefined : f.min / scale,
+      step,
+    ),
+    max = steppedEdge(
+      f.max === undefined ? undefined : f.max / scale,
+      step,
+      true,
+    );
+  const rangeHint = useId();
   const stops = numericStops(f);
   const range = min !== undefined && max !== undefined && min < max;
   const attrs = {
@@ -602,9 +630,22 @@ function QuantityControl({ field: f, value, set }: Binding) {
           <input
             type="range"
             aria-label={"Adjust " + caption(f.key)}
+            aria-describedby={f.step ? rangeHint : undefined}
             value={n}
             {...attrs}
             step={step ?? (max - min) / 100}
+            onClick={(e) => {
+              // Clicking the initial thumb is still an explicit choice.
+              if (!value) set(e.currentTarget.value);
+            }}
+            onKeyDown={(e) => {
+              const boundary =
+                e.key === "Home" ? min : e.key === "End" ? max : undefined;
+              if (boundary !== undefined) {
+                e.preventDefault();
+                set(String(boundary));
+              }
+            }}
           />
         ) : (
           <button
@@ -640,6 +681,11 @@ function QuantityControl({ field: f, value, set }: Binding) {
           </button>
         )}
       </div>
+      {range && f.step && stops.length <= 1 && (
+        <small id={rangeHint}>
+          {min} to {max}, in steps of {step}
+        </small>
+      )}
     </Field>
   );
 }
