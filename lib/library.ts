@@ -18,3 +18,12 @@ export type Opened = {
   index: number;
   steps: { quote: Quote; task: string; result: Result }[];
 };
+
+// Home shares a launch target. Only the owner gets a restore reference.
+export type HomeApp = {
+  title: string;
+  source: string;
+  provider: string;
+  saved?: VersionRef;
+  runId?: string;
+};

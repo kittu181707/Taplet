@@ -148,7 +148,7 @@ try {
     await input.fill("");
     assert.equal(previews, 1);
     assert.equal(await page.locator(".workspace-actions button").count(), 0);
-    await page.getByText("Your apps will appear here").waitFor();
+    assert.equal(await page.getByText("Your apps will appear here").count(), 0);
     assert.deepEqual(requests, []);
     const saved = button("Saved apps");
     await press(saved);
@@ -241,7 +241,7 @@ try {
     );
     requests.length = 0;
     await press(button("Search tools"));
-    await press(button("Waveforms"));
+    await page.getByLabel("Filter tools by category").selectOption("Waveforms");
     assert.equal(previews, 1);
     assert.equal(await page.locator(".recommendations button").count(), 1);
     await press(button("Search for audio to text"));
@@ -271,7 +271,7 @@ try {
         await page.locator(".plane-cursor").waitFor({ state: "hidden" });
         assert.equal(
           await page
-            .locator(".brand strong svg")
+            .locator(".brand .taplet-pointer")
             .first()
             .evaluate((el) => getComputedStyle(el).animationName),
           "none",

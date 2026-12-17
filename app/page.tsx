@@ -31,7 +31,7 @@ import { QuoteReview } from "./quote-review";
 
 import { useDictation } from "./use-dictation";
 
-import { useDesktop, type RecentDockApp } from "./desktop";
+import { useDesktop, useHomeApps, type RecentDockApp } from "./desktop";
 import { ToolSearchArt } from "./tool-search-art";
 import { moveCard } from "./cards";
 import { Account, useReceipts, useTapFeedback, warmBalance } from "./dashboard";
@@ -267,7 +267,7 @@ function Workspace({
     if (!flow.ready || busy) return;
     if (actualApp && dockTitle) {
       desktop.remember(
-        { id, title: dockTitle, icon: dockIcon, saved },
+        { id, title: dockTitle, icon: dockIcon, saved, runId: first?.quote.id },
         !hadWindow.current,
       );
       hadWindow.current = true;
@@ -284,12 +284,14 @@ function Workspace({
     dockIcon,
     saved,
     id,
-    !!first,
+    first?.quote.id,
     desktop.remember,
     desktop.detach,
   ]);
+  const launching = !quote && !busy && !flow.guide;
+  const homeApps = useHomeApps(front && launching, desktop.recent);
   const older = desktop.parked.filter(
-    ({ id }) => !desktop.recent.some((app) => app.id === id),
+    ({ id }) => !homeApps.some((app) => app.id === id),
   );
   function switchApp(target?: number, starter?: string) {
     voice.reset();
@@ -356,6 +358,11 @@ function Workspace({
   }
   async function restoreDock(app: RecentDockApp) {
     if (app.id !== undefined) return switchApp(app.id);
+    if (!app.saved && app.shared) {
+      voice.reset();
+      moveCard(() => flow.browse(app.shared));
+      return;
+    }
     if (!app.saved || pendingRestore.current || busy) return;
     pendingRestore.current = true;
     voice.reset();
@@ -387,7 +394,6 @@ function Workspace({
     // Fetch the controls while the catalog request is in flight.
     if (searching) void import("./studio").catch(() => {});
   }, [searching]);
-  const launching = !quote && !busy && !flow.guide;
   function showSaved() {
     voice.reset();
     setPanel("list");
@@ -633,7 +639,7 @@ function Workspace({
             </section>
             {front && (
               <RecentWheel
-                apps={desktop.recent}
+                apps={homeApps}
                 restoring={restoring}
                 open={restoreDock}
                 disabled={!flow.ready || opening || voice.active}

@@ -2,13 +2,14 @@
 
 import {
   useCallback,
+  useMemo,
   useEffect,
   useRef,
   useState,
   useLayoutEffect,
 } from "react";
 import { reference } from "./use-flow";
-import type { Opened } from "@/lib/library";
+import type { HomeApp, Opened } from "@/lib/library";
 import type { VersionRef } from "@/lib/workspace";
 
 export type DockApp = {
@@ -16,8 +17,12 @@ export type DockApp = {
   title: string;
   icon?: import("@/lib/dock-icon").IconDesign;
   saved?: VersionRef;
+  runId?: string;
 };
-export type RecentDockApp = Omit<DockApp, "id"> & { id?: number };
+export type RecentDockApp = Omit<DockApp, "id"> & {
+  id?: number;
+  shared?: Pick<HomeApp, "source" | "provider">;
+};
 type Draft = { goal: string; budget: "free" | "all" };
 type Session = {
   id: number;
@@ -29,6 +34,52 @@ type Session = {
 const dockLimit = 5;
 const savedOrderKey = "taplet-recent-versions-v1";
 const recentKey = "cinderkit-recent-dock-v1";
+
+// Shared Home cards are independent of the local switcher and its drafts.
+export function useHomeApps(active: boolean, local: RecentDockApp[]) {
+  const [cards, setCards] = useState<HomeApp[]>([]);
+  useEffect(() => {
+    if (!active) return;
+    let request: AbortController | undefined;
+    function load() {
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
+      fetch("/recent-apps?scope=home", {
+        cache: "no-store",
+        signal: controller.signal,
+      })
+        .then(async (res) => (res.ok ? res.json() : []))
+        .then((items) => {
+          if (!controller.signal.aborted && Array.isArray(items))
+            setCards(items);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setCards([]);
+        });
+    }
+    load();
+    window.addEventListener("focus", load);
+    return () => {
+      request?.abort();
+      window.removeEventListener("focus", load);
+    };
+  }, [active, local]);
+  return useMemo(() => {
+    if (!active || !cards.length) return local;
+    return cards.map(
+      ({ title, source, provider, saved, runId }): RecentDockApp => {
+        const live = local.find((app) =>
+          saved
+            ? app.saved?.appId === saved.appId &&
+              app.saved.version === saved.version
+            : runId && app.runId === runId,
+        );
+        return { title, id: live?.id, saved, shared: { source, provider } };
+      },
+    );
+  }, [active, cards, local]);
+}
 
 function savedEntries(value: unknown): RecentDockApp[] {
   if (!Array.isArray(value)) return [];

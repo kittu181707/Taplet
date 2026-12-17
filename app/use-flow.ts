@@ -6,7 +6,7 @@ import {
   type Selection,
   type Guide,
 } from "@/lib/workspace";
-import type { Opened } from "@/lib/library";
+import type { HomeApp, Opened } from "@/lib/library";
 import type { VersionRef, DeskState } from "@/lib/workspace";
 import type { Transfer } from "@/lib/handoff";
 import type { View } from "@/lib/layout";
@@ -87,6 +87,7 @@ export function useFlow(
     task?: string;
     before: number;
     direct?: boolean;
+    shared?: Pick<HomeApp, "source" | "provider">;
     tools?: Guide;
     query?: string;
   }>();
@@ -417,11 +418,17 @@ export function useFlow(
       }
     }
   }
-  function browse() {
+  function browse(shared?: Pick<HomeApp, "source" | "provider">) {
     if (active.current || !ready) return;
     setError("");
     setBudget("all");
-    setGuide({ action: "plan", before: 0, direct: true, query: "" });
+    setGuide({
+      action: "plan",
+      before: 0,
+      direct: true,
+      shared,
+      query: shared?.source ?? "",
+    });
   }
   function submit() {
     if (!quote && goal.trim().length < 3) return;

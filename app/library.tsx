@@ -502,7 +502,7 @@ export function Library({
   }
   function openSave() {
     setName(
-      savedApp?.name ?? (appName.trim() || first?.title?.slice(0, 80) || ""),
+      savedApp?.name ?? (appName.trim() || first?.source?.slice(0, 80) || ""),
     );
     setPanel("save");
   }
@@ -519,6 +519,7 @@ export function Library({
     }
     const request = {
       action: "save",
+      publicName: true,
       name: name.trim(),
       ref: savedApp && !copy ? reference(savedApp) : undefined,
       steps: snapshot,
@@ -685,7 +686,8 @@ export function Library({
           {panel === "list" && (
             <>
               <p className="library-privacy">
-                Private to this browser for 30 days after your last visit.
+                Your results and edits stay in this browser for 30 days after
+                your last visit.
               </p>
               {!pending && items && (
                 <History
@@ -705,8 +707,8 @@ export function Library({
               }}
             >
               <p>
-                Save results, layout and edits. Clearing this browser’s cookies
-                removes access.
+                Everyone can see the app name on Home and start a fresh run.
+                Only this browser can reopen your results and edits.
               </p>
               {fileLinks && (
                 <p className="library-file-note">

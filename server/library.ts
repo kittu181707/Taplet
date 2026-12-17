@@ -11,7 +11,7 @@ import {
   type Result,
   type ToolInput,
 } from "@/lib/workspace";
-import type { Opened, Summary } from "@/lib/library";
+import type { HomeApp, Opened, Summary } from "@/lib/library";
 import { Problem } from "./contracts";
 import {
   monid,
@@ -61,6 +61,7 @@ const settings = z
 export const saveRequest = z
   .object({
     action: z.literal("save"),
+    publicName: z.boolean().optional(),
     name: z.string().trim().min(1).max(80),
     ref: reference.optional(),
     index: z
@@ -181,6 +182,7 @@ export async function saveApp(
         index: request.index,
         steps: request.steps,
         name: request.name,
+        publicName: request.publicName,
         appId: previous?.appId ?? randomUUID(),
       },
       previous?.version ?? 0,
@@ -254,6 +256,70 @@ ORDER BY json_extract(v.data,'$.savedAt') DESC,v.app
         ),
       })),
   );
+}
+
+// Only approved, completed operations can appear on the shared wheel. Older
+// saves were private, so display their public catalog label until re-saved.
+// Never project a goal, generated title, inputs, results or signed token here.
+export async function homeApps(
+  owner?: string,
+  dir = directory,
+): Promise<HomeApp[]> {
+  return shared(dir, (db) => {
+    const rows = db
+      .prepare(
+        `
+      WITH latest AS (
+        SELECT owner, app, max(version) AS version FROM versions GROUP BY owner, app
+      ), cards AS (
+        SELECT v.owner, v.app, v.version, r.id,
+          CASE WHEN json_extract(v.data,'$.publicName') = 1
+            THEN json_extract(v.data,'$.name') END AS label,
+          json_extract(r.data,'$.ticket.source') AS source,
+          json_extract(r.data,'$.ticket.provider') AS provider,
+          json_extract(v.data,'$.savedAt') AS used
+        FROM latest l JOIN versions v USING(owner, app, version)
+        JOIN runs r ON r.owner=v.owner AND r.id=json_extract(v.data,'$.steps[0].id')
+        WHERE json_extract(r.data,'$.status')='done'
+        UNION ALL
+        SELECT r.owner, NULL, NULL, r.id, NULL,
+          json_extract(r.data,'$.ticket.source'),
+          json_extract(r.data,'$.ticket.provider'),
+          json_extract(r.data,'$.result.fetchedAt')
+        FROM runs r
+        WHERE json_extract(r.data,'$.status')='done'
+          AND json_extract(r.data,'$.ticket.step')=1
+          AND NOT EXISTS (SELECT 1 FROM pins p WHERE p.owner=r.owner AND p.run=r.id)
+      ), ranked AS (
+        SELECT *, row_number() OVER (
+          PARTITION BY coalesce(label,source),source,provider ORDER BY used DESC,id
+        ) AS position FROM cards
+        WHERE length(source) BETWEEN 2 AND 120 AND provider IS NOT NULL
+      )
+      SELECT coalesce(label,source) AS title, source, provider,
+        CASE WHEN owner=? THEN app END AS app,
+        CASE WHEN owner=? THEN version END AS version,
+        CASE WHEN owner=? THEN id END AS run
+      FROM ranked WHERE position=1 ORDER BY used DESC,id LIMIT 5
+    `,
+      )
+      .all(owner ?? null, owner ?? null, owner ?? null);
+    return rows.map((row) => ({
+      title: String(row.title),
+      source: String(row.source),
+      provider: String(row.provider),
+      ...(row.app
+        ? {
+            saved: {
+              appId: String(row.app),
+              version: Number(row.version),
+              name: String(row.title),
+            },
+          }
+        : {}),
+      ...(row.run ? { runId: String(row.run) } : {}),
+    }));
+  });
 }
 
 export async function listApps(

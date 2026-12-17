@@ -71,6 +71,8 @@ function preview({ apps, restoring }: RecentProps) {
     : apps;
 }
 function label(app: RecentDockApp) {
+  if (app.shared && !app.saved && app.id === undefined)
+    return "Start " + app.title;
   return (app.id === undefined ? "Reopen " : "Restore ") + app.title;
 }
 export function Dock(props: RecentProps & { ready: boolean; active: number }) {
@@ -124,7 +126,13 @@ const Cover = memo(function Cover({
       <span className="cover-meta">
         <TaskIcon app={app} />
         <span>
-          {opening ? "Opening…" : app.saved ? "Saved app" : "In this tab"}
+          {opening
+            ? "Opening…"
+            : app.shared
+              ? "On Taplet"
+              : app.saved
+                ? "Saved app"
+                : "In this tab"}
         </span>
         <ArrowUpRight size={16} />
       </span>

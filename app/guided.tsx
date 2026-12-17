@@ -53,7 +53,10 @@ export function GuidedSearch({
   // A guide only mounts after an explicit task or catalog navigation. Parked
   // workspaces keep this tree mounted, so reopening one does not run this again.
   const focusIntent = useRef<FocusIntent | undefined>({
-    target: task.direct && !task.tools?.options.length ? "query" : "heading",
+    target:
+      task.direct && !task.shared && !task.tools?.options.length
+        ? "query"
+        : "heading",
   });
   useLayoutEffect(() => {
     const intent = focusIntent.current;
@@ -87,7 +90,15 @@ export function GuidedSearch({
     focusIntent.current = undefined;
     setPending(false);
   }
-  async function search(requested = query.trim(), mode = flow.budget) {
+  useEffect(() => {
+    if (task.shared)
+      void search(task.shared.source, "all", task.shared.provider);
+  }, [task.shared]);
+  async function search(
+    requested = query.trim(),
+    mode = flow.budget,
+    provider?: string,
+  ) {
     if (currentSearch.current || requested.length < 2) return;
     const handle = new AbortController();
     currentSearch.current = handle;
@@ -111,6 +122,25 @@ export function GuidedSearch({
       if (currentSearch.current !== handle) return;
       if (results.options.length)
         focusIntent.current = { target: "heading", from };
+      // A shared card deliberately selects one public tool. Only open a
+      // unique live match, keeping the new user's controls and quote fresh.
+      if (provider && !results.unverified) {
+        const exact = results.options.filter(
+          (o) =>
+            !o.prepared &&
+            o.name === requested &&
+            (o.provider ?? o.studio?.provider) === provider,
+        );
+        if (exact.length === 1) {
+          const option = exact[0];
+          pick(option.key);
+          selected(option);
+          focusIntent.current = {
+            target: option.studio ? "heading" : "fields",
+            from,
+          };
+        }
+      }
       setGuide(results);
     } catch (e) {
       if (currentSearch.current === handle)

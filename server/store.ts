@@ -28,6 +28,7 @@ export type SavedStep = {
   textEdits?: Result["textEdits"];
 };
 export type Revision = VersionRef & {
+  publicName?: boolean;
   savedAt: number;
   goal: string;
   index: number;
@@ -177,6 +178,7 @@ function recordRun(db: DatabaseSync, owner: string, ticket: Ticket) {
     {
       appId: link.appId,
       name: original.name,
+      publicName: original.publicName,
       goal: ticket.step === 1 ? ticket.goal : original.goal,
       steps,
       index: steps.length - 1,
