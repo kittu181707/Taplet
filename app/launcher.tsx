@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState, type CSSProperties } from "react";
-import { positions, slot, useWheel, pitch } from "./use-wheel";
+import { positions, slot, useWheel, pitch, mirror } from "./use-wheel";
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import type { RecentDockApp } from "./desktop";
 import { product } from "./identity";
@@ -136,7 +136,7 @@ const Cover = memo(function Cover({
   return (
     <span className="app-cover" aria-hidden>
       <span className="cover-meta">
-        {edge ? <span className="tile" /> : <TaskIcon app={app} />}
+        <TaskIcon app={app} />
         <span>
           {opening ? "Opening…" : app.saved ? "Saved app" : "In this tab"}
         </span>
@@ -182,10 +182,11 @@ export function RecentWheel(props: RecentProps & { disabled: boolean }) {
         aria-label={apps.length ? "Recent apps" : "No recent apps yet"}
       >
         <div className="wheel-rotor">
-          {[...positions, -3, 3].map((initial, i) => {
+          {[...positions, ...positions].map((initial, i) => {
             const edge = i >= positions.length;
-            const position = edge ? initial : slot(initial + offset);
-            const index = edge ? positions.indexOf(slot(initial - offset)) : i;
+            const n = slot(initial + offset);
+            const position = (edge ? mirror(n) : n) - offset;
+            const index = i % positions.length;
             const app = apps[index];
             const style = { "--position": position } as CSSProperties;
             const kind = prints[index];
@@ -197,10 +198,10 @@ export function RecentWheel(props: RecentProps & { disabled: boolean }) {
             if (edge || !app)
               return (
                 <div
-                  key={initial}
+                  key={i}
                   aria-hidden
                   className={classes + (edge ? " edge-print" : "")}
-                  data-slot={edge ? undefined : position}
+                  data-slot={edge ? undefined : n}
                   style={style}
                 >
                   {caption}
@@ -208,9 +209,9 @@ export function RecentWheel(props: RecentProps & { disabled: boolean }) {
               );
             return (
               <button
-                key={initial}
+                key={i}
                 className={classes + " action-card"}
-                data-slot={position}
+                data-slot={n}
                 style={style}
                 data-app={app.id}
                 data-reopen={app.id === undefined ? "" : undefined}

@@ -1,150 +1,212 @@
-import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useLayoutEffect, useRef, useState } from "react";
 
 export const pitch = 18;
 export const positions = [0, 1, -1, 2, -2];
 export const slot = (n: number) => ((((n + 2) % 5) + 5) % 5) - 2;
+export const mirror = (n: number) => (n < 0 ? n + 5 : n - 5);
 
-// Each turn moves the entire fan. The two outside prints cover the wrap
-// while the five stable cards change slots at the end of a turn.
+// Position, velocity and target are in card widths. Keep one running motion
+// across the gaps between input events, including direction changes.
 export function useWheel() {
   const root = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState(0);
   const turn = useRef((_step: number, _absolute = false) => {});
-  useEffect(() => {
+  const sync = useRef(() => {});
+  useLayoutEffect(() => {
     const deck = root.current!;
     const rotor = deck.querySelector<HTMLElement>(".wheel-rotor")!;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    let settled = 0,
-      destination = 0,
-      step = 0;
-    let motion: Animation | undefined;
-    const rotate = (n: number) => "rotate(" + n * pitch + "deg)";
-    function settle(next: number) {
-      settled = slot(next);
-      flushSync(() => setOffset(settled));
-      rotor.style.removeProperty("transform");
-      motion?.cancel();
-      motion = undefined;
-      step = 0;
-      if (destination !== settled) animate();
-      else delete deck.dataset.turning;
-    }
-    function animate(start = 0) {
-      step = Math.sign(slot(destination - settled));
-      if (reduced.matches || !rotor.animate) {
-        settle(destination);
-        return;
-      }
-      if (Math.abs(step - start) < 0.005) {
-        settle(settled + step);
-        return;
-      }
-      deck.dataset.turning = "";
-      motion = rotor.animate(
-        [{ transform: rotate(start) }, { transform: rotate(step) }],
-        {
-          duration: Math.max(110, 235 * Math.abs(step - start)),
-          easing: "cubic-bezier(.22,.68,.25,1)",
-          fill: "forwards",
-        },
-      );
-      motion.onfinish = () => settle(settled + step);
-    }
+    let position = 0,
+      target = 0,
+      velocity = 0,
+      base = 0;
+    let frame = 0,
+      lastFrame = 0,
+      lastScroll = -Infinity;
+    let scrolling = false,
+      suppressClick = false;
     let drag:
-      | { id: number; x: number; y: number; span: number; distance: number }
+      | {
+          id: number;
+          x: number;
+          y: number;
+          span: number;
+          start: number;
+          time: number;
+          axis?: "x" | "y";
+        }
       | undefined;
-    let suppressClick = false;
-    turn.current = (delta, absolute = false) => {
-      if (drag || (!delta && !absolute)) return;
-      if (absolute) destination = slot(delta);
-      else if (motion) {
-        // Buffer at most one intentional tick. Reverse immediately in place.
-        if (step && Math.sign(delta) === -step) {
-          destination = settled;
-          motion.reverse();
-          step = 0;
-        } else destination = slot(settled + step + delta);
+
+    // The twin at the opposite edge covers each wrap. Neither artwork nor
+    // controls need to be rebuilt while the wheel is spinning.
+    function placeCards() {
+      for (let i = 0; i < rotor.children.length; i++) {
+        const card = rotor.children[i] as HTMLElement;
+        const n = slot(positions[i % positions.length] + base);
+        const value = String((i < positions.length ? n : mirror(n)) - base);
+        if (card.style.getPropertyValue("--position") !== value)
+          card.style.setProperty("--position", value);
+      }
+    }
+    sync.current = placeCards;
+    function paint() {
+      const next = Math.round(position);
+      if (next !== base) {
+        base = next;
+        placeCards();
+      }
+      rotor.style.transform = "rotate(" + position * pitch + "deg)";
+    }
+    function finish() {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      scrolling = false;
+      position = target = slot(Math.round(target));
+      velocity = 0;
+      paint();
+      delete deck.dataset.turning;
+      setOffset(position);
+    }
+    function tick(now: number) {
+      frame = 0;
+      const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+      lastFrame = now;
+      if (reduced.matches) {
+        finish();
         return;
-      } else destination = slot(settled + delta);
-      if (!motion && destination !== settled) animate();
+      }
+      if (drag?.axis) {
+        paint();
+        return;
+      }
+      if (scrolling && now - lastScroll > 110) {
+        scrolling = false;
+        target = Math.round(target);
+      }
+      // Analytic critically damped spring. No timer, queue or easing reset
+      // between cards; the previous velocity survives every new input.
+      const k = 19;
+      const decay = Math.exp(-k * dt);
+      const distance = position - target;
+      const change = velocity + k * distance;
+      position = target + (distance + change * dt) * decay;
+      velocity = (velocity - k * change * dt) * decay;
+      if (
+        !scrolling &&
+        Math.abs(target - position) < 0.009 &&
+        Math.abs(velocity) < 0.16
+      ) {
+        finish();
+        return;
+      }
+      paint();
+      frame = requestAnimationFrame(tick);
+    }
+    function start() {
+      if (reduced.matches) {
+        finish();
+        return;
+      }
+      if (frame) return;
+      deck.dataset.turning = "";
+      lastFrame = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+    turn.current = (delta, absolute = false) => {
+      if (drag) return;
+      scrolling = false;
+      const nearest = Math.round(position);
+      target = absolute
+        ? nearest + slot(delta - nearest)
+        : Math.round(target) + delta;
+      start();
     };
-    let sum = 0;
-    let previous = -Infinity;
-    let lastTurn = -Infinity;
-    let direction = 0;
     function wheel(e: WheelEvent) {
       if (
         e.ctrlKey ||
         e.metaKey ||
         drag ||
-        document.querySelector("dialog[open]") ||
         !(e.target instanceof Element) ||
-        e.target.closest(".open-windows-list,.error") ||
+        e.target.closest("dialog,.open-windows-list,.error") ||
         (e.target instanceof HTMLTextAreaElement &&
           e.target.scrollHeight > e.target.clientHeight)
       )
         return;
+      const raw =
+        Math.abs(e.deltaX) > Math.abs(e.deltaY) ? -e.deltaX : e.deltaY;
+      if (!raw) return;
       const delta =
-        (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? -e.deltaX : e.deltaY) *
-        (e.deltaMode ? 36 : 1);
-      if (!delta) return;
-      const now = e.timeStamp;
-      const sign = Math.sign(delta);
-      const fresh = now - previous > 100 || sign !== direction;
-      previous = now;
-      if (fresh) {
-        sum = 0;
-        lastTurn = -Infinity;
-        direction = sign;
+        raw * (e.deltaMode === 1 ? 36 : e.deltaMode === 2 ? 120 : 1);
+      const now = performance.now();
+      if (reduced.matches) {
+        if (now - lastScroll > 150) {
+          turn.current(Math.sign(delta));
+          lastScroll = now;
+        }
+        return;
       }
-
-      // Time the repeat interval from the last accepted turn. A continuous
-      // stream of wheel events must never keep extending the lockout.
-      const elapsed = now - lastTurn;
-      const tick = e.deltaMode !== 0 || Math.abs(delta) >= 80;
-      if (elapsed < (tick ? 95 : 180)) return;
-      sum += Math.abs(delta);
-      if (sum < (lastTurn === -Infinity ? 20 : 64)) return;
-      sum = 0;
-      lastTurn = now;
-      turn.current(sign);
+      // Trackpads deliver many small samples per notch. Retain every
+      // sample, at a lower gain than a discrete mouse-wheel click.
+      const gain = e.deltaMode === 0 && now - lastScroll < 35 ? 0.26 : 1;
+      const unit = Math.max(-1, Math.min(1, delta / 110)) * gain;
+      // Trackpad momentum already supplies distance. Limit pending travel
+      // so a long fling stays in reach and a reversal takes effect at once.
+      if ((target - position) * unit < 0 && Math.abs(target - position) > 1)
+        target = position;
+      target =
+        position + Math.max(-2.1, Math.min(2.1, target - position + unit));
+      lastScroll = now;
+      scrolling = true;
+      start();
     }
     function down(e: PointerEvent) {
+      if (e.button !== 0 || !e.isPrimary) return;
       suppressClick = false;
-      if (e.button !== 0 || !e.isPrimary || motion) return;
       drag = {
         id: e.pointerId,
         x: e.clientX,
         y: e.clientY,
-        span: Math.max(90, rotor.offsetWidth),
-        distance: 0,
+        span: Math.max(90, rotor.offsetWidth * 1.16),
+        start: position,
+        time: e.timeStamp,
       };
     }
     function move(e: PointerEvent) {
       if (!drag || drag.id !== e.pointerId) return;
       const x = e.clientX - drag.x,
         y = drag.y - e.clientY;
-      const displacement = Math.abs(x) > Math.abs(y) ? x : y;
-      if (!suppressClick && Math.abs(displacement) < 7) return;
-      if (!suppressClick) {
+      if (!drag.axis) {
+        if (Math.max(Math.abs(x), Math.abs(y)) < 7) return;
+        drag.axis = Math.abs(x) > Math.abs(y) ? "x" : "y";
         deck.setPointerCapture(e.pointerId);
         suppressClick = true;
-        deck.dataset.turning = "";
+        scrolling = false;
+        velocity = 0;
       }
-      drag.distance = Math.min(1, Math.max(-1, displacement / drag.span));
-      if (!reduced.matches) rotor.style.transform = rotate(drag.distance);
+      const next = drag.start + (drag.axis === "x" ? x : y) / drag.span;
+      const dt = Math.max(8, e.timeStamp - drag.time);
+      velocity =
+        0.5 * velocity +
+        0.5 * Math.max(-9, Math.min(9, ((next - position) * 1000) / dt));
+      drag.time = e.timeStamp;
+      position = next;
+      if (!reduced.matches) start();
     }
     function release(e: PointerEvent) {
       if (!drag || drag.id !== e.pointerId) return;
-      const { distance, span } = drag;
+      const { start: origin, axis, time } = drag;
       drag = undefined;
-      if (!suppressClick) return;
-      const commit =
+      if (!axis) return;
+      if (e.type !== "pointerup" || e.timeStamp - time > 85) velocity = 0;
+      const distance = position - origin;
+      target = Math.round(position + velocity * 0.11);
+      if (
         e.type === "pointerup" &&
-        Math.abs(distance) * span >= Math.min(42, span * 0.23);
-      destination = slot(settled + (commit ? Math.sign(distance) : 0));
-      animate(distance);
+        Math.abs(distance) > 0.22 &&
+        target === Math.round(origin)
+      )
+        target += Math.sign(distance);
+      start();
     }
     function click(e: MouseEvent) {
       if (suppressClick && e.detail) {
@@ -166,8 +228,10 @@ export function useWheel() {
     });
     return () => {
       events.abort();
-      motion?.cancel();
+      cancelAnimationFrame(frame);
     };
   }, []);
+  // A saved app may arrive during a turn and replace a placeholder node.
+  useLayoutEffect(() => sync.current());
   return { root, offset, turn };
 }
