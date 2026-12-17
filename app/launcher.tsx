@@ -21,26 +21,34 @@ export function Brand({
       disabled={disabled}
       onClick={home}
     >
-      <span className="flame" aria-hidden="true" /> <strong>{product}</strong>
+      <strong>{product}</strong>
     </button>
   );
 }
 
 export function Dock({
   dashboard,
+  restoring,
   apps,
   active,
   open,
   ready,
 }: {
   dashboard: boolean;
+  restoring?: RecentDockApp;
   apps: RecentDockApp[];
   active: number;
   open: (app: RecentDockApp) => void;
   ready: boolean;
 }) {
   const [filter, setFilter] = useState("All");
-  const shown = apps.filter(
+  // Preview recency while fetching a saved version. The committed dock order
+  // stays intact if opening fails.
+  const ordered =
+    restoring && apps.includes(restoring)
+      ? [restoring, ...apps.filter((a) => a !== restoring)]
+      : apps;
+  const shown = ordered.filter(
     (app) =>
       !dashboard ||
       filter === "All" ||
@@ -80,6 +88,7 @@ export function Dock({
             <button
               key={app.saved ? "saved:" + app.saved.appId : "live:" + app.id}
               data-app={app.id}
+              aria-busy={app === restoring || undefined}
               data-reopen={app.id === undefined ? "" : undefined}
               aria-pressed={active === app.id}
               aria-label={
@@ -98,18 +107,24 @@ export function Dock({
               <span aria-hidden="true" className="dock-label">
                 {app.title}
               </span>
-              {dashboard && (
-                <>
-                  <span className="app-state">
-                    {app.id !== undefined ? "Open" : ""}
-                    {app.saved
-                      ? (app.id !== undefined ? " · " : "") +
-                        "Saved v" +
-                        app.saved.version
-                      : ""}
-                  </span>
-                  <ChevronRight size={16} />
-                </>
+              {app === restoring ? (
+                <span className="app-state" role="status">
+                  Opening…
+                </span>
+              ) : (
+                dashboard && (
+                  <>
+                    <span className="app-state">
+                      {app.id !== undefined ? "Open" : ""}
+                      {app.saved
+                        ? (app.id !== undefined ? " · " : "") +
+                          "Saved v" +
+                          app.saved.version
+                        : ""}
+                    </span>
+                    <ChevronRight size={16} />
+                  </>
+                )
               )}
             </button>
           ))}

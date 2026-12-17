@@ -66,6 +66,11 @@ export function useFlow(
   foreground: boolean,
   opened?: Opened,
   initialBudget: Catalog = "all",
+  record?: (
+    quote: Quote,
+    phase: "waiting" | "done" | "failed",
+    result?: Result,
+  ) => void,
 ) {
   const [steps, setSteps] = useState<Stage[]>(
     () => opened?.steps.map((step) => ({ ...step, phase: "done" })) ?? [],
@@ -85,7 +90,6 @@ export function useFlow(
     tools?: Guide;
     query?: string;
   }>();
-  const [formatQuery, setFormatQuery] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [ready, setReady] = useState(!boot);
@@ -308,6 +312,7 @@ export function useFlow(
         if (action === "plan") setSavedApp(undefined);
         return;
       }
+      record?.(quote, "waiting");
       update(index, { phase: "waiting", problem: undefined });
       const check = { action: "status", id: quote.id };
       type Reply = Result | { status: "waiting" };
@@ -324,6 +329,7 @@ export function useFlow(
         data = await post<Reply>(check, signal);
       }
       if (!signal.aborted && !("status" in data)) {
+        record?.(quote, "done", data);
         update(index, { phase: "done", result: data });
         if (data.saved) setSavedApp(data.saved);
       }
@@ -334,6 +340,7 @@ export function useFlow(
           ? e.message
           : "Couldn’t reach the server. Please retry.";
       if (action === "approve" || action === "status") {
+        if (e instanceof Rejected && !e.retryable) record?.(quote, "failed");
         update(index, {
           phase: e instanceof Rejected && !e.retryable ? "failed" : "waiting",
           problem: message,
@@ -404,39 +411,10 @@ export function useFlow(
       }
     }
   }
-  async function browse(query = "") {
+  function browse() {
     if (active.current || !ready) return;
-    const start = { action: "plan" as const, before: 0, direct: true, query };
     setError("");
-    if (!query) {
-      setGuide(start);
-      return;
-    }
-    const controller = new AbortController();
-    active.current = controller;
-    setFormatQuery(query);
-    setBusy("catalog");
-    window.scrollTo(0, 0);
-    try {
-      const tools = await post<Guide>(
-        { action: "guide", query, budget },
-        controller.signal,
-      );
-      if (!controller.signal.aborted)
-        setGuide({ ...start, tools: { ...tools, choose: true } });
-    } catch (e) {
-      if (!controller.signal.aborted)
-        setError(
-          e instanceof Rejected
-            ? e.message
-            : "Couldn’t search for tools. Try again.",
-        );
-    } finally {
-      if (active.current === controller) {
-        active.current = null;
-        setBusy("");
-      }
-    }
+    setGuide({ action: "plan", before: 0, direct: true, query: "" });
   }
   function submit() {
     if (!quote && goal.trim().length < 3) return;
@@ -495,7 +473,6 @@ export function useFlow(
     submit,
     guide,
     browse,
-    formatQuery,
     guided: (selection: Selection) =>
       guide &&
       request(guide.action, guide.row, guide.task, guide.before, selection),

@@ -8,10 +8,11 @@ import "./library.css";
 import "./launcher.css";
 import "./window.css";
 import "./studio.css";
+import "./dashboard.css";
 
 export const viewport: Viewport = {
   colorScheme: "light",
-  themeColor: "#f7f7f2",
+  themeColor: "#fcfaf4",
 };
 
 export const metadata: Metadata = {

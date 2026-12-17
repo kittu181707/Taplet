@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 98">
+<defs>
+ <linearGradient id="back" x2=".2" y2="1"><stop stop-color="#5279bc"/><stop offset="1" stop-color="#a1bde8"/></linearGradient>
+ <linearGradient id="screen" x2=".2" y2="1"><stop stop-color="#fff9e8"/><stop offset="1" stop-color="#b8ad9a"/></linearGradient>
+ <radialGradient id="light"><stop stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="124" height="98" rx="21" fill="url(#back)"/>
+<circle cx="81" cy="46" r="54" fill="url(#light)"/><circle cx="22" cy="83" r="38" fill="url(#light)"/>
+<ellipse cx="65" cy="80" rx="36" ry="5" fill="#2a365f" opacity=".22"/>
+<path d="M52 55h20l3 20H49" fill="url(#screen)"/>
+<rect x="43" y="74" width="38" height="5" rx="2.5" fill="url(#screen)"/>
+<rect x="31" y="15" width="63" height="48" rx="4" fill="#3d4152"/>
+<rect x="30" y="14" width="62" height="47" rx="4" fill="url(#screen)"/>
+<rect x="31" y="14" width="60" height="39" rx="3" fill="#2e2a2a"/>
+<path fill="#fff4da" d="M34 17h54v33H34z"/>
+<path fill="#d17b66" d="M34 17h54v5H34z"/>
+<path fill="#eeb390" d="M37 25h24v15H37z"/>
+<circle cx="53" cy="30" r="4" fill="#fff0c3"/>
+<path d="m37 37 7-7 8 6 9-3v7H37" fill="#a85a4e"/>
+<path d="M64 26h19m-19 4h15m-42 14h22" stroke="#988675" stroke-width="2"/>
+<path d="M65 43v-4m5 4v-9m5 9v-6m5 6V33" stroke="#799784" stroke-width="3"/>
+</svg>

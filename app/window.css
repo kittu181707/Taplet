@@ -5,9 +5,6 @@
   background: white;
   box-shadow: var(--shadow);
 }
-.wide:has(.app-window) {
-  transition: width 0.4s var(--ease);
-}
 .wide:has([data-step]:not([hidden]) .app-window[data-mode="zoomed"]) {
   width: 100%;
 }
@@ -128,7 +125,7 @@
     inset 0 1px #1a325420,
     0 1px 4px #1c30511a;
   transition:
-    transform 0.35s cubic-bezier(0.2, 0.85, 0.29, 1.07),
+    transform 0.46s var(--spring),
     width 0.28s var(--ease);
 }
 .modes[data-ready] button[aria-pressed="true"] {
@@ -147,7 +144,7 @@
 @keyframes reveal-view {
   from {
     opacity: 0.15;
-    transform: translateY(5px) scale(0.995);
+    transform: translateY(5px);
   }
 }
 .app-window .desk aside {
@@ -500,7 +497,7 @@
     animation-delay: 0.07s;
   }
   .app-window .desk :is(.entry, .queued):nth-child(n + 4) {
-    animation-delay: 0.105s;
+    animation: none;
   }
 }
 

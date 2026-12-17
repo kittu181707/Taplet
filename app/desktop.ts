@@ -68,12 +68,12 @@ function transitionWindow(frame: HTMLElement, opening: boolean) {
   const animation = frame.animate(
     [
       { opacity: 1, transform: "translateY(0)" },
-      { opacity: 0, transform: "translateY(5px)" },
+      { opacity: 0, transform: "translateY(9px) scale(.983)" },
     ],
     {
-      duration: opening ? 160 : 120,
+      duration: opening ? 220 : 120,
       direction: opening ? "reverse" : "normal",
-      easing: "ease-out",
+      easing: opening ? "cubic-bezier(.74,0,.82,1)" : "ease-out",
       id: "dock-flight",
     },
   );

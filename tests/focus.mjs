@@ -108,9 +108,13 @@ try {
   await focused(button("Find tools"));
 
   await button("Go back").press("Enter");
-  await button("Audio").press("Enter");
-  await button("Text").press("Enter");
-  await button("Find tools by format").press("Enter");
+  await button("Run history").press("Enter");
+  await button("Start a task").press("Enter");
+  await focused(task);
+  await button("Search tools").press("Enter");
+  await focused(query);
+  await query.fill("transcription");
+  await query.press("Enter");
   await focused(heading("Choose a tool"));
   await button("Go back").press("Enter");
 

@@ -11,7 +11,6 @@ import {
   CircleHelp,
   CircleAlert,
   Mic,
-  Search,
   PanelsTopLeft,
   X,
 } from "lucide-react";
@@ -29,8 +28,7 @@ import { useDictation } from "./use-dictation";
 
 import { useDesktop, type RecentDockApp } from "./desktop";
 import { Listening, Ripple, moveCard } from "./cards";
-import { FormatPicker, type Pair } from "./formats";
-import { tagline } from "./identity";
+import { Dashboard, useReceipts, useTapFeedback } from "./dashboard";
 import { Brand, Dock } from "./launcher";
 
 // Keep the OpenUI renderer and editors off the initial launcher path.
@@ -127,7 +125,11 @@ function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
 }
 
 export default function Home() {
-  const desktop = useDesktop();
+  const desktop = {
+    ...useDesktop(),
+    receipts: useReceipts(),
+    feedback: useTapFeedback(),
+  };
   return (
     <>
       {desktop.sessions.map(({ id, initialGoal, initialBudget, opened }) => (
@@ -155,10 +157,20 @@ function Session({
   initialGoal: string;
   initialBudget?: "free" | "all";
   opened?: Opened;
-  desktop: ReturnType<typeof useDesktop>;
+  desktop: ReturnType<typeof useDesktop> & {
+    receipts: ReturnType<typeof useReceipts>;
+    feedback: ReturnType<typeof useTapFeedback>;
+  };
 }) {
   const front = desktop.front.id === id;
-  const flow = useFlow(initialGoal, id === 0, front, opened, initialBudget);
+  const flow = useFlow(
+    initialGoal,
+    id === 0,
+    front,
+    opened,
+    initialBudget,
+    desktop.receipts.record,
+  );
   const [opening, setOpening] = useState(false);
   const pendingRestore = useRef(false);
   const [panel, setPanel] = useState<Panel>(null);
@@ -178,8 +190,9 @@ function Session({
     visit,
   } = flow;
   const input = useRef<HTMLTextAreaElement>(null);
+  const log = useRef<HTMLDialogElement>(null);
   const help = useRef<HTMLDialogElement>(null);
-  const [pair, changePair] = useState<Pair>({ editing: "input" });
+  const [restoring, setRestoring] = useState<RecentDockApp>();
   const voice = useDictation(goal, setGoal);
   useLayoutEffect(() => {
     const bar = input.current;
@@ -336,6 +349,7 @@ function Session({
     if (!app.saved || pendingRestore.current || busy) return;
     pendingRestore.current = true;
     voice.reset();
+    setRestoring(app);
     setOpening(true);
     try {
       await openSaved(
@@ -354,15 +368,24 @@ function Session({
       } else setError("Could not reopen this app. Try again.");
     } finally {
       pendingRestore.current = false;
+      setRestoring(undefined);
       setOpening(false);
     }
   }
-  const searching = busy === "catalog" || busy === "plan" || busy === "next";
+  const searching = busy === "plan" || busy === "next";
   useEffect(() => {
     // Fetch the controls while the catalog request is in flight.
     if (searching) void import("./guided").catch(() => {});
   }, [searching]);
   const launching = !quote && !busy && !flow.guide;
+  function showSaved() {
+    voice.reset();
+    setPanel("list");
+  }
+  function searchTools() {
+    voice.reset();
+    moveCard(flow.browse);
+  }
   const running = busy === "approve" || busy === "status";
   const message = error || (!busy && stage?.problem);
   const alert = message && (
@@ -383,7 +406,7 @@ function Session({
       }
     >
       {front && (
-        <header>
+        <header className={launching ? "masthead" : undefined}>
           <Brand
             disabled={!!busy || opening || !flow.ready}
             home={() => {
@@ -393,6 +416,36 @@ function Session({
               else if (quote) flow.reset(true);
             }}
           />
+          {launching && (
+            <nav aria-label="Workspace">
+              <button
+                aria-current="page"
+                onClick={() => input.current?.focus()}
+              >
+                Home
+              </button>
+              <button disabled={!flow.ready || opening} onClick={searchTools}>
+                Search tools
+              </button>
+              <button
+                disabled={!flow.ready || opening}
+                onClick={showSaved}
+                aria-haspopup="dialog"
+              >
+                Saved apps
+              </button>
+              <button
+                disabled={opening}
+                onClick={() => {
+                  voice.reset();
+                  log.current?.showModal();
+                }}
+                aria-haspopup="dialog"
+              >
+                Run history
+              </button>
+            </nav>
+          )}
           <div className="header-actions">
             {older.length > 0 && (
               <details className="open-windows">
@@ -418,18 +471,17 @@ function Session({
                 </div>
               </details>
             )}
-            <button
-              className="help saved-access"
-              aria-label="Saved apps"
-              disabled={!!busy || opening || !flow.ready}
-              onClick={() => {
-                voice.reset();
-                setPanel("list");
-              }}
-            >
-              <Bookmark size={16} />
-              <span>Saved apps</span>
-            </button>
+            {!launching && (
+              <button
+                className="help saved-access"
+                aria-label="Saved apps"
+                disabled={!!busy || opening || !flow.ready}
+                onClick={showSaved}
+              >
+                <Bookmark size={16} />
+                <span>Saved apps</span>
+              </button>
+            )}
             <button
               aria-label="How it works"
               className="help about"
@@ -440,8 +492,9 @@ function Session({
                 help.current?.showModal();
               }}
             >
-              <CircleHelp size={17} />
-              <span>Help</span>
+              {!launching && <CircleHelp size={17} />}
+              <span>How it works</span>
+              {launching && <ArrowRight size={17} />}
             </button>
           </div>
         </header>
@@ -463,24 +516,32 @@ function Session({
         {launching && (
           <div className="hero launchpad">
             <div className="launch-intro">
-              <p className="launch-kicker">On-demand tools</p>
-              <h1 aria-label={tagline}>
-                An app in a tap<em>.</em>
+              <h1>
+                <span>
+                  An app <i aria-hidden="true" className="mini-mac" />
+                  <em>in a</em> tap.
+                </span>
+                <br />
+                No <em>monthly</em> subscription.
               </h1>
               <p className="launch-description">
-                Pick a tool for this job. Pay per run. Save the app for next
-                time.
+                Describe a task, compare tools and choose what to run. You
+                approve the price every time.
               </p>
             </div>
             <section className="composer" aria-label="Build an app">
-              <div className="launch-card-title">
-                <h2>Describe the job</h2>
-                <p>Taplet finds a tool and builds a screen to use it.</p>
-              </div>
+              {voice.active && <Listening stop={voice.toggle} />}
               <form
+                noValidate
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!voice.active && !pendingRestore.current) void submit();
+                  if (voice.active || pendingRestore.current) return;
+                  if (goal.trim().length < 3) {
+                    input.current?.focus();
+                    setError("Describe your task in at least 3 characters.");
+                    return;
+                  }
+                  void submit();
                 }}
               >
                 <textarea
@@ -510,8 +571,7 @@ function Session({
                       !e.nativeEvent.isComposing
                     ) {
                       e.preventDefault();
-                      if (!voice.active && !pendingRestore.current)
-                        void submit();
+                      e.currentTarget.form?.requestSubmit();
                     }
                   }}
                 />
@@ -562,9 +622,7 @@ function Session({
                     className="primary launch"
                     aria-label="Build my app"
                     title="Build my app"
-                    disabled={
-                      voice.active || !flow.ready || goal.trim().length < 3
-                    }
+                    disabled={voice.active || !flow.ready}
                   >
                     Build my app <ArrowRight size={16} />
                   </button>
@@ -581,37 +639,19 @@ function Session({
                 {voice.notice}
               </div>
               {alert}
-              <div className="launch-alternate">
-                <small>You approve each run.</small>
-                <button
-                  type="button"
-                  className="browse"
-                  disabled={!flow.ready || voice.active || opening}
-                  onClick={() =>
-                    moveCard(() => {
-                      voice.reset();
-                      void flow.browse();
-                    })
-                  }
-                >
-                  <Search size={16} aria-hidden="true" /> Search tools
-                </button>
-              </div>
             </section>
-            {voice.active ? (
-              <Listening stop={voice.toggle} />
-            ) : (
-              <FormatPicker
-                pair={pair}
-                change={changePair}
-                disabled={!flow.ready || opening}
-                free={flow.budget === "free"}
-                search={(query) => {
-                  voice.reset();
-                  void flow.browse(query);
-                }}
-              />
-            )}
+            <Dashboard
+              entries={desktop.receipts.entries}
+              log={log}
+              dictate={() => {
+                setError("");
+                voice.toggle();
+              }}
+              compose={() => input.current?.focus()}
+              search={searchTools}
+              saved={showSaved}
+              disabled={!flow.ready || opening || voice.active}
+            />
           </div>
         )}
         {flow.guide && (
@@ -646,9 +686,6 @@ function Session({
                       ? "Finding the next tool"
                       : "Finding your tools"}
             </h2>
-            {busy === "catalog" && (
-              <p className="requested-task">{flow.formatQuery}</p>
-            )}
             {searching && busy === "plan" && (
               <p className="requested-task" title={goal}>
                 {goal}
@@ -893,6 +930,16 @@ function Session({
             <X size={20} />
           </button>
         </div>
+        {desktop.feedback.supported && (
+          <label className="touch-setting">
+            Touch feedback
+            <input
+              type="checkbox"
+              checked={desktop.feedback.haptics}
+              onChange={(e) => desktop.feedback.setHaptics(e.target.checked)}
+            />
+          </label>
+        )}
         <h3>01 &nbsp; Describe a task</h3>
         <p>
           Use public information only. Nebius plans your task, with Gemini, Groq
@@ -921,6 +968,7 @@ function Session({
         <Dock
           dashboard={launching}
           apps={desktop.recent}
+          restoring={restoring}
           active={id}
           open={(app) => void restoreDock(app)}
           ready={flow.ready && !busy && !opening}

@@ -3,26 +3,36 @@
 }
 :root {
   color-scheme: light;
-  background: #f7f7f2;
+  background: var(--surface);
   accent-color: var(--accent);
-  --ink: #141316;
-  --muted: #636169;
-  --accent: #6820dc;
-  --action: #161518;
+  --surface: #fcfaf4;
+  --ink: #11110f;
+  --gap-sm: 8px;
+  --gap: 16px;
+  --gap-lg: 24px;
+  --radius-sm: 10px;
+  --radius: 16px;
+  --radius-lg: 24px;
+  --speed: 160ms;
+  --spring: cubic-bezier(0.22, 1.36, 0.35, 1);
+  --focus: #66533150;
+  --muted: #6d6a63;
+  --accent: #292721;
+  --action: #11110f;
   --on-action: #fff;
-  --line: #e4e2df;
+  --line: #e6e2d9;
   --card: white;
-  --soft: #f6f5f3;
-  --tint: #f2ecff;
-  --hover: #eeedea;
+  --soft: #f8f6f0;
+  --tint: #f3eee3;
+  --hover: #efebe2;
   --head: "DM Sans Variable", system-ui, sans-serif;
-  --shadow: 0 2px 4px #18305205, 0 1px 2px #18305204;
+  --shadow: 0 2px 4px #19123005, 0 5px 16px #19123004;
   --ease: cubic-bezier(0.18, 0.8, 0.22, 1);
 }
 body {
   margin: 0;
   color: var(--ink);
-  background: #f7f7f2;
+  background: var(--surface);
   font: 14px/1.5 var(--head);
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
@@ -72,7 +82,7 @@ button {
   transition:
     background-color 0.22s,
     color 0.22s,
-    transform 0.34s var(--ease),
+    transform 0.32s var(--spring),
     box-shadow 0.32s var(--ease),
     border-color 0.22s;
 }
@@ -112,17 +122,6 @@ header {
 }
 .brand:disabled {
   opacity: 1;
-}
-.brand .flame {
-  width: 39px;
-  height: 39px;
-  background: center / contain no-repeat url("/icon.svg");
-  position: relative;
-  isolation: isolate;
-  transition: transform 0.5s var(--ease);
-}
-.brand:hover .flame {
-  transform: translateY(-1px) scale(1.12);
 }
 .brand:not(:disabled):active {
   transform: none;
@@ -578,10 +577,6 @@ td:nth-child(2) {
     font-size: 14px;
     gap: 8px;
   }
-  .brand .flame {
-    width: 34px;
-    height: 34px;
-  }
 
   .help {
     font-size: 12px;
@@ -740,9 +735,6 @@ td:nth-child(2) {
   .header-actions .help:first-child svg {
     display: none;
   }
-  .brand .flame {
-    width: 29px;
-  }
 }
 @media (max-height: 720px) {
   .hero {
@@ -787,7 +779,6 @@ select option {
   --app-color: var(--accent);
   --surface: white;
   --rim: var(--shadow);
-  --focus: #7433ee33;
 }
 .session :is(dialog, .panel:not(.loading)) {
   border: 1px solid var(--line);
@@ -896,11 +887,11 @@ dialog[open]::backdrop {
 .session .save-button {
   color: white;
   background: var(--action);
-  border-radius: 60px;
+  border-radius: var(--radius-sm);
   box-shadow: 0 1px 2px #0c1c4817;
 }
 .session :is(.primary, .save-button):not(:disabled):hover {
-  background: #6820dc;
+  background: #393830;
 }
 @media (max-width: 640px) {
   .session .quote,

@@ -475,10 +475,10 @@
 
 /* A quiet shelf for saved work, separate from the launcher's task composer. */
 .session dialog.library[data-panel] {
-  --library-edge: #e8e1d8;
-  --library-paper: #fff;
+  --library-edge: var(--line);
+  --library-paper: var(--card);
   border-color: var(--library-edge);
-  background: #fcfaf6;
+  background: var(--soft);
   padding: clamp(18px, 4vw, 28px);
 }
 .library .library-heading {
@@ -591,7 +591,7 @@
   padding: 5px 8px;
   border: 1px solid var(--library-edge);
   border-radius: 9px;
-  background: #fcfaf6;
+  background: var(--soft);
   color: var(--ink);
   font-size: 12px;
   overflow-wrap: anywhere;
@@ -619,7 +619,7 @@
 }
 .library .resume-details .receipt-inputs:not(:empty) {
   border: 1px solid var(--library-edge);
-  background: #fcfaf6;
+  background: var(--soft);
 }
 .library .resume-empty {
   background: var(--library-paper);

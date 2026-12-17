@@ -1,9 +1,9 @@
 .surface {
   container-type: inline-size;
   container-name: record-workbench;
-  --record-warm: #faf9f6;
+  --record-warm: var(--soft);
   --record-line: var(--line, #e9e5df);
-  --record-head: "Manrope Variable", var(--head), system-ui, sans-serif;
+  --record-head: var(--head);
 }
 .surface .workbench {
   display: grid;
@@ -46,7 +46,7 @@
   max-width: 100%;
   border: 1px solid var(--record-line);
   border-radius: 11px;
-  background: #f2f0eb;
+  background: var(--hover);
   box-shadow: none;
 }
 .surface .workbench :global(.modes button) {

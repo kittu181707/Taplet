@@ -52,6 +52,15 @@ try {
       // Hold the search locally for the cancellation and motion checks.
       if (body.action !== "plan") return route.abort();
     });
+    await page.addInitScript(() => {
+      window.pulses = [];
+      Object.defineProperty(navigator, "vibrate", {
+        value: (n) => {
+          window.pulses.push(n);
+          return true;
+        },
+      });
+    });
     await page.goto(
       process.env.LIVE_URL || "http://127.0.0.1:" + (process.env.PORT || 3000),
     );
@@ -71,7 +80,7 @@ try {
         await page.evaluate(() => document.documentElement.scrollWidth),
         page.viewportSize().width,
       );
-    await page.getByRole("heading", { name: "An app in a tap." }).waitFor();
+    await page.getByRole("heading", { name: /An app in a tap/ }).waitFor();
     assert.equal(
       await page.evaluate(
         () => getComputedStyle(document.documentElement).colorScheme,
@@ -89,7 +98,33 @@ try {
     );
     await fits();
     assert.equal(await page.locator(".recents").count(), 0);
-    assert.equal(await page.locator(".format-choices button").count(), 6);
+    assert.equal(
+      await page.locator(".workspace-actions .action-card").count(),
+      5,
+    );
+    assert.equal(await page.getByText("Find by format").count(), 0);
+    await press(button("Run history"));
+    await page.getByText("No runs this session").waitFor();
+    assert.deepEqual(
+      await page.evaluate(() => window.pulses),
+      touch ? [8] : [],
+    );
+    await press(button("Start a task"));
+    assert.equal(
+      await input.evaluate((el) => document.activeElement === el),
+      true,
+    );
+    await press(button("Build my app"));
+    await page
+      .getByRole("alert")
+      .filter({ hasText: /Describe your task/ })
+      .waitFor();
+    await press(button("Describe a task"));
+    assert.equal(
+      await input.evaluate((el) => document.activeElement === el),
+      true,
+    );
+    assert.deepEqual(requests, []);
     const saved = button("Saved apps");
     await press(saved);
     await page.getByRole("heading", { name: "No saved apps yet" }).waitFor();
@@ -115,7 +150,7 @@ try {
     }
     await free.press("Space");
     assert.ok(await free.isChecked());
-    await press(button("Search tools"));
+    await press(button("Explore tools"));
     const query = page.getByLabel("Tool search");
     await query.waitFor();
 
@@ -128,30 +163,21 @@ try {
       ["list"],
     );
     requests.length = 0;
-    await press(button("Text"));
-    assert.ok(await button("Find tools (free only)").isDisabled());
-    await press(button("Audio"));
-    await press(button("Swap formats"));
-    await fits();
-    assert.deepEqual(requests, []);
-    await press(button("Find tools (free only)"));
+    await press(button("Search tools"));
+    await query.fill("audio to text");
+    await press(button("Find tools"));
     await page.locator(".option").waitFor();
     assert.deepEqual(requests, [
       { action: "guide", query: "audio to text", budget: "free" },
     ]);
-    assert.equal(await query.inputValue(), "audio to text");
-    await press(button("Go back"));
-    assert.equal(await input.inputValue(), "My own request");
-    await press(button("Input format, Audio"));
-    await press(button("Image"));
-    await press(button("Output format, Text"));
-    await press(button("Data"));
+    await query.fill("image to data");
     const held = page.waitForRequest("**/api/workspace");
-    await press(button("Find tools (free only)"));
+    await press(button("Find tools"));
     assert.equal((await held).postDataJSON().query, "image to data");
-    await press(button("Cancel"));
-    await press(button("Reset"));
-    assert.ok(await button("Find tools (free only)").isDisabled());
+    await press(button("Cancel search"));
+    await press(button("Go back"));
+    await press(button("Run history"));
+    await press(button("Close run history"));
     assert.equal(await input.inputValue(), "My own request");
     requests.length = 0;
     for (const motion of ["no-preference", "reduce"]) {
@@ -195,7 +221,7 @@ try {
     await page.close();
   }
   console.log(
-    "Passed desktop and touch format selection, switch hit area, direct catalog review, free-only search, cancellation, motion and drafts.",
+    "Passed desktop and touch dashboard, switch hit area, direct catalog review, free-only search, cancellation, motion and drafts.",
   );
 } finally {
   await browser.close();

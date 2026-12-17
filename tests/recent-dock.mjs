@@ -125,6 +125,14 @@ try {
   }
   await order(["Fjord", "Echo", "Drift", "Canal", "Beacon"]);
   assert.equal(await dock.getByRole("button").count(), 5);
+  await click("Run history");
+  const log=page.getByRole("dialog",{name:"Run history"});
+  assert.equal(await log.locator("li").count(),6);
+  await log.getByRole("button",{name:"Charged"}).click();
+  await log.getByText("No matching runs").waitFor();
+  await log.getByRole("button",{name:"Free",exact:true}).click();
+  assert.equal(await log.locator("li").count(),6);
+  await click("Close run history");
   await click("Saved recent apps");
   await order([]);
   await click("Open recent apps");
@@ -183,6 +191,7 @@ try {
   await page.waitForFunction(
     () => document.querySelector("[data-front] main")?.inert,
   );
+  await page.locator('.dock button[aria-busy="true"]').waitFor();
   releaseOpen();
   pauseOpen = undefined;
   await visibleApp
