@@ -26,7 +26,7 @@ import { useDictation } from "./use-dictation";
 
 import { useDesktop, type RecentDockApp } from "./desktop";
 import { Listening, Ripple, moveCard } from "./cards";
-import { Account, useReceipts, useTapFeedback } from "./dashboard";
+import { Account, useReceipts, useTapFeedback, warmBalance } from "./dashboard";
 import { Brand, Dock, RecentWheel } from "./launcher";
 
 import { GuidedSearch } from "./guided";
@@ -470,6 +470,9 @@ function Session({
             <button
               className="help about"
               aria-label="Account"
+              onPointerEnter={warmBalance}
+              onPointerDown={warmBalance}
+              onFocus={warmBalance}
               aria-haspopup="dialog"
               disabled={opening}
               onClick={() => {

@@ -15,6 +15,11 @@ export function useReceipts() {
   const [entries, setEntries] = useState<LogEntry[]>([]);
   function record(quote: Quote, phase: LogEntry["phase"], result?: Result) {
     const { id, source, price } = quote;
+    if (price || result?.cost) {
+      balance = undefined;
+      pending = undefined;
+      if (phase !== "waiting") warmBalance();
+    }
     const at = Date.now();
     setEntries((list) => {
       const old = list.find((entry) => entry.id === id);
@@ -83,6 +88,32 @@ export function useTapFeedback() {
   };
 }
 
+// Display only. Approval and funding always consult the server independently.
+let balance: { value: number; at: number } | undefined;
+let pending: Promise<number | null> | undefined;
+function readBalance(force = false) {
+  if (pending) return pending;
+  if (!force && balance && Date.now() - balance.at < 15_000)
+    return Promise.resolve(balance.value);
+  const request: Promise<number | null> = post<{ available: number }>({
+    action: "usage",
+  })
+    .then(({ available }) => {
+      if (!isReportedCost(available)) return null;
+      if (pending === request) balance = { value: available, at: Date.now() };
+      return available;
+    })
+    .catch(() => null)
+    .finally(() => {
+      if (pending === request) pending = undefined;
+    });
+  pending = request;
+  return request;
+}
+export function warmBalance() {
+  void readBalance();
+}
+
 export function Account({
   entries,
   home,
@@ -96,23 +127,26 @@ export function Account({
 }) {
   const log = useRef<HTMLDialogElement>(null);
   const [refresh, reload] = useState(0);
-  const [available, setAvailable] = useState<number | null>();
+  const [available, setAvailable] = useState<number | null | undefined>(() =>
+    balance && Date.now() - balance.at < 60_000 ? balance.value : undefined,
+  );
+  const [updating, setUpdating] = useState(true);
   useEffect(() => {
     log.current?.showModal();
   }, []);
   useEffect(() => {
-    const controller = new AbortController();
-    setAvailable(undefined);
-    post<{ available: number }>({ action: "usage" }, controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted)
-          setAvailable(isReportedCost(data.available) ? data.available : null);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setAvailable(null);
-      });
-    return () => controller.abort();
-  }, [refresh]);
+    let current = true;
+    setUpdating(true);
+    readBalance(refresh > 0).then((value) => {
+      if (current) {
+        setAvailable(value);
+        setUpdating(false);
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [refresh, entries]);
   const [filter, choose] = useState<"All" | "Charged" | "Free">("All");
   const confirmed = entries.filter((e) => isReportedCost(e.cost));
   const sum = confirmed.reduce(
@@ -167,9 +201,9 @@ export function Account({
           className="icon"
           aria-label="Refresh balance"
           onClick={() => reload((n) => n + 1)}
-          disabled={available === undefined}
+          disabled={updating}
         >
-          <RotateCw size={15} />
+          <RotateCw className={updating ? "spin" : undefined} size={15} />
         </button>
       </div>
 
