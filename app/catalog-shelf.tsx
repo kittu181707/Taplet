@@ -1,8 +1,107 @@
-import { useEffect, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { post } from "./use-flow";
 import { ToolPrint, subject } from "./tool-print";
 import { cachedTools, preloadTools, type Preview } from "./catalog-cache";
+
+function CategoryRow({
+  categories,
+  current,
+  select,
+}: {
+  categories: string[];
+  current: string;
+  select: (category: string) => void;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  const measure = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(1);
+  const labels = ["", ...categories];
+  const more = (
+    <>
+      More <ChevronDown size={15} aria-hidden />
+    </>
+  );
+
+  useLayoutEffect(() => {
+    const track = row.current!;
+    const ruler = measure.current!;
+    // Measure the live labels in the same font as the chips. Reserve space
+    // for the picker only when the full set won't fit.
+    function fit() {
+      const available = track.getBoundingClientRect().width;
+      const chips = Array.from(ruler.children);
+      const picker = chips.pop()!;
+      const start = ruler.getBoundingClientRect().left;
+      const ends = chips.map(
+        (chip) => chip.getBoundingClientRect().right - start,
+      );
+      const reserve =
+        picker.getBoundingClientRect().right - start - ends[ends.length - 1];
+      const count =
+        ends[ends.length - 1] <= available
+          ? ends.length
+          : ends.filter((end) => end + reserve <= available).length;
+      setVisible(Math.max(1, count));
+    }
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(track);
+    observer.observe(ruler);
+    return () => observer.disconnect();
+  }, [categories]);
+
+  const overflow = labels.slice(visible);
+  const secondary = overflow.includes(current);
+  return (
+    <div className="categories" role="group" aria-label="Categories" ref={row}>
+      <div className="category-measure" aria-hidden>
+        <div ref={measure}>
+          {labels.map((label) => (
+            <span className="category-chip" key={label}>
+              {label || "All"}
+            </span>
+          ))}
+          <span className="category-chip">{more}</span>
+        </div>
+      </div>
+      {labels.slice(0, visible).map((label) => (
+        <button
+          key={label}
+          type="button"
+          className="category-chip"
+          aria-pressed={current === label}
+          onClick={() => select(label)}
+        >
+          {label || "All"}
+        </button>
+      ))}
+      {overflow.length > 0 && (
+        <label
+          className="category-chip category-more"
+          data-selected={secondary}
+        >
+          {more}
+          <select
+            aria-label="More categories"
+            value={secondary ? current : ""}
+            onChange={(event) => select(event.target.value)}
+          >
+            <option value="" disabled hidden>
+              More categories
+            </option>
+            {overflow.map((label) => (
+              <option key={label} value={label}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}
+
 export function CatalogShelf({ search }: { search: (value: string) => void }) {
   const [items, show] = useState(cachedTools);
   const [category, select] = useState("");
@@ -61,18 +160,7 @@ export function CatalogShelf({ search }: { search: (value: string) => void }) {
   return (
     <section className="catalog-shelf" aria-label="Browse tools">
       <h3>Categories</h3>
-      <div className="categories" role="group" aria-label="Categories">
-        {["", ...categories].map((c) => (
-          <button
-            key={c}
-            type="button"
-            aria-pressed={current === c}
-            onClick={() => select(c)}
-          >
-            {c || "All"}
-          </button>
-        ))}
-      </div>
+      <CategoryRow categories={categories} current={current} select={select} />
       <h3>{current || "Recommended tools"}</h3>
       <div className="recommendations" key={current}>
         {matches.map(({ tool: t, index, variant }) => (
