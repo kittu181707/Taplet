@@ -54,6 +54,10 @@ await page.route("**/api/workspace", (route) => {
   return route.fulfill({ json: action === "plan" ? quote : view });
 });
 try {
+  await page.route("**/catalog-preview", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route("**/recent-apps*", (route) => route.fulfill({ json: [] }));
   await page.goto(
     process.env.LIVE_URL ||
       "http://127.0.0.1:" + Number(process.env.PORT || 3000),
@@ -185,6 +189,7 @@ try {
   assert.equal(await page.locator(".queued").count(), 2);
   await mobile();
   await mode("List");
+  await page.getByText("Describe a view", { exact: true }).click();
   const follow = page.getByLabel("Describe a different view");
   await follow.fill("unavailable view");
   await follow.press("Enter");

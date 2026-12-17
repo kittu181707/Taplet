@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, useRef, useId, useEffect, type ReactNode } from "react";
+import {
+  useState,
+  useRef,
+  useId,
+  useLayoutEffect,
+  type ReactNode,
+} from "react";
 import { Maximize2, Minimize2, Minus, X, PanelsTopLeft } from "lucide-react";
 
 import { AppMark } from "./lazy-icons";
@@ -33,7 +39,7 @@ export function AppWindow({
   const zoomed = mode === "zoomed";
   const toggleZoom = () => setMode(zoomed ? "open" : "zoomed");
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!zoomed) return;
     const node = frame.current!;
     node.scrollIntoView({
@@ -50,8 +56,8 @@ export function AppWindow({
       )
         setMode("open");
     }
-    window.addEventListener("keydown", escape);
-    return () => window.removeEventListener("keydown", escape);
+    window.addEventListener("keydown", escape, true);
+    return () => window.removeEventListener("keydown", escape, true);
   }, [zoomed]);
 
   return (

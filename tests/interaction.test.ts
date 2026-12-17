@@ -10,7 +10,7 @@ import {
   passages,
   type Control,
 } from "../lib/studio";
-import { numericStops, requestOptions } from "../lib/input-options";
+import { inputIssue, numericStops, requestOptions } from "../lib/input-options";
 import { profile, validateView, relevantFields } from "../lib/layout";
 import { changeMode, displayOptions, localView } from "../lib/view-options";
 import { compose } from "../server/views";
@@ -284,4 +284,104 @@ test("flat JSON rows keep their original values and reject ambiguous or nested o
   assert.equal(textView('[{"key":1,"key":2}]'), undefined);
   assert.equal(textView('[{"value":{"x":5}}]'), undefined);
   assert.equal(textView('[{"q":3},{"other":4}]'), undefined);
+});
+
+test("unfamiliar schemas use only declared shapes, ranges and date patterns", () => {
+  const [source, date, pair, ratio, count, scalar] = controls({
+    input: {
+      body: {
+        properties: {
+          source: {
+            anyOf: [{ type: "object" }, { type: "string", format: "uri" }],
+          },
+          date: {
+            type: ["string", "null"],
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          },
+          bounds: {
+            type: "array",
+            prefixItems: [
+              { type: "integer" },
+              { type: "number", exclusiveMaximum: 10 },
+            ],
+            description: "Choose [min, max]",
+          },
+          coordinates: {
+            type: "array",
+            prefixItems: [{ type: "number" }, { type: "number" }],
+          },
+          count: {
+            type: "integer",
+            minimum: 0,
+            maximum: 4,
+            exclusiveMinimum: 0,
+            exclusiveMaximum: 4,
+          },
+          scalar: { type: ["string", "integer"] },
+        },
+      },
+    },
+  });
+  assert.equal(source.format, "uri");
+  assert.equal(scalar.kind, "string");
+  assert.match(surface([date, pair]), /Calendar\("0"\), Pair\("1"\)/);
+  assert.deepEqual(numericStops(count), ["1", "2", "3"]);
+  assert.match(inputIssue(pair, [1, null])!, /Complete/);
+  assert.match(inputIssue(pair, [2, 1])!, /minimum/);
+  assert.match(inputIssue(pair, [1, 10])!, /less than/);
+  assert.equal(inputIssue(pair, [1, 1.5]), undefined);
+  assert.equal(inputIssue(ratio, [2, 1]), undefined);
+  assert.throws(
+    () =>
+      controls({
+        input: {
+          body: { anyOf: [{ required: ["first"] }, { required: ["second"] }] },
+        },
+      }),
+    /unsupported/,
+  );
+});
+
+test("named entries validate each selected shape and nested lists before staging", () => {
+  const variant = (kind: string, value: unknown) => ({
+    type: "object",
+    required: ["kind", "value"],
+    properties: { kind: { const: kind }, value },
+  });
+  const [map] = controls({
+    input: {
+      body: {
+        properties: {
+          entries: {
+            type: "object",
+            additionalProperties: {
+              oneOf: [
+                variant("plain", { type: "string", minLength: 2 }),
+                variant("list", {
+                  type: "array",
+                  uniqueItems: true,
+                  items: { type: "integer", enum: [1, 2] },
+                }),
+              ],
+            },
+          },
+        },
+      },
+    },
+  });
+  assert.match(surface([map]), /Dictionary\("0"\)/);
+  assert.equal(
+    inputIssue(map, {
+      a: { kind: "plain", value: "ok" },
+      b: { kind: "list", value: [1, 2] },
+    }),
+    undefined,
+  );
+  assert.match(inputIssue(map, { a: { kind: "plain" } })!, /Add/);
+  assert.match(
+    inputIssue(map, { a: { kind: "list", value: [2, 2] } })!,
+    /duplicates/,
+  );
+  assert.match(inputIssue(map, { a: { kind: "list", value: [3] } })!, /valid/);
+  assert.match(inputIssue(map, { a: { kind: "other" } })!, /Check/);
 });

@@ -110,6 +110,7 @@ try {
   await click("Run for $0");
   await click("Highest 3");
   assert.equal(await p.locator(".queued").count(), 3);
+  await p.getByText("Describe a view", { exact: true }).click();
   const prompt = p.getByLabel("Describe a different view");
   await prompt.fill("Show the latest records first");
   await click("Update view");

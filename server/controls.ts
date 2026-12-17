@@ -17,6 +17,11 @@ const field = z.object({
   format: z.string().optional(),
   description: z.string().default(""),
   minimum: z.number().optional(),
+  exclusiveMinimum: z.number().optional(),
+  exclusiveMaximum: z.number().optional(),
+  pattern: z.string().optional(),
+  prefixItems: z.array(z.unknown()).optional(),
+  additionalProperties: z.unknown().optional(),
   maximum: z.number().optional(),
   multipleOf: z.number().positive().optional(),
   maxLength: z.number().optional(),
@@ -36,22 +41,45 @@ const field = z.object({
   maxDurationSeconds: z.number().optional(),
 });
 const plain = z.record(z.string(), z.unknown());
-function normalized(raw: unknown) {
+function normalized(
+  raw: unknown,
+  level = 0,
+): z.infer<typeof field> | undefined {
+  if (level > 5) return;
   const base = plain.safeParse(raw).data;
   if (!base) return;
   const alternatives = base.anyOf ?? base.oneOf;
   if (Array.isArray(alternatives)) {
     const choices = alternatives.filter((v) => v?.type !== "null");
-    if (choices.length === 1) Object.assign(base, choices[0]);
-    else if (
+    if (choices.length === 1) {
+      delete base.anyOf;
+      delete base.oneOf;
+      return normalized({ ...base, ...choices[0] }, level + 1);
+    } else if (
       choices.length &&
       choices.every((v) => primitive.safeParse(v?.const).success)
     )
       base.enum = choices.map((v) => v.const);
+    else if (!base.type) {
+      // Prefer the verifiable text representation. Never send a file token or
+      // infer an arbitrary object shape when the schema also permits text.
+      const strings = choices.filter(
+        (v) => v?.type === "string" && v.const === undefined,
+      );
+      const branch =
+        strings.find((v) => v.format === "uri") ??
+        (strings.length === 1 ? strings[0] : undefined);
+      if (branch) Object.assign(base, branch);
+    }
   }
   if (Array.isArray(base.type)) {
     const types = base.type.filter((x) => x !== "null");
     if (types.length === 1) base.type = types[0];
+    else if (
+      types.includes("string") &&
+      types.every((t) => ["string", "boolean", "integer", "number"].includes(t))
+    )
+      base.type = "string";
   }
   if (base.const !== undefined) base.enum = [base.const];
   if (!base.type && Array.isArray(base.enum) && base.enum.length)
@@ -129,9 +157,19 @@ function control(
     file,
     choices: f.enum?.map(String),
     min: f.minimum,
+    above: f.exclusiveMinimum,
+    below: f.exclusiveMaximum,
     max: f.maximum,
     step: f.multipleOf,
-    format: f.format ?? (uri ? "uri" : undefined),
+    format:
+      f.format ??
+      (uri
+        ? "uri"
+        : f.type === "string" &&
+            (f.pattern === "^\\d{4}-\\d{2}-\\d{2}$" ||
+              f.pattern === "^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+          ? "date"
+          : undefined),
     help: f.description.slice(0, 150) || undefined,
     minLength: f.minLength,
     maxLength: f.maxLength,
@@ -143,6 +181,32 @@ function control(
     c.accept = accept;
     c.maxBytes = f.maxFileSizeBytes ?? f.maxSizeBytes ?? item?.maxSizeBytes;
     c.maxDuration = f.maxDurationSeconds ?? item?.maxDurationSeconds;
+  } else if (
+    f.type === "array" &&
+    f.prefixItems?.length === 2 &&
+    !item &&
+    (f.maxItems ?? 2) >= 2 &&
+    (f.minItems ?? 0) <= 2
+  ) {
+    const parts = f.prefixItems.map((x) => normalized(x));
+    if (
+      parts.every(
+        (p) => p && (p.type === "number" || p.type === "integer") && !p.enum,
+      )
+    ) {
+      const range = /\[\s*min(?:imum)?\s*,\s*max(?:imum)?\s*\]/i.test(
+        f.description,
+      );
+      c.pair = parts.map((p, i) => ({
+        kind: p!.type as "number" | "integer",
+        min: p!.minimum,
+        max: p!.maximum,
+        above: p!.exclusiveMinimum,
+        below: p!.exclusiveMaximum,
+        step: p!.multipleOf,
+      }));
+      c.ordered = range || undefined;
+    }
   } else if (f.type === "array" && item) {
     if (f.uniqueItems) c.uniqueItems = true;
     c.item = control(section, "item", f.items, false, depth + 1);
@@ -157,6 +221,42 @@ function control(
       !c.entries.length
     )
       return;
+  }
+  if (f.type === "object" && !f.properties && depth < 4) {
+    const map = plain.safeParse(f.additionalProperties).data;
+    if (map) {
+      const choices = map.oneOf;
+      if (Array.isArray(choices) && choices.length > 1 && choices.length <= 6) {
+        const variants = choices.map((choice) =>
+          control(section, "entry", choice, false, depth + 1),
+        );
+        const tag = variants[0]?.entries?.find(
+          (field) =>
+            !field.optional &&
+            variants.every((v) =>
+              v?.entries?.some(
+                (child) =>
+                  child.key === field.key &&
+                  !child.optional &&
+                  child.choices?.length === 1 &&
+                  child.kind === "string" &&
+                  child.initial === child.choices[0],
+              ),
+            ),
+        );
+        if (tag) {
+          const types = variants.map(
+            (v) => v!.entries!.find((child) => child.key === tag.key)!.initial!,
+          );
+          if (new Set(types).size === types.length)
+            c.dictionary = { tag: tag.key, variants: variants as Control[] };
+        }
+      } else {
+        const child = control(section, "entry", map, false, depth + 1);
+        if (child && child.kind === "string")
+          c.dictionary = { variants: [child] };
+      }
+    }
   }
   c.initial = encodeControl(c, f.const ?? f.default) || undefined;
   return c;

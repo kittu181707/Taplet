@@ -2111,3 +2111,109 @@
 .studio .document-preview {
   min-width: 0;
 }
+
+.studio .setting-filter,
+.studio .pair-input,
+.studio .map-new > div,
+.studio .map-item > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.studio .setting-filter {
+  border-top: 1px solid var(--line);
+  padding: 7px 12px;
+  color: var(--muted);
+}
+.studio .setting-filter input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  padding: 6px 0;
+}
+.studio .pair-input {
+  align-items: end;
+}
+.studio .pair-input label {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.studio .map-editor,
+.studio .map-item,
+.studio .map-new {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.studio .map-item {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+}
+.studio .map-item > div:first-child {
+  justify-content: space-between;
+}
+.studio .map-new > div {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.studio :is(.map-new, .pair-input, .map-item > div:first-child) button {
+  min-height: 36px;
+  min-width: 34px;
+  display: flex;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-weight: 600;
+  font-size: 13px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.studio .map-new button:enabled:hover {
+  background: var(--ink);
+  color: var(--surface);
+}
+.studio .map-new button:disabled {
+  opacity: 0.55;
+}
+.studio .map-item .studio-label-line strong {
+  overflow-wrap: anywhere;
+}
+.studio .map-item .studio-group {
+  min-width: 0;
+  padding: 6px;
+}
+
+.studio .extras > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+}
+.studio .extras > summary > svg {
+  flex: none;
+}
+.settings-label {
+  display: grid;
+  text-align: left;
+  line-height: 1.35;
+  gap: 2px;
+}
+.settings-label small,
+.studio-extra-count,
+.setting-filter small {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.studio .setting-filter input:focus-visible {
+  outline-offset: 1px;
+}
+.studio [data-control="Pair"],
+.studio [data-control="Dictionary"] {
+  grid-column: 1/-1;
+}

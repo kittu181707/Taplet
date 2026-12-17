@@ -9,6 +9,11 @@ export type Control = {
   initial?: string;
   choices?: string[];
   uniqueItems?: boolean;
+  above?: number;
+  below?: number;
+  pair?: Pick<Control, "kind" | "min" | "max" | "above" | "below" | "step">[];
+  ordered?: boolean;
+  dictionary?: { tag?: string; variants: Control[] };
   min?: number;
   max?: number;
   help?: string;
@@ -85,6 +90,8 @@ function validOption(item: Control, value: string) {
 }
 export function controlName(f: Control) {
   if (f.file) return "Attachment";
+  if (f.dictionary) return "Dictionary";
+  if (f.pair) return "Pair";
   if (f.entries?.length) return "Group";
   if (f.item) {
     const options = f.item.choices;

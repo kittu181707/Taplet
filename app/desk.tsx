@@ -26,6 +26,7 @@ import {
   Columns3,
   ChartNoAxesColumn,
   ChartScatter,
+  Copy,
   Layers,
   ChevronRight,
   PencilLine,
@@ -1322,6 +1323,62 @@ const Shortlist = defineComponent({
     );
   },
 });
+
+function RecordDetail({ row }: { row: Row }) {
+  const { fields, download, selected, message } = useDesk();
+  const [copied, mark] = useState("");
+  async function copy(field: Field) {
+    try {
+      await navigator.clipboard.writeText(String(value(row, field.key)));
+      mark(field.id);
+    } catch {
+      mark("error");
+    }
+  }
+  return (
+    <section className={workbench.detail} aria-label="Record details">
+      <div className={workbench.detailHeader}>
+        <div className={workbench.detailTitle}>
+          <SelectRow row={row} />
+          <h3>
+            <Source row={row} />
+          </h3>
+        </div>
+        {selected.length > 0 && (
+          <button type="button" onClick={download}>
+            <Download size={15} />
+            Export CSV
+          </button>
+        )}
+      </div>
+      <dl>
+        {fields
+          .filter((f) => value(row, f.key) != null)
+          .map((f) => (
+            <div key={f.id}>
+              <dt>{f.label}</dt>
+              <dd>{display(row, f)}</dd>
+              <button
+                type="button"
+                aria-label={"Copy " + f.label}
+                onClick={() => void copy(f)}
+              >
+                {copied === f.id ? <Check size={15} /> : <Copy size={15} />}
+              </button>
+            </div>
+          ))}
+      </dl>
+      <small role="status">
+        {copied === "error"
+          ? "Select the value to copy it manually."
+          : copied
+            ? "Copied"
+            : message}
+      </small>
+    </section>
+  );
+}
+
 const Workspace = defineComponent({
   name: "Workspace",
   description: "Compose the filters, optional budget, results and shortlist.",
@@ -1351,6 +1408,15 @@ const Workspace = defineComponent({
       return <div className="desk">{render(props.children)}</div>;
     const nodes = (names: string[]) =>
       props.children.filter((_, i) => names.includes(blocks[i]));
+    if (
+      rows.length === 1 &&
+      blocks.includes("Results") &&
+      !blocks.includes("TimeBudget") &&
+      !filter &&
+      !group &&
+      !onlyPicked
+    )
+      return <RecordDetail row={rows[0]} />;
     const controls = nodes(["Filters", "Facet"]);
     const results = nodes(["Bars", ...primaryViews]);
     const selection = nodes(["TimeBudget", "QuickPicks"]);
@@ -1373,7 +1439,6 @@ const Workspace = defineComponent({
         <section className={workbench.canvas} aria-labelledby={heading}>
           <div className={workbench.canvasHead}>
             <div>
-              <span className={workbench.eyebrow}>Record canvas</span>
               <h3 id={heading}>{title}</h3>
             </div>
             <div className={workbench.counts}>
@@ -1402,10 +1467,7 @@ const Workspace = defineComponent({
         </section>
         <section className={workbench.rail} aria-label="Selection and export">
           {!!selection.length && (
-            <div className={workbench.selectionTools}>
-              <span className={workbench.eyebrow}>Selection tools</span>
-              {render(selection)}
-            </div>
+            <div className={workbench.selectionTools}>{render(selection)}</div>
           )}
           {render(shortlist)}
         </section>
@@ -1668,10 +1730,6 @@ function Redesign({
       className={"workbench " + workbench.workbench}
       aria-label="Change workspace"
     >
-      <div className={workbench.lensHead}>
-        <b>View controls</b>
-        <span className={workbench.eyebrow}>OpenUI workspace</span>
-      </div>
       <div className={"between " + workbench.modesRow}>
         <div
           ref={segments}
@@ -1721,35 +1779,49 @@ function Redesign({
           )}
         </div>
       </div>
-      <div className="rework" role="group" aria-label="Generate a new view">
-        <Sparkles size={19} />
-        <input
-          value={request}
-          onChange={(e) => setRequest(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing)
-              void redesign();
-          }}
-          maxLength={350}
-          aria-label="Describe a different view"
-          placeholder="Describe a new view…"
-        />
-        {pending ? (
-          <button
-            onClick={() => {
-              controller.current?.abort();
-              setPending(false);
-            }}
-          >
-            Cancel
-          </button>
-        ) : (
-          <button disabled={request.trim().length < 3} onClick={redesign}>
-            Update view <ArrowRight size={16} />
-          </button>
+      <div className={workbench.adjustments}>
+        <ViewSettings display={display} apply={apply} disabled={pending} />
+        {result.viewToken && (
+          <details className={workbench.reworkPanel}>
+            <summary>
+              <Sparkles size={14} />
+              Describe a view
+            </summary>
+            <div
+              className="rework"
+              role="group"
+              aria-label="Generate a new view"
+            >
+              <Sparkles size={19} />
+              <input
+                value={request}
+                onChange={(e) => setRequest(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                    void redesign();
+                }}
+                maxLength={350}
+                aria-label="Describe a different view"
+                placeholder="Describe a new view…"
+              />
+              {pending ? (
+                <button
+                  onClick={() => {
+                    controller.current?.abort();
+                    setPending(false);
+                  }}
+                >
+                  Cancel
+                </button>
+              ) : (
+                <button disabled={request.trim().length < 3} onClick={redesign}>
+                  Update view <ArrowRight size={16} />
+                </button>
+              )}
+            </div>
+          </details>
         )}
       </div>
-      <ViewSettings display={display} apply={apply} disabled={pending} />
       {pending && (
         <small role="status">OpenUI is arranging your results…</small>
       )}
@@ -1781,9 +1853,18 @@ export function Desk({
       {prioritizeNext && continuation(state.selected)}
       <div className={workbench.surface}>
         <Redesign result={result} onView={onView} />
-        <a className="jump" href={"#" + state.shortlistId}>
-          View shortlist ({state.selected.length}) <ArrowDown size={15} />
-        </a>
+        {!(
+          state.rows.length === 1 &&
+          displayOptions(result.program).main === "Results" &&
+          !result.program.includes("TimeBudget(") &&
+          !state.filter &&
+          !state.group &&
+          !state.onlyPicked
+        ) && (
+          <a className="jump" href={"#" + state.shortlistId}>
+            View shortlist ({state.selected.length}) <ArrowDown size={15} />
+          </a>
+        )}
         <Renderer
           key={result.program}
           response={result.program}

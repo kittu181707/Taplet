@@ -79,6 +79,8 @@ export function withRequest<T extends Control>(
         Number(text) !== n ||
         !Number.isFinite(n) ||
         (f.kind === "integer" && !Number.isSafeInteger(n)) ||
+        n <= (f.above ?? -Infinity) ||
+        n >= (f.below ?? Infinity) ||
         n < (f.min ?? -Infinity) ||
         n > (f.max ?? Infinity) ||
         (f.step && Math.abs(n / f.step - Math.round(n / f.step)) > 1e-8)

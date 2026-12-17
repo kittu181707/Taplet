@@ -70,6 +70,7 @@ try {
   if ((await selected.count()) > 1)
     await page.getByLabel("Move item 2 up").click();
   const ids = await selected.allTextContents();
+  await page.getByText("Describe a view", { exact: true }).click();
   const prompt = page.getByLabel("Describe a different view");
   await prompt.fill(
     "Rank the results by views using a bar chart and compare their likes and views in a table. Remove the time limit.",

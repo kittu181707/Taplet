@@ -65,7 +65,7 @@ import {
   type StudioTextEdit,
 } from "@/lib/studio";
 import type { ToolInput, Quote, Result } from "@/lib/workspace";
-import { numericStops, requestOptions } from "@/lib/input-options";
+import { inputIssue, numericStops, requestOptions } from "@/lib/input-options";
 import { textView } from "@/lib/text-workspace";
 import { TextWorkspace, DocumentPreview } from "./text-workspace";
 import { MediaDeck, Picture } from "./media";
@@ -751,6 +751,16 @@ function QuantityControl({ field: f, value, set }: Binding) {
           </button>
         )}
       </div>
+      {(f.above !== undefined || f.below !== undefined) && (
+        <small>
+          {[
+            f.above !== undefined ? "Greater than " + f.above / scale : "",
+            f.below !== undefined ? "Less than " + f.below / scale : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </small>
+      )}
       {range && f.step && stops.length <= 1 && (
         <small id={rangeHint}>
           {min} to {max}, in steps of {step}
@@ -910,6 +920,160 @@ function EntryControl({ field: f, value, set, suggestions }: Binding) {
     </Field>
   );
 }
+
+function PairControl({ field: f, value, set }: Binding) {
+  const parts: (number | null)[] = value ? JSON.parse(value) : [null, null];
+  return (
+    <Field field={f}>
+      <div className="pair-input">
+        {f.pair!.map((part, i) => {
+          const label = f.ordered
+            ? i
+              ? "Maximum"
+              : "Minimum"
+            : i
+              ? "Second"
+              : "First";
+          return (
+            <label key={i}>
+              <small>{label}</small>
+              <input
+                type="number"
+                aria-label={inputLabel(f) + " " + label.toLowerCase()}
+                min={part.min}
+                max={part.max}
+                step={part.step ?? (part.kind === "integer" ? 1 : "any")}
+                value={parts[i] ?? ""}
+                onChange={(e) => {
+                  const next = [parts[0] ?? null, parts[1] ?? null];
+                  next[i] =
+                    e.target.value !== "" &&
+                    Number.isFinite(e.target.valueAsNumber)
+                      ? e.target.valueAsNumber
+                      : null;
+                  set(
+                    next.every((n) => n === null) ? "" : JSON.stringify(next),
+                  );
+                }}
+              />
+            </label>
+          );
+        })}
+        {value && (
+          <button
+            type="button"
+            aria-label={"Clear " + inputLabel(f)}
+            onClick={() => set("")}
+          >
+            <X size={16} />
+          </button>
+        )}
+      </div>
+    </Field>
+  );
+}
+
+function Dictionary(binding: Binding) {
+  const { field: f, value, set } = binding;
+  const { tag, variants } = f.dictionary!;
+  const rows: Record<string, unknown> = value ? JSON.parse(value) : {};
+  const [name, rename] = useState("");
+  const key = name.trim();
+  const duplicate = Object.hasOwn(rows, key);
+  const reserved =
+    /^(?:__proto__|prototype|constructor)$|password|authorization|api[_-]?key|credential|access[_-]?token|cookie|secret|webhook/i.test(
+      key,
+    );
+  const label = (v: Control) =>
+    tag ? v.entries!.find((child) => child.key === tag)!.initial! : "";
+  const update = (item: string, next: unknown) => {
+    const copy = { ...rows, [item]: next };
+    if (next === undefined) delete copy[item];
+    set(Object.keys(copy).length ? JSON.stringify(copy) : "");
+  };
+  return (
+    <Field field={f}>
+      <div className="map-editor">
+        {Object.entries(rows).map(([item, data]) => {
+          const v = variants.find(
+            (option) =>
+              !tag ||
+              label(option) === (data as Record<string, unknown>)?.[tag],
+          );
+          const child = v && {
+            ...v,
+            key: item,
+            entries: v.entries?.filter((c) => c.key !== tag),
+          };
+          const Widget = child && widgets[controlName(child)];
+          return (
+            <div className="map-item" key={item}>
+              <div>
+                <small>{v && tag ? caption(label(v)) : ""}</small>
+                <button
+                  type="button"
+                  aria-label={"Remove " + item}
+                  onClick={() => update(item, undefined)}
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              {child && Widget ? (
+                <Widget
+                  {...binding}
+                  field={child}
+                  suggestions={undefined}
+                  value={encodeControl(child, data)}
+                  set={(text) => {
+                    const next = text
+                      ? decodeControl(child, text)
+                      : tag
+                        ? {}
+                        : "";
+                    update(
+                      item,
+                      tag ? { ...(next as object), [tag]: label(v!) } : next,
+                    );
+                  }}
+                />
+              ) : (
+                <small>Remove this unsupported entry to continue.</small>
+              )}
+            </div>
+          );
+        })}
+        <div className="map-new">
+          <input
+            aria-label={"New name in " + inputLabel(f)}
+            placeholder="Entry name"
+            maxLength={90}
+            value={name}
+            onChange={(e) => rename(e.target.value)}
+          />
+          <div>
+            {variants.map((v) => (
+              <button
+                type="button"
+                key={label(v)}
+                disabled={!key || duplicate || reserved}
+                title={v.help}
+                onClick={() => {
+                  update(key, tag ? { [tag]: label(v) } : "");
+                  rename("");
+                }}
+              >
+                <Plus size={14} />
+                {tag ? caption(label(v)) : "Add"}
+              </button>
+            ))}
+          </div>
+          {duplicate || reserved ? <small>Choose another name.</small> : null}
+        </div>
+      </div>
+    </Field>
+  );
+}
+
 function Structured(binding: Binding) {
   const { field: f, value, set } = binding;
   const list = !!f.item;
@@ -992,6 +1156,8 @@ function Structured(binding: Binding) {
 }
 const widgets: Record<string, React.ComponentType<Binding>> = {
   Attachment: FileControl,
+  Dictionary,
+  Pair: PairControl,
   Choices: ChoicesControl,
   Frames: FrameControl,
   Quantity: QuantityControl,
@@ -1101,6 +1267,7 @@ const Controls = defineComponent({
   component: ({ props }) => {
     const render = useRenderNode(),
       bindings = useContext(form);
+    const [search, filter] = useState("");
     const { layout, hero, side, extra } = composition(
       bindings.map((b) => b.field),
       props.layout,
@@ -1117,6 +1284,28 @@ const Controls = defineComponent({
       (i, k) => k < 2 || bindings[i].field.reuse,
     );
     const more = [...optional.filter((i) => !featured.includes(i)), ...extra];
+    const term = search.trim().toLowerCase();
+    const issueIndex = bindings.findIndex((b) => b.issue);
+    useEffect(() => {
+      if (issueIndex >= 0) filter("");
+    }, [issueIndex]);
+    const matching = more.filter((i) => {
+      const b = bindings[i],
+        f = b.field;
+      return (
+        b.issue ||
+        !term ||
+        [inputLabel(f), f.key, f.help, ...(f.choices ?? [])]
+          .join(" ")
+          .toLowerCase()
+          .includes(term)
+      );
+    });
+    const changed = more.filter(
+      (i) =>
+        bindings[i].files?.length ||
+        bindings[i].value !== (bindings[i].field.initial ?? ""),
+    ).length;
     const split = layout === "canvas" && required.length + featured.length > 0;
     return (
       <div className="studio-controls" data-layout={layout} data-split={split}>
@@ -1155,11 +1344,35 @@ const Controls = defineComponent({
           >
             <summary>
               <SlidersHorizontal size={14} />
-              Advanced settings{" "}
+              <span className="settings-label">
+                Advanced settings
+                {changed > 0 && <small>{changed} changed</small>}
+              </span>
               <span className="studio-extra-count">{more.length}</span>
               <ChevronDown size={14} />
             </summary>
-            <div className="optional-fields">{controlsFor(more)}</div>
+            {more.length >= 6 && (
+              <div className="setting-filter">
+                <Search size={15} />
+                <input
+                  type="search"
+                  placeholder="Find a setting"
+                  aria-label="Find a setting"
+                  value={search}
+                  onChange={(e) => filter(e.target.value)}
+                />
+                <small>
+                  {matching.length} / {more.length}
+                </small>
+              </div>
+            )}
+            <div className="optional-fields">
+              {matching.length ? (
+                controlsFor(matching)
+              ) : (
+                <small>No matching settings</small>
+              )}
+            </div>
           </details>
         )}
       </div>
@@ -1381,31 +1594,16 @@ export function StudioForm({
         let value;
         try {
           value = decodeControl(f, text);
-          if (
-            typeof value === "string" &&
-            (value.length < (f.minLength ?? 0) ||
-              value.length > (f.maxLength ?? Infinity))
-          )
-            throw Error();
-          if (
-            Array.isArray(value) &&
-            (value.includes(null) ||
-              value.length < (f.minItems ?? 0) ||
-              value.length > (f.maxItems ?? Infinity))
-          )
-            throw Error();
-          if (typeof value === "number") {
-            const n = studio.provider ? durationInput(f, value) : value;
-            if (n < (f.min ?? -Infinity) || n > (f.max ?? Infinity))
-              throw Error();
-          }
         } catch {
           throw Error("Check " + caption(f.key) + ".");
         }
-        (data[f.section] ??= {})[f.key] =
+        const decoded =
           typeof value === "number" && studio.provider
             ? durationInput(f, value)
             : value;
+        const issue = inputIssue(f, decoded);
+        if (issue) throw Error(issue);
+        (data[f.section] ??= {})[f.key] = decoded;
       }
       invalid = undefined;
       let sent = 0;
@@ -1440,22 +1638,24 @@ export function StudioForm({
           invalid,
         );
       if (invalid !== undefined && !controller.signal.aborted) {
-        const field = formRef.current?.querySelector<HTMLElement>(
-          '[data-field-index="' + invalid + '"]',
-        );
-        if (field) {
-          const details = field.closest("details");
-          if (details) details.open = true;
-          requestAnimationFrame(() => {
-            if (!field.isConnected) return;
-            field.scrollIntoView({ block: "center" });
-            field
-              .querySelector<HTMLElement>(
-                "textarea, input:not([hidden]), select, button:not(:disabled)",
-              )
-              ?.focus({ preventScroll: true });
-          });
-        }
+        requestAnimationFrame(() => {
+          const field = formRef.current?.querySelector<HTMLElement>(
+            '[data-field-index="' + invalid + '"]',
+          );
+          if (field) {
+            const details = field.closest("details");
+            if (details) details.open = true;
+            requestAnimationFrame(() => {
+              if (!field.isConnected) return;
+              field.scrollIntoView({ block: "center" });
+              field
+                .querySelector<HTMLElement>(
+                  "textarea, input:not([hidden]), select, button:not(:disabled)",
+                )
+                ?.focus({ preventScroll: true });
+            });
+          }
+        });
       }
     } finally {
       transfer.current = undefined;
@@ -1463,9 +1663,22 @@ export function StudioForm({
     }
   }
   const required = fields.filter((field) => !field.optional);
-  const filled = bindings.filter(
-    (b) => !b.field.optional && (b.value.trim() || b.files?.length),
-  ).length;
+  const filled = bindings.filter((b) => {
+    if (b.field.optional) return false;
+    if (b.files?.length) return b.files.length >= (b.field.minItems ?? 1);
+    if (!b.value.trim()) return false;
+    try {
+      const v = decodeControl(b.field, b.value.trim());
+      return !inputIssue(
+        b.field,
+        typeof v === "number" && studio.provider
+          ? durationInput(b.field, v)
+          : v,
+      );
+    } catch {
+      return false;
+    }
+  }).length;
   const inputTone =
     required.find((field) => field.file)?.file ??
     fields.find((field) => field.file)?.file ??
