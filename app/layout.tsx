@@ -11,7 +11,7 @@ import "./studio.css";
 
 export const viewport: Viewport = {
   colorScheme: "light",
-  themeColor: "#ffffff",
+  themeColor: "#f7f7f2",
 };
 
 export const metadata: Metadata = {

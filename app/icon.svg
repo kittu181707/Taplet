@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 34">
-  <path fill="#214bc0" d="M1 9 16 1l14 7.5v7L16 8 8 12.3v9.4l8 4.3 14-7.5v7L16 33 1 25Z"/>
-  <path fill="#477bff" d="m1 9 15-8 14 7.5v7L16 8 1 16Z"/>
-  <path fill="#477bff" d="m1 18 15 8 14-7.5v7L16 33 1 25Z"/>
-  <path fill="#143dba" d="m16 26 14-7.5v7L16 33Z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 40 40" fill="#7934fa"><path transform="rotate(0)" d="M-3 -19h7L2 -4 -2 1Z"/><path transform="rotate(30)" d="M-3 -19h7L2 -4 -2 1Z"/><path transform="rotate(60)" d="M-3 -19h7L2 -4 -2 1Z"/><path transform="rotate(90)" d="M-3 -19h7L2 -4 -2 1Z"/><path transform="rotate(120)" d="M-3 -19h7L2 -4 -2 1Z"/><path transform="rotate(150)" d="M-3 -19h7L2 -4 -2 1Z"/><path transform="rotate(180)" d="M-3 -19h7L2 -4 -2 1Z"/><path transform="rotate(210)" d="M-3 -19h7L2 -4 -2 1Z"/><path transform="rotate(240)" d="M-3 -19h7L2 -4 -2 1Z"/><path transform="rotate(270)" d="M-3 -19h7L2 -4 -2 1Z"/><path transform="rotate(300)" d="M-3 -19h7L2 -4 -2 1Z"/><path transform="rotate(330)" d="M-3 -19h7L2 -4 -2 1Z"/><circle r="9"/></svg>

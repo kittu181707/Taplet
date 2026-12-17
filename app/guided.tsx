@@ -1,4 +1,5 @@
 import "./discovery.css";
+import { moveCard } from "./cards";
 import { AppMark } from "./art";
 import { resolveIcon } from "@/lib/dock-icon";
 import { StudioForm } from "./studio";
@@ -139,8 +140,9 @@ export function GuidedSearch({
           >
             <Search size={17} aria-hidden="true" />
             <input
+              autoFocus={task.direct && !guide}
               aria-label="Tool search"
-              placeholder="Search by tool or provider"
+              placeholder="Tool or provider"
               value={query}
               maxLength={120}
               disabled={pending}
@@ -187,10 +189,18 @@ export function GuidedSearch({
                     className="option match-card"
                     style={{ "--match": design.base } as React.CSSProperties}
                     aria-pressed={key === o.key}
-                    onClick={() => {
-                      pick(active ? "" : o.key);
-                      selected(active ? undefined : o);
-                      flow.setError("");
+                    onClick={(event) => {
+                      const choose = () => {
+                        pick(active ? "" : o.key);
+                        selected(active ? undefined : o);
+                        flow.setError("");
+                      };
+                      if (o.studio)
+                        moveCard(
+                          choose,
+                          event.currentTarget.querySelector(".app-mark"),
+                        );
+                      else choose();
                     }}
                   >
                     <AppMark design={design} title={o.name} />

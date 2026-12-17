@@ -40,8 +40,8 @@
   transition: transform 0.42s cubic-bezier(0.18, 0.89, 0.31, 1.42);
 }
 .guided.picker .match-card:is(:hover, :focus-visible, [aria-pressed="true"]) {
-  border-color: #83a5ff;
-  background: #f6f9ff;
+  border-color: var(--accent);
+  background: var(--tint);
 }
 .guided.picker .match-card > svg {
   color: var(--accent);
@@ -122,4 +122,141 @@
   .guided.picker form input {
     font-size: 16px;
   }
+}
+
+/* On larger screens, compare real provider quotes side by side. */
+.guided.picker .match-card {
+  animation: deal-in 0.4s var(--ease) backwards;
+  overflow-wrap: anywhere;
+}
+.guided.picker .match-card:nth-child(2) {
+  animation-delay: 0.07s;
+}
+.guided.picker .match-card:nth-child(3) {
+  animation-delay: 0.14s;
+}
+@keyframes deal-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px) rotate(2deg) scale(0.96);
+  }
+}
+.guided.picker h2 {
+  font-weight: 680;
+  font-size: clamp(26px, 3vw, 40px);
+  letter-spacing: -0.057em;
+  margin: 15px 0 22px;
+}
+.guided.picker form {
+  border-radius: 30px;
+  background: var(--soft);
+  padding-left: 18px;
+}
+.guided.picker .choices[data-many] .match-card {
+  --paint: #e8ddff;
+}
+.guided.picker .choices[data-many] .match-card:nth-child(2) {
+  --paint: #e1e6ff;
+}
+.guided.picker .choices[data-many] .match-card:nth-child(3) {
+  --paint: #e3fbbf;
+}
+.guided.picker .match-card:hover .app-mark {
+  transform: scale(1.07) rotate(-7deg);
+}
+@media (min-width: 800px) {
+  .session .guided.picker:has([data-many]) {
+    max-width: 990px;
+    width: 100%;
+    padding: 30px 32px 34px;
+  }
+  .guided.picker .choices[data-many] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 15px;
+  }
+  .guided.picker .choices[data-many] .match-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 18px 20px 20px;
+    border-radius: 18px;
+    background: var(--paint);
+    border-color: #1411190b;
+    color: var(--ink);
+    box-shadow: 0 3px 3px #13092106;
+    transition:
+      transform 0.3s var(--ease),
+      box-shadow 0.3s;
+  }
+  .guided.picker .choices[data-many] .match-card:is(:hover, :focus-visible) {
+    box-shadow: 0 12px 20px -10px #1804383d;
+    transform: translateY(-5px);
+  }
+  .choices[data-many] .match-card > svg {
+    position: absolute;
+    top: 20px;
+    right: 18px;
+    color: white;
+    background: #161518;
+    padding: 6px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+  }
+  .guided.picker .choices[data-many] .app-mark {
+    font-size: 62px;
+  }
+  .guided.picker .choices[data-many] .match-body {
+    gap: 7px;
+    text-align: left;
+  }
+  .guided.picker .choices[data-many] .match-source {
+    color: #343239;
+  }
+  .guided.picker .choices[data-many] .match-source em {
+    background: #fff9;
+    font-size: 11px;
+  }
+  .guided.picker .choices[data-many] .match-body strong {
+    font-size: 21px;
+    letter-spacing: -0.045em;
+    display: block;
+  }
+  .guided.picker .choices[data-many] .match-body small {
+    color: #48464a;
+    -webkit-line-clamp: 3;
+  }
+  .guided.picker .choices[data-many] .match-rate {
+    margin-top: auto;
+    max-width: none;
+    text-align: left;
+    width: 100%;
+    border-top: 1px solid #16151833;
+    padding-top: 14px;
+    font-size: 16px;
+    color: var(--ink);
+    line-height: 1.3;
+  }
+}
+@media (max-width: 799px) {
+  .guided.picker .choices[data-many] .app-mark {
+    background: var(--paint);
+    padding: 6px;
+    width: 1.33em;
+    height: 1.33em;
+    border-radius: 13px;
+  }
+  .guided.picker .choices[data-many] .match-card {
+    border-radius: 14px;
+  }
+}
+
+.guided.picker form:focus-within {
+  box-shadow: 0 0 0 3px var(--tint);
+  border-color: var(--accent);
+}
+.guided.picker form input:focus-visible {
+  outline: none;
 }

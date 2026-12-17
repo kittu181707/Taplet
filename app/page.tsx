@@ -12,7 +12,6 @@ import {
   CircleAlert,
   Mic,
   ReceiptText,
-  SquarePen,
   Search,
   PanelsTopLeft,
   X,
@@ -28,7 +27,8 @@ import { Progress, Origin, Handoff } from "./chain";
 import { useDictation } from "./use-dictation";
 
 import { useDesktop, type RecentDockApp } from "./desktop";
-import { Brand, Catalog, Dock } from "./launcher";
+import { Deck, Cover, Ripple } from "./cards";
+import { Brand, Dock } from "./launcher";
 
 // Keep the OpenUI renderer and editors off the initial launcher path.
 const GuidedSearch = dynamic(
@@ -455,132 +455,150 @@ function Session({
         {!searching && <Progress steps={steps} index={index} visit={visit} />}
         {launching && (
           <div className="hero">
-            <h1>Workspace</h1>
-            <p>
-              Find a tool for your task and review the price before you run it.
-            </p>
-            <div className="start-grid">
-              <div className="composer">
-                <h2>
-                  <SquarePen size={18} />
-                  New task
-                </h2>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!voice.active && !pendingRestore.current) void submit();
-                  }}
-                >
-                  <textarea
-                    rows={1}
-                    readOnly={voice.active}
-                    placeholder={
-                      voice.active
-                        ? voice.notice
-                        : "Describe what you want to do…"
-                    }
-                    aria-label="Describe your task"
-                    maxLength={500}
-                    ref={input}
-                    disabled={!flow.ready}
-                    required
-                    minLength={3}
-                    value={voice.partial || goal}
-                    onChange={(e) => {
-                      if (voice.notice) voice.reset();
-                      setGoal(e.target.value);
-                      setError("");
-                    }}
-                    onKeyDown={(e) => {
-                      if (
-                        e.key === "Enter" &&
-                        !e.shiftKey &&
-                        !e.nativeEvent.isComposing
-                      ) {
-                        e.preventDefault();
-                        if (!voice.active && !pendingRestore.current)
-                          void submit();
-                      }
-                    }}
-                  />
-                  <div className="task-actions">
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={flow.budget === "free"}
-                        disabled={!flow.ready}
-                        onChange={(e) =>
-                          setBudget(e.target.checked ? "free" : "all")
-                        }
-                      />
-                      Free tools only
-                    </label>
-                    <button
-                      type="button"
-                      className="dictate"
-                      aria-label={
-                        voice.active ? "Stop dictation" : "Dictate task"
-                      }
-                      title={
-                        voice.active
-                          ? "Stop dictation"
-                          : "Dictate with your browser’s speech service"
-                      }
-                      disabled={!flow.ready}
-                      onClick={() => {
-                        setError("");
-                        voice.toggle();
-                      }}
-                    >
-                      {voice.active ? (
-                        <span className="voice-wave" aria-hidden="true">
-                          <i />
-                          <i />
-                          <i />
-                          <i />
-                          <i />
-                        </span>
-                      ) : (
-                        <Mic size={18} />
-                      )}
-                    </button>
-                    <button
-                      type="submit"
-                      className="primary launch"
-                      aria-label="Build my app"
-                      title="Build my app"
-                      disabled={
-                        voice.active || !flow.ready || goal.trim().length < 3
-                      }
-                    >
-                      Build my app <ArrowRight size={16} />
-                    </button>
-                  </div>
-                </form>
-                <div
-                  className={
-                    voice.active && !(voice.partial || goal)
-                      ? "sr-only"
-                      : "voice-status"
-                  }
-                  role="status"
-                >
-                  {voice.notice}
-                </div>
-                {alert}
-              </div>
-              <Catalog
-                disabled={!flow.ready || voice.active}
-                browse={() => {
-                  voice.reset();
-                  flow.browse();
+            <div className="composer">
+              <h1 aria-label="App in a tap.">
+                <span>
+                  <b>App in</b>
+                </span>
+                <span>
+                  <b>
+                    a tap<em>.</em>
+                  </b>
+                </span>
+              </h1>
+              <p>Pay per use. No subscription.</p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!voice.active && !pendingRestore.current) void submit();
                 }}
-              />
+              >
+                <textarea
+                  rows={1}
+                  readOnly={voice.active}
+                  placeholder={
+                    voice.active
+                      ? voice.notice
+                      : "Describe what you want to do…"
+                  }
+                  aria-label="Describe your task"
+                  maxLength={500}
+                  ref={input}
+                  disabled={!flow.ready}
+                  required
+                  minLength={3}
+                  value={voice.partial || goal}
+                  onChange={(e) => {
+                    if (voice.notice) voice.reset();
+                    setGoal(e.target.value);
+                    setError("");
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Enter" &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing
+                    ) {
+                      e.preventDefault();
+                      if (!voice.active && !pendingRestore.current)
+                        void submit();
+                    }
+                  }}
+                />
+                <div className="task-actions">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={flow.budget === "free"}
+                      disabled={!flow.ready}
+                      onChange={(e) =>
+                        setBudget(e.target.checked ? "free" : "all")
+                      }
+                    />
+                    Free tools only
+                  </label>
+                  <button
+                    type="button"
+                    className="dictate"
+                    aria-label={
+                      voice.active ? "Stop dictation" : "Dictate task"
+                    }
+                    title={
+                      voice.active
+                        ? "Stop dictation"
+                        : "Dictate with your browser’s speech service"
+                    }
+                    disabled={!flow.ready}
+                    onClick={() => {
+                      setError("");
+                      voice.toggle();
+                    }}
+                  >
+                    {voice.active ? (
+                      <span className="voice-wave" aria-hidden="true">
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                    ) : (
+                      <Mic size={18} />
+                    )}
+                  </button>
+                  <button
+                    type="submit"
+                    className="primary launch"
+                    aria-label="Build my app"
+                    title="Build my app"
+                    disabled={
+                      voice.active || !flow.ready || goal.trim().length < 3
+                    }
+                  >
+                    Build my app <ArrowRight size={16} />
+                  </button>
+                </div>
+              </form>
+              <div
+                className={
+                  voice.active && !(voice.partial || goal)
+                    ? "sr-only"
+                    : "voice-status"
+                }
+                role="status"
+              >
+                {voice.notice}
+              </div>
+              {alert}
             </div>
+            <Deck
+              disabled={!flow.ready || opening}
+              listening={voice.active}
+              library={() => {
+                voice.reset();
+                setPanel("list");
+              }}
+              dictate={() => {
+                setError("");
+                voice.toggle();
+              }}
+              browse={() => {
+                voice.reset();
+                flow.browse();
+              }}
+            />
           </div>
         )}
         {flow.guide && (
-          <div hidden={!!busy}>
+          <div
+            hidden={!!busy}
+            className={flow.guide.direct && !tool ? "finder" : undefined}
+          >
+            {flow.guide.direct && !tool && (
+              <div className="catalog-inset">
+                <Cover kind="catalog" />
+              </div>
+            )}
             <GuidedSearch
               flow={flow}
               minimize={() => switchApp()}
@@ -594,7 +612,11 @@ function Session({
             role="status"
             data-searching={searching || undefined}
           >
-            {running && <AppMark title={currentTitle} design={icon} />}
+            {running ? (
+              <AppMark title={currentTitle} design={icon} />
+            ) : (
+              <Ripple />
+            )}
             <div className="progress-line" aria-hidden="true" />
             <h2>
               {busy === "restore"

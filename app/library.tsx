@@ -1,3 +1,4 @@
+import { Cover } from "./cards";
 import dynamic from "next/dynamic";
 import { isTemporary, surface } from "@/lib/studio";
 import { useEffect, useRef, useState } from "react";
@@ -561,6 +562,11 @@ export function Library({
       >
         <div className="between">
           <h2 id="library-title">
+            {panel === "list" && (
+              <span className="library-inset">
+                <Cover kind="saved" />
+              </span>
+            )}
             {panel === "list"
               ? "Saved apps"
               : panel === "save"

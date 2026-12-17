@@ -3,18 +3,18 @@
 }
 :root {
   color-scheme: light;
-  background: #f8f9fb;
+  background: #f7f7f2;
   accent-color: var(--accent);
-  --ink: #182135;
-  --muted: #586579;
-  --accent: #2454cf;
-  --action: #285aea;
+  --ink: #141316;
+  --muted: #636169;
+  --accent: #6820dc;
+  --action: #161518;
   --on-action: #fff;
-  --line: #dfe4ec;
+  --line: #e4e2df;
   --card: white;
-  --soft: #f5f7fa;
-  --tint: #edf3ff;
-  --hover: #edf1f6;
+  --soft: #f6f5f3;
+  --tint: #f2ecff;
+  --hover: #eeedea;
   --head: "DM Sans Variable", system-ui, sans-serif;
   --shadow: 0 2px 4px #18305205, 0 1px 2px #18305204;
   --ease: cubic-bezier(0.18, 0.8, 0.22, 1);
@@ -22,7 +22,7 @@
 body {
   margin: 0;
   color: var(--ink);
-  background: #f8f9fb;
+  background: #f7f7f2;
   font: 14px/1.5 var(--head);
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
@@ -784,16 +784,16 @@ select option {
   --app-color: var(--accent);
   --surface: white;
   --rim: var(--shadow);
-  --focus: #2b63f333;
+  --focus: #7433ee33;
 }
 .session :is(dialog, .panel:not(.loading)) {
   border: 1px solid var(--line);
-  border-radius: 15px;
+  border-radius: 22px;
   background: white;
   box-shadow: var(--shadow);
 }
 .session dialog {
-  box-shadow: 0 14px 50px #18213526;
+  box-shadow: 0 14px 50px #14131626;
 }
 dialog[open] {
   max-height: 88dvh;
@@ -814,7 +814,11 @@ dialog[open]::backdrop {
     input:not([type="checkbox"], [type="range"]),
     textarea,
     select
-  ):focus-visible:not(.composer textarea, .rework input) {
+  ):focus-visible:not(
+    .composer textarea,
+    .rework input,
+    .guided.picker form input
+  ) {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
   border-color: var(--accent);
@@ -845,9 +849,9 @@ dialog[open]::backdrop {
   letter-spacing: -0.033em;
 }
 .quote .proposal {
-  background: var(--soft);
+  background: #faf9f6;
   border: 1px solid var(--line);
-  box-shadow: inset 0 1px 4px #0002;
+  box-shadow: 0 4px 8px #19172107;
   margin: 20px 0 0;
 }
 .proposal > .between {
@@ -889,11 +893,11 @@ dialog[open]::backdrop {
 .session .save-button {
   color: white;
   background: var(--action);
-  border-radius: 8px;
+  border-radius: 60px;
   box-shadow: 0 1px 2px #0c1c4817;
 }
 .session :is(.primary, .save-button):not(:disabled):hover {
-  background: #204ecf;
+  background: #6820dc;
 }
 @media (max-width: 640px) {
   .session .quote,
@@ -911,5 +915,47 @@ dialog[open]::backdrop {
   }
   .quote > .between > .primary {
     flex: 1;
+  }
+}
+
+/* Keep the authorization control fixed as the itemized quote unfolds. */
+.quote .proposal {
+  border-radius: 0 0 8px 8px;
+  border-top: 3px solid #252329;
+  animation: receipt 0.5s var(--ease) backwards;
+}
+@keyframes receipt {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.quote .proposal > .between > b {
+  font-size: clamp(17px, 2vw, 23px);
+  letter-spacing: -0.04em;
+  text-align: right;
+}
+.quote .proposal .inputs:not(:empty) {
+  border-top: 1px dashed #c6c3c9;
+}
+.quote .plan-heading h2,
+.guided .tool-header h2 {
+  font-weight: 680;
+  letter-spacing: -0.046em;
+}
+.bill[role="status"] {
+  animation: confirm-run 0.42s var(--ease) backwards;
+}
+@keyframes confirm-run {
+  from {
+    transform: translateY(-5px) scale(0.985);
+    opacity: 0;
+  }
+}
+@media (max-width: 490px) {
+  .quote > .between:has(.primary) {
+    flex-wrap: wrap;
   }
 }

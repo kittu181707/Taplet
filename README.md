@@ -6,7 +6,7 @@ A job that takes five minutes can come with a monthly subscription. Cinderkit le
 
 ## Try it
 
-1. Type or dictate a task, or choose **Browse tools** to search by tool or provider. Select **Free tools only** before either search to exclude paid tools.
+1. Type or dictate a task, or open the **Tools** card to search by tool or provider. Select **Free tools only** before either search to exclude paid tools. The **Saved** and **Voice** cards open your library and start dictation.
 2. Pick a matching tool if there are alternatives. Check the provider and rate. The form comes from its live input schema.
 3. Add your inputs and review the quote. Each operation needs approval. The demo pays from a shared Monid wallet. A metered tool may need a higher authorization than the estimated usage. The receipt shows the reported charge.
 4. Work directly with the result. Edit text, compare media, or filter, rank and export records. Open **Use this … in another tool** to continue with a compatible input.

@@ -26,54 +26,6 @@ export function Brand({
   );
 }
 
-export function Catalog({
-  browse,
-  disabled,
-}: {
-  browse: () => void;
-  disabled: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      className="catalog"
-      onClick={browse}
-      disabled={disabled}
-      aria-label="Browse tools"
-    >
-      <svg
-        className="catalog-art"
-        viewBox="0 0 160 116"
-        fill="none"
-        aria-hidden="true"
-      >
-        <g stroke="#9bb6fc" strokeLinejoin="round">
-          <path
-            d="M8 72 80 108 152 72M8 60 80 96 152 60M80 4V110"
-            strokeDasharray="3 4"
-          />
-          <path d="M24 66 80 38 136 66 80 94Z" fill="#d3e1ff" />
-          <path d="M24 55 80 27 136 55 80 83Z" fill="#fff" />
-          <path d="M24 44 80 16 136 44 80 72Z" fill="#eff5ff" />
-        </g>
-        <g transform="matrix(1 .5 -1 .5 80 22)" fill="#3062ea">
-          <rect width="20" height="20" rx="4" />
-          <rect y="24" width="20" height="20" rx="4" />
-          <rect x="24" y="24" width="20" height="20" rx="4" />
-          <rect x="22" y="-10" width="20" height="20" rx="4" fill="#729bff" />
-        </g>
-      </svg>
-      <span className="catalog-copy">
-        <b>Tool catalog</b>
-        <span>Search by tool or provider.</span>
-      </span>
-      <span className="browse-link">
-        Browse tools <ChevronRight size={16} />
-      </span>
-    </button>
-  );
-}
-
 export function Dock({
   dashboard,
   apps,
@@ -94,7 +46,7 @@ export function Dock({
       filter === "All" ||
       (filter === "Open" ? app.id !== undefined : !!app.saved),
   );
-  if (!dashboard && !apps.length) return null;
+  if (!apps.length) return null;
   return (
     <section
       className={dashboard ? "recents" : "switcher"}

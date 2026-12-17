@@ -18,6 +18,7 @@ try {
     await page.route("**/api/**", (route) => {
       const body = route.request().postDataJSON();
       requests.push(body);
+      if (body.action === "list") return route.fulfill({ json: [] });
       if (body.action === "guide")
         return route.fulfill({
           json: {
@@ -68,7 +69,7 @@ try {
         await page.evaluate(() => document.documentElement.scrollWidth),
         page.viewportSize().width,
       );
-    await page.getByRole("heading", { name: "Workspace" }).waitFor();
+    await page.getByRole("heading", { name: "App in a tap." }).waitFor();
     assert.equal(
       await page.evaluate(
         () => getComputedStyle(document.documentElement).colorScheme,
@@ -85,20 +86,50 @@ try {
       false,
     );
     await fits();
-    await press(button("Saved recent apps"));
-    await page.getByText("No saved apps in recents").waitFor();
-    await press(button("All recent apps"));
-    await page.getByText("No recent apps", { exact: true }).waitFor();
+    assert.equal(await page.locator(".recents").count(), 0);
+    await page.locator(".deck").evaluate(async (root) => {
+      await Promise.all(
+        root
+          .getAnimations({ subtree: true })
+          .map((a) => a.finished.catch(() => {})),
+      );
+    });
+    assert.equal(await page.locator(".case").count(), 3);
+    // Each overlapping card must be reachable at its center, including on touch.
+    assert.ok(
+      await page.locator(".case").evaluateAll((cards) =>
+        cards.every((card) => {
+          const box = card.getBoundingClientRect();
+          return card.contains(
+            document.elementFromPoint(
+              box.x + box.width / 2,
+              box.y + box.height / 2,
+            ),
+          );
+        }),
+      ),
+    );
+    const saved = button("Open saved apps");
+    await press(saved);
+    await page.getByRole("heading", { name: "No saved apps yet" }).waitFor();
+    await press(button("Close saved apps"));
+    await fits();
     await input.fill("My own request");
     await press(brand);
     await press(free);
     await press(button("Browse tools"));
     const query = page.getByLabel("Tool search");
     await query.waitFor();
+    await page.locator(".finder .catalog").waitFor();
+    await fits();
     assert.equal(await query.inputValue(), "");
     await press(button("Go back"));
     assert.equal(await input.inputValue(), "My own request");
-    assert.deepEqual(requests, []);
+    assert.deepEqual(
+      requests.map((r) => r.action),
+      ["list"],
+    );
+    requests.length = 0;
     for (const motion of ["no-preference", "reduce"]) {
       await page.emulateMedia({ reducedMotion: motion });
       const sent = page.waitForRequest("**/api/workspace");
@@ -140,7 +171,7 @@ try {
     await page.close();
   }
   console.log(
-    "Passed desktop and touch dashboard, direct catalog review, free-only search, cancellation, motion and drafts.",
+    "Passed desktop and touch card controls, direct catalog review, free-only search, cancellation, motion and drafts.",
   );
 } finally {
   await browser.close();
