@@ -17,7 +17,13 @@ export type DockApp = {
   saved?: VersionRef;
 };
 export type RecentDockApp = Omit<DockApp, "id"> & { id?: number };
-type Session = { id: number; initialGoal: string; opened?: Opened };
+type Draft = { goal: string; budget: "free" | "all" };
+type Session = {
+  id: number;
+  initialGoal: string;
+  initialBudget?: Draft["budget"];
+  opened?: Opened;
+};
 
 const dockLimit = 5;
 const recentKey = "cinderkit-recent-dock-v1";
@@ -52,59 +58,22 @@ type Parked = Session & { app: DockApp; scroll: number };
 
 const frameSelector =
   "[data-front] [data-step]:not([hidden]) .app-window:not([hidden]), [data-front] main > div:not([hidden]) > .guided.instrument";
-function fly(frame: HTMLElement, icon: HTMLElement, opening: boolean) {
+function transitionWindow(frame: HTMLElement, opening: boolean) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   frame
     .getAnimations()
     .find((a) => a.id === "dock-flight")
     ?.cancel();
   if (reduced.matches) return;
-  const box = frame.getBoundingClientRect();
-  const tile = icon.getBoundingClientRect();
-  if (!box.width || !tile.width) return;
-  const x = tile.left + tile.width / 2 - (box.left + box.width / 2);
-  const y = tile.top - box.top;
-  const visible = Math.min(box.height, Math.max(1, innerHeight - box.top));
-  const cut = box.height - visible;
-  const scale = tile.width / box.width;
-  const frames = [
-    {
-      transform: "translate(0,0) scale(1)",
-      opacity: 1,
-      clipPath: "inset(0 0 0 round 18px)",
-    },
-    {
-      transform:
-        "translate(" + x * 0.35 + "px," + y * 0.21 + "px) scale(.58,.76)",
-      opacity: 1,
-      clipPath: "inset(0 0 " + cut + "px round 22px)",
-      offset: 0.44,
-    },
-    {
-      transform:
-        "translate(" +
-        x +
-        "px," +
-        y +
-        "px) scale(" +
-        scale +
-        "," +
-        tile.height / visible +
-        ")",
-      opacity: 0.12,
-      clipPath: "inset(0 0 " + cut + "px round 60px)",
-    },
-  ];
-  const pane = frame.closest<HTMLElement>("[data-front]")!;
-  pane.dataset.flying = "";
   const animation = frame.animate(
-    frames.map((f) => ({ ...f, transformOrigin: "50% 0" })),
+    [
+      { opacity: 1, transform: "translateY(0)" },
+      { opacity: 0, transform: "translateY(5px)" },
+    ],
     {
-      duration: opening ? 480 : 420,
+      duration: opening ? 160 : 120,
       direction: opening ? "reverse" : "normal",
-      easing: opening
-        ? "cubic-bezier(.55,0,.8,.36)"
-        : "cubic-bezier(.45,.02,.49,1)",
+      easing: "ease-out",
       id: "dock-flight",
     },
   );
@@ -114,12 +83,6 @@ function fly(frame: HTMLElement, icon: HTMLElement, opening: boolean) {
   reduced.addEventListener("change", stop);
   const cleanup = () => {
     reduced.removeEventListener("change", stop);
-    if (
-      !frame
-        .getAnimations()
-        .some((a) => a.id === "dock-flight" && a !== animation)
-    )
-      delete pane.dataset.flying;
   };
   animation.finished.then(cleanup, cleanup);
   return animation;
@@ -213,7 +176,7 @@ export function useDesktop() {
     setRecent((list) => list.filter((entry) => entry.saved?.appId !== appId));
   }, []);
   const next = useRef(1);
-  const draft = useRef("");
+  const draft = useRef<Draft>({ goal: "", budget: "all" });
   const switching = useRef(false);
   const incoming = useRef<Parked | null>(null);
   const minimizedId = useRef<number | undefined>(undefined);
@@ -245,13 +208,13 @@ export function useDesktop() {
     const frame = document.querySelector<HTMLElement>(frameSelector);
     if (frame) {
       frame.focus({ preventScroll: true });
-      if (icon) fly(frame, icon, true);
+      if (icon) transitionWindow(frame, true);
     }
   }, [front]);
 
   async function change(
     current: DockApp | undefined,
-    goal: string,
+    task: Draft,
     target?: number,
     starter?: string,
     opened?: Opened,
@@ -268,7 +231,7 @@ export function useDesktop() {
       frame
         .querySelectorAll<HTMLMediaElement>("audio,video")
         .forEach((media) => media.pause());
-      const flight = fly(frame, icon, false);
+      const flight = transitionWindow(frame, false);
       if (flight) {
         // A modal in a parked session would leave the new desktop inert.
         // Lock the outgoing session, including its header, until it is hidden.
@@ -277,7 +240,7 @@ export function useDesktop() {
         await flight.finished.catch(() => {});
       }
     }
-    if (!current) draft.current = goal;
+    if (!current) draft.current = task;
     const rest = parked.filter((p) => p.id !== target);
     // Closing leaves a last chance to reopen in the workspace. Once the
     // user leaves it, only windows still open belong in the Dock.
@@ -295,7 +258,9 @@ export function useDesktop() {
     setFront(
       destination ?? {
         id: next.current++,
-        initialGoal: opened?.goal ?? starter ?? draft.current,
+        initialGoal: opened?.goal ?? starter ?? draft.current.goal,
+        initialBudget:
+          opened || starter !== undefined ? "all" : draft.current.budget,
         opened,
       },
     );

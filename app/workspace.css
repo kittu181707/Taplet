@@ -74,8 +74,8 @@
 .modes button[aria-pressed="true"],
 .picked[aria-pressed="true"],
 .facets button[aria-pressed="true"] {
-  background: #55555b;
-  box-shadow: 0 1px 4px #0004;
+  background: var(--action);
+  box-shadow: 0 1px 4px #1c30511a;
   color: white;
 }
 .modes button:hover:not([aria-pressed="true"]),
@@ -243,7 +243,7 @@
   display: block;
   border-radius: 0 12px 12px 0;
   height: 12px;
-  background: #3b3b41;
+  background: #ced6e0;
 }
 .bar i i {
   background: #888892;
@@ -331,7 +331,7 @@
   box-shadow: 0 0 0 2px #1679d455;
 }
 .timeline .entry {
-  border-left: 2px solid #48484f;
+  border-left: 2px solid #ced6e0;
   margin-left: 14px;
   padding: 12px 0 12px 0;
   border-top: 0;
@@ -481,7 +481,7 @@
   .comparison th button {
     padding: 6px 9px;
     border-radius: 10px;
-    background: #ffffff0c;
+    background: #1a32540c;
     font-size: 12px;
     max-width: 100%;
   }
@@ -529,7 +529,7 @@
   padding: 9px 12px;
   border-radius: 18px;
   justify-content: space-between;
-  background: linear-gradient(110deg, var(--tint), #19191c);
+  background: linear-gradient(110deg, var(--tint), white);
   border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
   font-size: 13px;
   font-weight: 570;
@@ -552,9 +552,9 @@
   font-weight: 700;
 }
 .quick-picks button {
-  background: #ffffff0b;
+  background: #1a32540b;
   padding: 7px 12px;
-  border: 1px solid #ffffff24;
+  border: 1px solid #1a325424;
   border-radius: 34px;
   font-size: 13px;
   gap: 5px;
@@ -564,7 +564,7 @@
   background: var(--accent);
 }
 .quick-picks button:not(:disabled):hover {
-  box-shadow: 0 4px 10px #0004;
+  box-shadow: 0 4px 10px #1c30511a;
   transform: translateY(-1px);
 }
 .desk aside {

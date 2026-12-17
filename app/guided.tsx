@@ -81,7 +81,9 @@ export function GuidedSearch({
         <span className="eyebrow">
           {active?.studio
             ? "OpenUI · " + active.studio.provider
-            : "Monid · Live catalog"}
+            : flow.budget === "free"
+              ? "Monid · Free tools only"
+              : "Monid · Live catalog"}
         </span>
         <div className="tool-actions">
           {active?.studio && (
@@ -126,7 +128,7 @@ export function GuidedSearch({
       )}
       {!active?.studio && (
         <>
-          {query !== (task.task ?? flow.goal) && (
+          {!task.direct && query !== (task.task ?? flow.goal) && (
             <blockquote>{task.task ?? flow.goal}</blockquote>
           )}
           <form
@@ -138,7 +140,7 @@ export function GuidedSearch({
             <Search size={17} aria-hidden="true" />
             <input
               aria-label="Tool search"
-              placeholder="Operation or source name"
+              placeholder="Search by tool or provider"
               value={query}
               maxLength={120}
               disabled={pending}

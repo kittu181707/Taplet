@@ -15,9 +15,40 @@ try {
     const errors = [],
       requests = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.route("**/api/workspace", (route) => {
-      requests.push(route.request().method());
-      return route.abort();
+    await page.route("**/api/**", (route) => {
+      const body = route.request().postDataJSON();
+      requests.push(body);
+      if (body.action === "guide")
+        return route.fulfill({
+          json: {
+            options: [
+              {
+                key: "a".repeat(64),
+                name: "Item search",
+                price: 0,
+                summary: "Look up items",
+                parameters: [],
+              },
+            ],
+          },
+        });
+      if (body.action === "plan" && body.selection)
+        return route.fulfill({
+          json: {
+            id: "step",
+            title: "Item search",
+            source: "Catalog",
+            provider: "Fixture",
+            token: "test",
+            price: 0,
+            step: 1,
+            input: {},
+            attempts: [],
+            rejected: [],
+          },
+        });
+      // Hold the search locally for the cancellation and motion checks.
+      if (body.action !== "plan") return route.abort();
     });
     await page.goto(
       process.env.LIVE_URL || "http://127.0.0.1:" + (process.env.PORT || 3000),
@@ -30,93 +61,86 @@ try {
     assert.equal(await brand.getAttribute("aria-label"), product + " home");
     const press = (loc) => (touch ? loc.tap() : loc.click());
     await input.waitFor();
-    await page.waitForTimeout(1200);
-    const bounds = () =>
-      page.evaluate(() => [
-        scrollX,
-        scrollY,
-        document.documentElement.scrollWidth - innerWidth,
-        document.querySelector("form").getBoundingClientRect().top,
-      ]);
-    assert.equal(
-      await page
-        .locator("body")
-        .evaluate((b) => getComputedStyle(b).backgroundColor),
-      "rgb(0, 0, 0)",
-    );
-    assert.equal(
-      await page.getByRole("group", { name: "Recent apps" }).count(),
-      0,
-    );
-    const headline = await page
-      .locator(".hero h1")
-      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    assert.ok(headline >= (touch ? 40 : 72));
-    assert.equal(await page.locator(".hero h1").textContent(), "App in a tap.");
-    assert.equal(await page.locator(".key-stack > span").count(), 3);
-    assert.equal(await page.locator("canvas").count(), 0);
-    const animations = (selector) =>
-      page.locator(selector).evaluate((node) =>
-        node
-          .getAnimations({ subtree: true })
-          .filter((a) => a.playState === "running")
-          .map((a) => a.animationName),
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const free = page.getByLabel("Free tools only");
+    const fits = async () =>
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        page.viewportSize().width,
       );
-    assert.ok((await animations(".key-stack")).includes("suspend"));
-    assert.ok((await animations(".hero h1")).includes("tap-beat"));
-    const before = await bounds();
-    assert.equal(before[2], 0);
-    await press(brand);
+    await page.getByRole("heading", { name: "Workspace" }).waitFor();
     assert.equal(
-      await page.evaluate(() => document.activeElement.tagName === "TEXTAREA"),
+      await page.evaluate(
+        () => getComputedStyle(document.documentElement).colorScheme,
+      ),
+      "light",
+    );
+    assert.equal(await page.locator("canvas").count(), 0);
+    assert.equal(
+      await page.evaluate(() =>
+        document
+          .getAnimations()
+          .some((a) => a.effect.getTiming().iterations === Infinity),
+      ),
       false,
     );
-    assert.equal(await brand.locator(".embers").count(), 1);
-    await page.waitForTimeout(900);
-    assert.deepEqual(await bounds(), before);
-    await press(page.locator(".return-key"));
-    assert.ok(await input.evaluate((e) => e === document.activeElement));
+    await fits();
+    await press(button("Saved recent apps"));
+    await page.getByText("No saved apps in recents").waitFor();
+    await press(button("All recent apps"));
+    await page.getByText("No recent apps", { exact: true }).waitFor();
     await input.fill("My own request");
     await press(brand);
+    await press(free);
+    await press(button("Browse tools"));
+    const query = page.getByLabel("Tool search");
+    await query.waitFor();
+    assert.equal(await query.inputValue(), "");
+    await press(button("Go back"));
     assert.equal(await input.inputValue(), "My own request");
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.waitForTimeout(900);
-    assert.deepEqual(await animations(".hero h1"), []);
-    assert.equal(
-      await page.getByRole("group", { name: "Recent apps" }).count(),
-      0,
-    );
     assert.deepEqual(requests, []);
-    // Hold the search open locally. No tool request can reach the server.
-    await page.route("**/api/workspace", () => {});
     for (const motion of ["no-preference", "reduce"]) {
       await page.emulateMedia({ reducedMotion: motion });
-      await press(
-        motion === "reduce"
-          ? page.getByLabel("Build my app")
-          : page.locator(".return-key"),
-      );
-      const search = page.locator('.key-stage[data-state="search"]');
-      await search.waitFor();
+      const sent = page.waitForRequest("**/api/workspace");
+      await press(button("Build my app"));
+      assert.equal((await sent).postDataJSON().budget, "free");
       await page.getByText("Finding your tools").waitFor();
-      assert.equal(
-        (await animations(".key-stack")).includes("release-cap"),
-        motion === "no-preference",
-      );
       assert.equal(
         await page.locator(".requested-task").textContent(),
         "My own request",
       );
-      await press(page.getByRole("button", { name: "Cancel", exact: true }));
+      assert.equal(
+        await page
+          .locator(".progress-line")
+          .evaluate((el) => getComputedStyle(el, "::before").animationName),
+        motion === "reduce" ? "none" : "scan",
+      );
+      await press(button("Cancel"));
       await input.waitFor();
       assert.equal(await input.inputValue(), "My own request");
-      assert.equal(await search.count(), 0);
+      assert.ok(await free.isChecked());
     }
+    // Start a new catalog lookup without any task description.
+    await input.fill("");
+    await press(button("Browse tools"));
+    await query.fill("item lookup");
+    await press(button("Find tools"));
+    await press(page.locator(".option"));
+    await press(button("Review fresh quote"));
+    await button("Run for $0").waitFor();
+    await fits();
+    assert.deepEqual(
+      requests.map((r) => r.action),
+      ["plan", "plan", "guide", "plan"],
+    );
+    assert.ok(requests.every((r) => r.budget === "free"));
+    assert.equal(requests.at(-1).goal, "Use item lookup");
+    assert.equal(requests.at(-1).selection.query, "item lookup");
     assert.deepEqual(errors, []);
     await page.close();
   }
   console.log(
-    "Passed desktop and touch launcher, empty recent dock, search, cancellation, reduced motion and draft retention.",
+    "Passed desktop and touch dashboard, direct catalog review, free-only search, cancellation, motion and drafts.",
   );
 } finally {
   await browser.close();

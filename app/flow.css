@@ -16,15 +16,15 @@
   padding: 12px 16px;
   border-radius: 12px;
   font-size: 14px;
-  background: #102b20;
-  color: #8ee2b7;
-  border: 1px solid #204d37;
+  background: #eafaf2;
+  color: #06704a;
+  border: 1px solid #bdedd3;
   margin: 12px auto;
 }
 .pending-charge {
-  background: #392914;
-  border-color: #714f1e;
-  color: #ffcf88;
+  background: #fffaec;
+  border-color: #f2daac;
+  color: #8e5411;
 }
 .quote > .between {
   flex-wrap: wrap;
@@ -232,7 +232,7 @@
   border-radius: 13px;
   min-height: 52px;
   border: 1px solid var(--line);
-  background: #ffffff07;
+  background: #1a325407;
   padding: 11px 13px;
   justify-content: flex-start;
   gap: 9px;
@@ -266,7 +266,7 @@
 }
 .asset-link .relay-bind {
   padding: 10px 13px;
-  background: #0003;
+  background: #1c30511a;
   border-radius: 11px;
   color: var(--muted);
   overflow-wrap: anywhere;

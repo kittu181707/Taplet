@@ -125,6 +125,11 @@ try {
   }
   await order(["Fjord", "Echo", "Drift", "Canal", "Beacon"]);
   assert.equal(await dock.getByRole("button").count(), 5);
+  await click("Saved recent apps");
+  await order([]);
+  await click("Open recent apps");
+  await order(["Fjord", "Echo", "Drift", "Canal", "Beacon"]);
+  await click("All recent apps");
   await page.getByLabel("Open windows", { exact: true }).press("Enter");
   const menu = await page.locator(".open-windows-list").boundingBox();
   assert.ok(menu && menu.x >= 0 && menu.x + menu.width <= 320);
@@ -157,6 +162,7 @@ try {
   await search.fill("unsaved filter");
   await click("Minimize window");
   await task.waitFor();
+  await page.getByLabel("Free tools only").check();
   await task.fill("Draft before opening library");
   await click("Saved apps");
   await click("Open");
@@ -166,6 +172,7 @@ try {
   await click("Minimize window");
   await task.waitFor();
   assert.equal(await task.inputValue(), "Draft before opening library");
+  assert.ok(await page.getByLabel("Free tools only").isChecked());
   await page.reload();
   await order([saved.name]);
   let releaseOpen;

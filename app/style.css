@@ -2,29 +2,27 @@
   box-sizing: border-box;
 }
 :root {
-  color-scheme: dark;
-  background: #000;
+  color-scheme: light;
+  background: #f8f9fb;
   accent-color: var(--accent);
-  --ink: #f5f5f7;
-  --muted: #adadb6;
-  --accent: #ffc697;
-  --action: #f1f1f3;
-  --on-action: #141416;
-  --line: #38383d;
-  --card: #18181b;
-  --soft: #242428;
-  --tint: #32251e;
-  --hover: #343437;
-  --head:
-    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable",
-    "Segoe UI", "DM Sans Variable", system-ui, sans-serif;
-  --shadow: inset 0 1px 0 #ffffff08, 0 18px 54px #0006;
+  --ink: #182135;
+  --muted: #586579;
+  --accent: #2454cf;
+  --action: #285aea;
+  --on-action: #fff;
+  --line: #dfe4ec;
+  --card: white;
+  --soft: #f5f7fa;
+  --tint: #edf3ff;
+  --hover: #edf1f6;
+  --head: "DM Sans Variable", system-ui, sans-serif;
+  --shadow: 0 2px 4px #18305205, 0 1px 2px #18305204;
   --ease: cubic-bezier(0.18, 0.8, 0.22, 1);
 }
 body {
   margin: 0;
   color: var(--ink);
-  background: #000;
+  background: #f8f9fb;
   font: 14px/1.5 var(--head);
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
@@ -132,7 +130,7 @@ header {
 .help,
 .subtle {
   padding: 8px 14px;
-  border-radius: 99px;
+  border-radius: 8px;
   border: 1px solid var(--line);
   background: var(--card);
   font-size: 13px;
@@ -173,13 +171,6 @@ h3 {
   line-height: 1.12;
   text-wrap: balance;
 }
-h1 {
-  font-size: clamp(54px, 6.3vw, 102px);
-  letter-spacing: -0.075em;
-  line-height: 1.09;
-  font-weight: 650;
-  animation: appear 0.85s var(--ease) both;
-}
 .loading {
   position: relative;
   isolation: isolate;
@@ -189,7 +180,7 @@ form,
 dialog {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 28px;
+  border-radius: 12px;
   box-shadow: var(--shadow);
   margin: auto;
 }
@@ -206,7 +197,7 @@ textarea {
   line-height: 1.36;
 }
 textarea::placeholder {
-  color: #a1a1aa;
+  color: #6b7584;
 }
 .primary {
   background: var(--action);
@@ -219,25 +210,14 @@ textarea::placeholder {
   font-weight: 600;
   letter-spacing: -0.02em;
   padding: 10px 17px;
-  border-radius: 99px;
+  border-radius: 8px;
   gap: 10px;
 }
 .primary svg:last-child {
   transition: transform 0.4s var(--ease);
 }
-.primary:not(:disabled):hover {
-  background: white;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 17px -4px #13112945;
-}
 .primary:not(:disabled):hover svg:last-child {
-  transform: translateX(3px);
-}
-.guided .option:hover {
-  background: var(--hover);
-  border-color: #66666c;
-  box-shadow: 0 7px 19px -6px #23173922;
-  transform: translateY(-3px);
+  transform: translateX(2px);
 }
 footer {
   justify-content: center;
@@ -264,8 +244,7 @@ dialog {
   color: var(--ink);
 }
 dialog::backdrop {
-  background: #0009;
-  backdrop-filter: blur(9px);
+  background: #16223755;
 }
 h2 {
   font-size: clamp(22px, 2.3vw, 29px);
@@ -298,8 +277,7 @@ aside p {
 @keyframes appear {
   from {
     opacity: 0;
-    transform: translateY(15px) scale(0.985);
-    filter: blur(5px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -317,7 +295,7 @@ dialog[open],
 .panel:not(.loading),
 [data-step]:not([hidden]),
 .guided-fields {
-  animation: appear 0.48s var(--ease) backwards;
+  animation: appear 0.18s var(--ease) backwards;
 }
 .desk > *,
 .guided .option,
@@ -339,10 +317,10 @@ details[open] > :not(summary),
   animation-delay: 0.1s;
 }
 .error {
-  color: #ffb9b9;
-  background: #38191b;
+  color: #ac2530;
+  background: #fff0f0;
   border-radius: 16px;
-  border: 1px solid #663639;
+  border: 1px solid #ffc8ca;
   max-width: 700px;
   margin: 20px auto 0;
   padding: 12px 19px;
@@ -495,7 +473,7 @@ a:hover,
   color: var(--on-action);
 }
 .icon.select.on:hover {
-  background: #fff;
+  background: var(--action);
 }
 .queued {
   font-size: 14px;
@@ -609,9 +587,6 @@ td:nth-child(2) {
     padding: 7px 0;
     gap: 5px;
   }
-  h1 {
-    font-size: clamp(51px, 13vw, 72px);
-  }
 
   .home {
     padding: 12px 0 26px;
@@ -658,7 +633,9 @@ td:nth-child(2) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     animation: none !important;
     transition: none !important;
   }
@@ -744,9 +721,6 @@ td:nth-child(2) {
   .hero {
     padding: 0;
   }
-  .hero h1 {
-    line-height: 1.01;
-  }
   .help:last-child {
     padding: 8px 0;
   }
@@ -757,11 +731,6 @@ td:nth-child(2) {
   }
   dialog {
     width: 94%;
-  }
-}
-@media (max-width: 405px) {
-  .hero h1 {
-    font-size: clamp(43px, 13.8vw, 54px);
   }
 }
 @media (max-width: 360px) {
@@ -793,11 +762,6 @@ td:nth-child(2) {
     transform: rotate(360deg);
   }
 }
-@media (max-height: 740px) and (max-width: 640px) {
-  .hero h1 {
-    font-size: 43px;
-  }
-}
 
 .inputs small {
   text-transform: capitalize;
@@ -810,71 +774,26 @@ td:nth-child(2) {
 }
 
 input::placeholder {
-  color: #a1a1aa;
+  color: #6b7584;
 }
 select option {
   background: var(--soft);
   color: var(--ink);
 }
-dialog,
-.panel:not(.loading) {
-  background: linear-gradient(#222225, #19191c);
-  border-color: #ffffff26;
-}
-dialog::backdrop {
-  backdrop-filter: blur(14px);
-}
-button.help:first-child {
-  background: #18181a;
-  box-shadow: inset 0 1px #ffffff0c;
-  border: 1px solid #ffffff21;
-}
-button.help:first-child:hover {
-  background: var(--hover);
-}
-@media (max-width: 640px) {
-  button.help:first-child {
-    padding: 8px 11px;
-  }
-  .header-actions {
-    gap: 8px;
-  }
-}
-@media (max-width: 380px) {
-  header {
-    padding-inline: 12px;
-  }
-  button.help:first-child {
-    padding: 7px 9px;
-  }
-  header .brand {
-    font-size: 13px;
-  }
-}
-
-/* Shared across the plan, OpenUI controls, and version dialogs. */
 .session {
-  --app-color: #fc772b;
-  --accent: color-mix(in srgb, var(--app-color) 48%, white);
-  --tint: color-mix(in srgb, var(--app-color) 13%, #131316);
-  --line: #ffffff1b;
-  --surface: linear-gradient(160deg, #222226f7, #121214fa 78%);
-  --rim: inset 0 1px #ffffff0f, 0 22px 62px #0008;
-  --focus: color-mix(in srgb, var(--accent) 32%, transparent);
-  accent-color: var(--accent);
+  --app-color: var(--accent);
+  --surface: white;
+  --rim: var(--shadow);
+  --focus: #2b63f333;
 }
 .session :is(dialog, .panel:not(.loading)) {
-  border: 1px solid #ffffff29;
-  border-radius: 24px;
-  background:
-    radial-gradient(
-      ellipse at 0 0,
-      color-mix(in srgb, var(--app-color) 10%, transparent),
-      transparent 52%
-    ),
-    var(--surface);
-  box-shadow: var(--rim);
-  backdrop-filter: blur(26px);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: white;
+  box-shadow: var(--shadow);
+}
+.session dialog {
+  box-shadow: 0 14px 50px #18213526;
 }
 dialog[open] {
   max-height: 88dvh;
@@ -882,7 +801,7 @@ dialog[open] {
   scrollbar-width: thin;
 }
 dialog[open]::backdrop {
-  background: #0009;
+  background: #16223755;
   animation: dim-in 0.27s var(--ease);
 }
 @keyframes dim-in {
@@ -911,7 +830,7 @@ dialog[open]::backdrop {
 }
 @keyframes unpack {
   from {
-    transform: translateY(6px) rotate(-14deg) scale(0.7);
+    transform: translateY(3px);
     opacity: 0;
   }
 }
@@ -926,7 +845,7 @@ dialog[open]::backdrop {
   letter-spacing: -0.033em;
 }
 .quote .proposal {
-  background: #0d0d0f8f;
+  background: var(--soft);
   border: 1px solid var(--line);
   box-shadow: inset 0 1px 4px #0002;
   margin: 20px 0 0;
@@ -946,7 +865,7 @@ dialog[open]::backdrop {
 .proposal .inputs:not(:empty) {
   padding-top: 10px;
   margin-top: 13px;
-  border-top: 1px dashed #ffffff2b;
+  border-top: 1px dashed var(--line);
 }
 .proposal .inputs > div {
   align-items: baseline;
@@ -966,17 +885,15 @@ dialog[open]::backdrop {
 .evidence summary:hover {
   color: var(--ink);
 }
-.session .primary:not(.launch),
+.session .primary,
 .session .save-button {
-  box-shadow:
-    inset 0 1px 0 #fff6,
-    0 3px 8px #0003;
-  background: linear-gradient(#fff, #dedee3);
-  color: var(--on-action);
+  color: white;
+  background: var(--action);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px #0c1c4817;
 }
-.session :is(.primary:not(.launch), .save-button):not(:disabled):hover {
-  background: white;
-  box-shadow: 0 4px 16px #ffffff1c;
+.session :is(.primary, .save-button):not(:disabled):hover {
+  background: #204ecf;
 }
 @media (max-width: 640px) {
   .session .quote,

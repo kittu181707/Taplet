@@ -43,12 +43,12 @@
 }
 .studio :is(input:not([type="range"]), textarea, select) {
   color: var(--ink);
-  background: #09090b88;
+  background: var(--soft);
   border-radius: 11px;
   padding: 10px 12px;
   width: 100%;
   min-width: 0;
-  border: 1px solid #ffffff24;
+  border: 1px solid #1a325424;
   font: inherit;
   font-size: 14px;
 }
@@ -71,7 +71,7 @@
 }
 .studio summary {
   cursor: pointer;
-  background: #ffffff08;
+  background: #1a325408;
   border: 1px solid var(--line);
   border-radius: 11px;
   padding: 10px;
@@ -82,7 +82,7 @@
 }
 .studio .file-box {
   border: 1px dashed var(--focus);
-  background: radial-gradient(ellipse at 50% 0, var(--tint), #0003);
+  background: radial-gradient(ellipse at 50% 0, var(--tint), #1c30511a);
   border-radius: 17px;
   display: grid;
   gap: 8px;
@@ -101,7 +101,7 @@
 }
 .studio .file-drop:hover,
 .studio summary:hover {
-  background: #ffffff0c;
+  background: #1a32540c;
 }
 .studio .file-row,
 .studio-pills,
@@ -128,8 +128,8 @@
 }
 .studio .file-row button,
 .studio-pills button {
-  background: #ffffff0a;
-  border: 1px solid #ffffff12;
+  background: #1a32540a;
+  border: 1px solid #1a325412;
   border-radius: 11px;
   min-height: 35px;
   padding: 6px 11px;
@@ -183,7 +183,7 @@
   margin: 0;
 }
 .studio [role="alert"] {
-  color: #ffae9e;
+  color: #af3530;
 }
 @media (max-width: 640px) {
   .studio :is(input:not([type="range"]), textarea, select) {
@@ -214,26 +214,12 @@
     display: none;
   }
 }
-/* Surfaces share the active app's dock color, including when switching tools. */
 .session .guided.instrument {
-  --accent: color-mix(in srgb, var(--app-color) 42%, white);
-  --tint: color-mix(in srgb, var(--app-color) 15%, #131316);
-  --focus: color-mix(in srgb, var(--accent) 32%, transparent);
-  width: min(556px, 100%);
-  padding: 22px;
-  background:
-    radial-gradient(
-      ellipse at 15% -12%,
-      color-mix(in srgb, var(--app-color) 23%, transparent),
-      transparent 52%
-    ),
-    linear-gradient(149deg, #222226f9, #111114f7 77%);
-  box-shadow:
-    inset 0 1px 0 #ffffff15,
-    0 30px 94px #000b;
+  width: min(680px, 100%);
+  padding: 24px;
 }
 .instrument > .between .eyebrow {
-  color: #fffb;
+  color: var(--muted);
   font-size: 12px;
   margin: 0;
 }
@@ -283,7 +269,7 @@
 }
 .tool-header .change-input:hover,
 .studio .change-input:hover {
-  color: white;
+  color: var(--accent);
 }
 .studio :is(input, textarea, select),
 .studio .writing {
@@ -295,8 +281,8 @@
   border: 1px solid var(--line);
   padding: 8px;
   background:
-    radial-gradient(ellipse at 4% 0%, var(--tint), transparent 88%), #09090c88;
-  box-shadow: inset 0 1px 2px #0004;
+    radial-gradient(ellipse at 4% 0%, var(--tint), transparent 88%), var(--soft);
+  box-shadow: inset 0 1px 2px #1c30511a;
   transition:
     border-color 0.24s,
     background 0.24s;
@@ -334,8 +320,8 @@
   margin-left: auto;
   box-sizing: content-box;
   padding: 10px;
-  border: 1px solid #fff2;
-  background: #ffffff0c;
+  border: 1px solid var(--line);
+  background: #1a32540c;
   border-radius: 50%;
 }
 .studio .file-box .change-input {
@@ -357,10 +343,10 @@
   position: absolute;
   inset: 0;
   border-radius: 11px;
-  border: 1px solid #ffffff63;
+  border: 1px solid #1a325463;
   box-shadow:
     inset 0 1px 1px #fff4,
-    0 4px 8px #0004;
+    0 4px 8px #1c30511a;
   transform-origin: 50% 90%;
   transition: transform 0.55s cubic-bezier(0.2, 0.85, 0.24, 1.32);
 }
@@ -378,7 +364,7 @@
   background:
     linear-gradient(135deg, #fff6, transparent 50%, #0002), var(--app-color);
   color: white;
-  text-shadow: 0 1px #0004;
+  text-shadow: 0 1px #1c30511a;
 }
 .file-drop:is(:hover, :focus-visible) .fan i:first-child,
 .file-box[data-over="true"] .fan i:first-child {
@@ -410,7 +396,7 @@
   gap: 5px;
   border-radius: 13px;
   flex-wrap: nowrap;
-  background: #08080b88;
+  background: var(--soft);
   border: 1px solid var(--line);
   padding: 4px 6px;
 }
@@ -430,7 +416,7 @@
 }
 .studio .studio-quantity input + input[type="number"] {
   max-width: 86px;
-  background: #ffffff0e;
+  background: #1a32540e;
   border: 1px solid var(--line);
   border-radius: 9px;
 }
@@ -438,7 +424,7 @@
 .studio-group .group-row > button,
 .studio .audio-deck > button:not(.play-disc) {
   border-radius: 9px;
-  background: #ffffff0d;
+  background: #1a32540d;
   color: var(--accent);
   width: 32px;
   height: 32px;
@@ -458,10 +444,10 @@
 }
 .studio .studio-pills button[aria-pressed="true"] {
   background: var(--accent);
-  color: #101013;
+  color: white;
   box-shadow:
     inset 0 1px 1px #fffa,
-    0 3px 12px #0003;
+    0 3px 12px #1c30511a;
 }
 .studio .studio-pills button[aria-pressed="true"] svg {
   animation: unpack 0.3s var(--ease);
@@ -473,8 +459,8 @@
   filter: brightness(1.14);
 }
 .studio .writing {
-  border: 1px solid #ffffff24;
-  background: #09090b88;
+  border: 1px solid #1a325424;
+  background: var(--soft);
   border-radius: 14px;
   padding-bottom: 7px;
 }
@@ -516,7 +502,7 @@
 .studio .studio-group {
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: #ffffff04;
+  background: #1a325404;
   padding: 12px;
 }
 .group-row .studio-field {
@@ -536,7 +522,7 @@
   min-height: 28px;
 }
 .studio .extras summary:hover {
-  color: white;
+  color: var(--accent);
 }
 .studio .extras summary svg:last-child {
   margin-left: auto;
@@ -549,19 +535,11 @@
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 17px;
-  background: #ffffff04;
+  background: #1a325404;
   animation: slide 0.28s var(--ease);
 }
 .studio > .primary {
   min-height: 44px;
-  border-radius: 14px;
-  background: linear-gradient(#fff, #e7e7ed);
-  box-shadow:
-    inset 0 1px 1px #fff,
-    0 4px 10px #0003;
-}
-.instrument .studio > .primary:hover {
-  box-shadow: 0 6px 22px var(--focus);
 }
 @media (max-width: 620px) {
   .session .guided.instrument {
@@ -615,7 +593,7 @@
   gap: 10px;
   min-width: 0;
   padding: 10px;
-  background: #06060880;
+  background: var(--soft);
   border: 1px solid var(--line);
   border-radius: 16px;
 }
@@ -627,10 +605,10 @@
   height: 40px;
   border-radius: 50%;
   background: var(--accent);
-  color: #101013;
+  color: white;
   box-shadow:
     inset 0 1px white,
-    0 3px 12px #0006;
+    0 3px 12px #1c30511a;
   flex: none;
   transition: box-shadow 0.4s;
 }
@@ -682,7 +660,7 @@
   background: linear-gradient(
     to right,
     var(--accent) var(--played),
-    #ffffff30 var(--played)
+    #1a325430 var(--played)
   );
 }
 .scrub:after {
@@ -694,7 +672,7 @@
   border-radius: 4px;
   background: white;
   pointer-events: none;
-  box-shadow: 0 1px 3px #0009;
+  box-shadow: 0 1px 3px #1c30511a;
 }
 .peaks {
   display: flex;
@@ -704,7 +682,7 @@
   height: 80%;
 }
 .peaks i {
-  background: #ffffff45;
+  background: #1a325445;
   flex: 1;
   border-radius: 12px;
   transition: background 0.1s;
@@ -713,7 +691,7 @@
   position: relative;
   min-width: 0;
   border-radius: 14px;
-  background: #0005;
+  background: #1c30511a;
 }
 .studio .picture-frame {
   position: relative;
@@ -742,7 +720,7 @@
   border-radius: 11px;
   backdrop-filter: blur(16px);
   background: #17171bc9;
-  border: 1px solid #fff2;
+  border: 1px solid var(--line);
   min-height: 33px;
   padding: 4px 9px;
   color: white;
@@ -753,7 +731,7 @@
   bottom: 0;
   width: 2px;
   background: white;
-  box-shadow: 0 0 5px #0007;
+  box-shadow: 0 0 5px #1c30511a;
   display: grid;
   align-items: center;
 }
@@ -773,25 +751,6 @@
     radial-gradient(ellipse at 0 0, var(--tint), transparent 68%),
     var(--surface);
   box-shadow: var(--rim);
-}
-.session .quote .proposal:has(.inputs) {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(132deg, #ffffff0b, transparent 48%), #0d0d10bb;
-  box-shadow:
-    inset 0 1px 0 #ffffff0c,
-    0 5px 22px #0002;
-  animation: print-ticket 0.48s var(--ease) both;
-}
-@keyframes print-ticket {
-  from {
-    opacity: 0.25;
-    clip-path: inset(0 0 84% round 16px);
-    transform: translateY(-7px);
-  }
-  to {
-    clip-path: inset(0 0 0 round 16px);
-  }
 }
 @media (max-width: 480px) {
   .studio .audio-deck {
@@ -875,7 +834,7 @@
     max-height: max(238px, calc(100svh - 483px));
     overflow: auto;
     scrollbar-width: thin;
-    scrollbar-color: #ffffff30 transparent;
+    scrollbar-color: #1a325430 transparent;
     overscroll-behavior-y: contain;
     padding: 4px 8px 4px 4px;
     margin: -4px -8px -4px -4px;
@@ -933,7 +892,7 @@
 .studio-controls[data-layout="canvas"] .studio-lead .file-box {
   background:
     radial-gradient(ellipse at 50% -10%, var(--tint), transparent 82%),
-    #05050790;
+    var(--soft);
   isolation: isolate;
   position: relative;
 }
@@ -992,7 +951,7 @@
   background: linear-gradient(
       to right,
       var(--accent) var(--level),
-      #ffffff25 var(--level)
+      #1a325425 var(--level)
     )
     left center / 100% 4px no-repeat;
   height: 30px;
@@ -1005,7 +964,7 @@
   height: 15px;
   border-radius: 50%;
   background: linear-gradient(white, #ddd);
-  box-shadow: 0 1px 4px #000a;
+  box-shadow: 0 1px 4px #1c30511a;
   transition: transform 0.18s var(--ease);
 }
 .studio .studio-quantity input[type="range"]:active::-webkit-slider-thumb {
@@ -1023,7 +982,7 @@
   grid-template-columns: minmax(0, 1fr);
   padding: 8px 4px;
   border-radius: 12px;
-  background: #ffffff06;
+  background: #1a325406;
   color: var(--muted);
   font-size: 11px;
   line-height: 1.2;
@@ -1043,7 +1002,7 @@
 .studio-frames i {
   border: 1.5px solid currentColor;
   border-radius: 3px;
-  background: #ffffff08;
+  background: #1a325408;
   transition:
     transform 0.35s var(--ease),
     background 0.3s;
@@ -1086,7 +1045,7 @@
     align-items: start;
   }
   .studio-controls[data-split="true"] .studio-rail {
-    background: #06060b30;
+    background: var(--soft);
     border: 1px solid var(--line);
     padding: 15px;
     border-radius: 18px;
@@ -1170,7 +1129,7 @@
     color-mix(in srgb, var(--accent) 65%, #7ed6ff) 40%,
     var(--app-color)
   );
-  box-shadow: inset 1px 0 #ffffff40;
+  box-shadow: inset 1px 0 #1a325440;
   transform: scaleY(0.76);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1237,7 +1196,7 @@
   height: 32px;
   width: 32px;
   flex: none;
-  background: #ffffff0d;
+  background: #1a32540d;
   border-radius: 10px;
 }
 .studio .editor-tools button:disabled,
@@ -1251,7 +1210,7 @@
   justify-content: flex-end;
 }
 .studio .track-switch {
-  background: #09090b88;
+  background: var(--soft);
   border-radius: 13px;
   padding: 4px;
   justify-self: center;
@@ -1268,7 +1227,7 @@
 }
 .studio .track-switch button[aria-pressed="true"] {
   background: var(--accent);
-  color: #101013;
+  color: white;
   font-weight: 600;
 }
 .gallery-strip {
@@ -1329,16 +1288,16 @@
 /* Give each generated workspace its own visual identity without changing its controls. */
 .studio-inputs[data-surface="audio"] .file-box[data-kind="audio"] {
   background:
-    radial-gradient(ellipse at 22% 20%, #79e5c022, transparent 65%), #0a1111;
+    radial-gradient(ellipse at 22% 20%, #79e5c022, transparent 65%), #f1faf5;
 }
 .studio-inputs[data-surface="image"] .file-box[data-kind="image"] {
   background:
-    radial-gradient(ellipse at 50% 5%, #e6aaff20, transparent 65%), #130d17;
+    radial-gradient(ellipse at 50% 5%, #e6aaff20, transparent 65%), #fcf5ff;
 }
 .studio-inputs[data-surface="video"] .file-box[data-kind="video"] {
   background:
-    repeating-linear-gradient(90deg, #ffffff08 0 1px, transparent 1px 45px),
-    #170e10;
+    repeating-linear-gradient(90deg, #1a325408 0 1px, transparent 1px 45px),
+    #fff5f6;
 }
 .studio-inputs[data-surface="text"] .studio-lead textarea {
   line-height: 1.65;
@@ -1355,22 +1314,22 @@
   font-size: 13px;
 }
 .studio .asset[data-kind="audio"] {
-  --asset-signal: #79e5c0;
+  --asset-signal: #05785b;
 }
 .studio .asset[data-kind="image"] {
-  --asset-signal: #e6aaff;
+  --asset-signal: #803fba;
 }
 .studio .asset[data-kind="video"] {
-  --asset-signal: #ff9d96;
+  --asset-signal: #be3349;
 }
 .studio .asset:is([data-kind="text"], [data-kind="document"]) {
-  --asset-signal: #f1c77f;
+  --asset-signal: #965610;
 }
 .studio .asset[data-kind] {
   border-color: color-mix(in srgb, var(--asset-signal) 23%, var(--line));
 }
 .studio .asset[data-kind="text"] textarea {
-  background: #11100e;
+  background: #fff8ed;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   line-height: 1.65;
 }

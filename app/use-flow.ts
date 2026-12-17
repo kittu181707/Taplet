@@ -65,6 +65,7 @@ export function useFlow(
   boot: boolean,
   foreground: boolean,
   opened?: Opened,
+  initialBudget: Catalog = "all",
 ) {
   const [steps, setSteps] = useState<Stage[]>(
     () => opened?.steps.map((step) => ({ ...step, phase: "done" })) ?? [],
@@ -74,12 +75,13 @@ export function useFlow(
   const [generation, setGeneration] = useState(0);
   const desks = useRef(new Map<string, () => DeskState>());
   const [goal, setGoal] = useState(initialGoal);
-  const [budget, setBudget] = useState<Catalog>("all");
+  const [budget, setBudget] = useState<Catalog>(initialBudget);
   const [guide, setGuide] = useState<{
     action: "plan" | "next";
     row?: string;
     task?: string;
     before: number;
+    direct?: boolean;
     tools?: Guide;
     query?: string;
   }>();
@@ -105,9 +107,7 @@ export function useFlow(
         if (snapshot.expires < Date.now()) return;
         setBusy("restore");
         setGoal(snapshot.goal);
-        setBudget(
-          snapshot.steps.length && snapshot.budget === "free" ? "free" : "all",
-        );
+        setBudget(snapshot.budget === "free" ? "free" : "all");
         if (snapshot.saved) {
           setSavedApp(snapshot.saved);
           if (snapshot.steps.every((s) => s.phase === "done")) {
@@ -250,9 +250,12 @@ export function useFlow(
     window.scrollTo(0, 0);
     try {
       if (action === "plan" || action === "next") {
+        // Direct catalog searches can start with an empty or unrelated launcher draft.
+        const planGoal =
+          guide?.direct && selection ? "Use " + selection.query.trim() : goal;
         const planned = await post<Quote | { tools: Guide; query: string }>(
           action === "plan"
-            ? { action, goal, budget, selection }
+            ? { action, goal: planGoal, budget, selection }
             : {
                 action,
                 selection,
@@ -276,6 +279,7 @@ export function useFlow(
           });
           return;
         }
+        if (guide?.direct) setGoal(planGoal);
         setGuide(undefined);
         setSteps((prev) => [
           ...prev.slice(0, before),
@@ -437,7 +441,7 @@ export function useFlow(
     guide,
     browse: () => {
       setError("");
-      setGuide({ action: "plan", before: 0 });
+      setGuide({ action: "plan", before: 0, direct: true, query: "" });
     },
     guided: (selection: Selection) =>
       guide &&

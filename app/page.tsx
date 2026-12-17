@@ -12,6 +12,7 @@ import {
   CircleAlert,
   Mic,
   ReceiptText,
+  SquarePen,
   Search,
   PanelsTopLeft,
   X,
@@ -25,9 +26,9 @@ import { post, reference, Rejected, useFlow } from "./use-flow";
 import { Progress, Origin, Handoff } from "./chain";
 
 import { useDictation } from "./use-dictation";
-import { ReturnKey } from "./scene";
+
 import { useDesktop, type RecentDockApp } from "./desktop";
-import { Brand, Dock } from "./launcher";
+import { Brand, Catalog, Dock } from "./launcher";
 
 // Keep the OpenUI renderer and editors off the initial launcher path.
 const GuidedSearch = dynamic(
@@ -124,11 +125,12 @@ export default function Home() {
   const desktop = useDesktop();
   return (
     <>
-      {desktop.sessions.map(({ id, initialGoal, opened }) => (
+      {desktop.sessions.map(({ id, initialGoal, initialBudget, opened }) => (
         <Session
           key={id}
           id={id}
           initialGoal={initialGoal}
+          initialBudget={initialBudget}
           opened={opened}
           desktop={desktop}
         />
@@ -140,16 +142,18 @@ export default function Home() {
 function Session({
   id,
   initialGoal,
+  initialBudget,
   opened,
   desktop,
 }: {
   id: number;
   initialGoal: string;
+  initialBudget?: "free" | "all";
   opened?: Opened;
   desktop: ReturnType<typeof useDesktop>;
 }) {
   const front = desktop.front.id === id;
-  const flow = useFlow(initialGoal, id === 0, front, opened);
+  const flow = useFlow(initialGoal, id === 0, front, opened, initialBudget);
   const [opening, setOpening] = useState(false);
   const pendingRestore = useRef(false);
   const [panel, setPanel] = useState<Panel>(null);
@@ -281,7 +285,7 @@ function Session({
     }
     void desktop.change(
       current ? { ...current, saved } : undefined,
-      goal,
+      { goal, budget: flow.budget },
       target,
       starter,
     );
@@ -297,7 +301,7 @@ function Session({
       switchApp(existing.id);
       return;
     }
-    if (!current && !goal) {
+    if (!current && !goal && flow.budget === "all") {
       flow.openApp(data);
       requestAnimationFrame(() => {
         document
@@ -314,7 +318,7 @@ function Session({
     }
     await desktop.change(
       current ? { ...current, saved } : undefined,
-      goal,
+      { goal, budget: flow.budget },
       undefined,
       undefined,
       data,
@@ -378,7 +382,8 @@ function Session({
             home={() => {
               voice.reset();
               if (actualApp) switchApp();
-              else if (quote || flow.guide) flow.reset(true);
+              else if (flow.guide) flow.stop();
+              else if (quote) flow.reset(true);
             }}
           />
           <div className="header-actions">
@@ -429,6 +434,7 @@ function Session({
               }}
             >
               <CircleHelp size={17} />
+              <span>Help</span>
             </button>
           </div>
         </header>
@@ -447,29 +453,18 @@ function Session({
           />
         )}
         {!searching && <Progress steps={steps} index={index} visit={visit} />}
-        {(launching || searching) && (
-          <ReturnKey
-            searching={searching}
-            ready={flow.ready && !opening}
-            populated={goal.trim().length >= 3}
-            listening={voice.active}
-            onPress={() => {
-              if (goal.trim().length < 3) input.current?.focus();
-              else input.current?.form?.requestSubmit();
-            }}
-          />
-        )}
         {launching && (
-          <>
-            <div className="hero">
-              <h1 aria-label="App in a tap.">
-                <span>App in</span>{" "}
-                <span>
-                  a <em>tap.</em>
-                </span>
-              </h1>
-              <p className="promise">Pay per use. No subscription.</p>
+          <div className="hero">
+            <h1>Workspace</h1>
+            <p>
+              Find a tool for your task and review the price before you run it.
+            </p>
+            <div className="start-grid">
               <div className="composer">
+                <h2>
+                  <SquarePen size={18} />
+                  New task
+                </h2>
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -480,7 +475,9 @@ function Session({
                     rows={1}
                     readOnly={voice.active}
                     placeholder={
-                      voice.active ? voice.notice : "What do you want to do?"
+                      voice.active
+                        ? voice.notice
+                        : "Describe what you want to do…"
                     }
                     aria-label="Describe your task"
                     maxLength={500}
@@ -506,46 +503,59 @@ function Session({
                       }
                     }}
                   />
-                  <button
-                    type="button"
-                    className="dictate"
-                    aria-label={
-                      voice.active ? "Stop dictation" : "Dictate task"
-                    }
-                    title={
-                      voice.active
-                        ? "Stop dictation"
-                        : "Dictate with your browser’s speech service"
-                    }
-                    disabled={!flow.ready}
-                    onClick={() => {
-                      setError("");
-                      voice.toggle();
-                    }}
-                  >
-                    {voice.active ? (
-                      <span className="voice-wave" aria-hidden="true">
-                        <i />
-                        <i />
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                    ) : (
-                      <Mic size={21} />
-                    )}
-                  </button>
-                  <button
-                    type="submit"
-                    className="primary launch"
-                    aria-label="Build my app"
-                    title="Build my app"
-                    disabled={
-                      voice.active || !flow.ready || goal.trim().length < 3
-                    }
-                  >
-                    <ArrowRight size={22} />
-                  </button>
+                  <div className="task-actions">
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={flow.budget === "free"}
+                        disabled={!flow.ready}
+                        onChange={(e) =>
+                          setBudget(e.target.checked ? "free" : "all")
+                        }
+                      />
+                      Free tools only
+                    </label>
+                    <button
+                      type="button"
+                      className="dictate"
+                      aria-label={
+                        voice.active ? "Stop dictation" : "Dictate task"
+                      }
+                      title={
+                        voice.active
+                          ? "Stop dictation"
+                          : "Dictate with your browser’s speech service"
+                      }
+                      disabled={!flow.ready}
+                      onClick={() => {
+                        setError("");
+                        voice.toggle();
+                      }}
+                    >
+                      {voice.active ? (
+                        <span className="voice-wave" aria-hidden="true">
+                          <i />
+                          <i />
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                      ) : (
+                        <Mic size={18} />
+                      )}
+                    </button>
+                    <button
+                      type="submit"
+                      className="primary launch"
+                      aria-label="Build my app"
+                      title="Build my app"
+                      disabled={
+                        voice.active || !flow.ready || goal.trim().length < 3
+                      }
+                    >
+                      Build my app <ArrowRight size={16} />
+                    </button>
+                  </div>
                 </form>
                 <div
                   className={
@@ -557,16 +567,17 @@ function Session({
                 >
                   {voice.notice}
                 </div>
+                {alert}
               </div>
-              {alert}
-              {error && goal.trim().length >= 3 && (
-                <button className="subtle" onClick={flow.browse}>
-                  <Search size={14} />
-                  Search Monid tools
-                </button>
-              )}
+              <Catalog
+                disabled={!flow.ready || voice.active}
+                browse={() => {
+                  voice.reset();
+                  flow.browse();
+                }}
+              />
             </div>
-          </>
+          </div>
         )}
         {flow.guide && (
           <div hidden={!!busy}>
@@ -583,18 +594,8 @@ function Session({
             role="status"
             data-searching={searching || undefined}
           >
-            {!searching && (
-              <div className="activity" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-                {running ? (
-                  <AppMark title={currentTitle} design={icon} />
-                ) : (
-                  <span className="brand-mark" />
-                )}
-              </div>
-            )}
+            {running && <AppMark title={currentTitle} design={icon} />}
+            <div className="progress-line" aria-hidden="true" />
             <h2>
               {busy === "restore"
                 ? "Restoring your work"
@@ -987,6 +988,7 @@ function Session({
       </dialog>
       {front && (
         <Dock
+          dashboard={launching}
           apps={desktop.recent}
           active={id}
           open={(app) => void restoreDock(app)}
