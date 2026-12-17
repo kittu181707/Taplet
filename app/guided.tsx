@@ -1,5 +1,5 @@
 import "./discovery.css";
-import { SearchFlight } from "./eagle";
+import { ToolSearchArt } from "./tool-search-art";
 import { CatalogShelf } from "./catalog-shelf";
 import { moveCard } from "./cards";
 import { AppMark } from "./lazy-icons";
@@ -289,8 +289,8 @@ export function GuidedSearch({
           )}
           {(guide || flow.budget === "free") && !active && priceFilter}
           {pending && (
-            <div className="catalog-status catalog-flight">
-              <SearchFlight />
+            <div className="catalog-status catalog-pending">
+              <ToolSearchArt />
               <span role="status">Searching the Monid catalog.</span>
               <button
                 type="button"

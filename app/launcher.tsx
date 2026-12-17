@@ -4,19 +4,38 @@ import { useState, useRef, useEffect, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { ArrowUpRight } from "lucide-react";
 import type { RecentDockApp } from "./desktop";
-import { Eagle } from "./eagle";
 import { product } from "./identity";
 import { TaskIcon } from "./lazy-icons";
 
-// Pixel silhouettes share a 16-unit grid so the cursor and letters scale together.
+// The six small drawings give way to the letters of the wordmark.
 const stamps = [
-  "M2 2h2v1h2v1h2v1h2v1h2v1h2v2H9l3 5H9l-3-5-4 4Z",
-  "M1 3h5l2 2h7v9H1z M2 7h12",
-  "M2 2h10l2 2v10H2z M5 2v4h6V2M5 14V9h6v5",
-  "M4 7V4l2-2h4l2 2v3M2 7h12v7H2z M8 9v3",
-  "M1 2h14v10H1z M8 12v2m-4 0h8M3 4h4",
-  "M1 4h14v10H1z M4 2v4m8-4v4M1 7h14M4 10h2m2 0h3",
+  <path
+    key="sun"
+    fill="#ffbf59"
+    d="M12 1L15 5L20 4L19 9L23 12L19 15L20 20L15 19L12 23L9 19L4 20L5 15L1 12L5 9L4 4L9 5Z"
+  />,
+  <path
+    key="heart"
+    fill="#ed8b91"
+    d="M12 21Q1 13 2 8Q4 0 12 6Q20 0 22 8Q23 13 12 21Z"
+  />,
+  <path
+    key="note"
+    fill="#91b8d8"
+    d="M10 16V4L21 2V8L14 9V17C14 24 2 24 2 18Q2 13 10 16Z"
+  />,
+  <g key="flower" fill="#e8abc1">
+    <path d="M8 7C7 0 17 0 16 7C24 4 25 15 18 14C23 21 13 24 12 17C10 24 1 21 6 14C-1 15 0 4 8 7Z" />
+    <circle cx="12" cy="11" r="3" fill="#ffe59d" />
+  </g>,
+  <path
+    key="star"
+    fill="#ffcf56"
+    d="M12 1Q15 1 16 8Q29 8 19 15Q22 26 12 19Q2 26 5 15Q-5 8 8 8Q9 1 12 1Z"
+  />,
+  <path key="moon" fill="#baacdb" d="M20 15A10 10 0 1 1 10 2Q6 17 20 15Z" />,
 ];
+
 export function Brand({
   disabled,
   home,
@@ -41,19 +60,16 @@ export function Brand({
           <span key={i} style={{ "--i": i } as CSSProperties}>
             <b>{letter}</b>
             <svg
-              viewBox="0 0 16 16"
-              fill="#5198fc"
-              stroke="#171717"
-              shapeRendering="crispEdges"
+              viewBox="0 0 24 24"
+              stroke="#492f32"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <path d={stamps[i]} />
+              {stamps[i]}
             </svg>
           </span>
         ))}
       </strong>
-      <i aria-hidden className="brand-eagle">
-        <Eagle />
-      </i>
     </button>
   );
 }

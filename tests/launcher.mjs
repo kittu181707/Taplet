@@ -108,11 +108,7 @@ try {
       await page.evaluate(() =>
         document
           .getAnimations()
-          .some(
-            (a) =>
-              a.effect.getTiming().iterations === Infinity &&
-              !a.effect.target.closest(".brand-eagle"),
-          ),
+          .some((a) => a.effect.getTiming().iterations === Infinity),
       ),
       false,
     );
@@ -263,7 +259,7 @@ try {
     const held = page.waitForRequest("**/api/workspace");
     await press(button("Find tools"));
     assert.equal((await held).postDataJSON().query, "image to data");
-    await page.locator(".catalog-flight .eagle").waitFor();
+    await page.locator(".catalog-pending .search-lens").waitFor();
     await press(button("Cancel search"));
     await press(button("Go back"));
     await press(button("Account"));
@@ -276,7 +272,8 @@ try {
         await page.locator(".plane-cursor").waitFor({ state: "hidden" });
         assert.equal(
           await page
-            .locator(".brand-eagle")
+            .locator(".brand strong svg")
+            .first()
             .evaluate((el) => getComputedStyle(el).animationName),
           "none",
         );
@@ -285,7 +282,12 @@ try {
       await press(button("Build my app"));
       assert.equal((await sent).postDataJSON().budget, "all");
       await page.getByText("Finding your tools").waitFor();
-      await page.locator(".loading .search-flight .eagle").waitFor();
+      const lens = page.locator(".loading .search-lens");
+      await lens.waitFor();
+      assert.equal(
+        await lens.evaluate((el) => getComputedStyle(el).animationName),
+        motion === "reduce" ? "none" : "inspect-prints",
+      );
       assert.equal(
         await page.locator(".requested-task").textContent(),
         "My own request",

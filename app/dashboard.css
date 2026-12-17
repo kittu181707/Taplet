@@ -43,7 +43,7 @@ header .brand {
   width: 0.68em;
   height: 0.68em;
   position: absolute;
-  left: calc(0.34em + var(--i) * 0.795em);
+  left: calc(0.28em + var(--i) * 0.685em);
   top: 50%;
   opacity: 0;
   stroke-width: 1.5;
@@ -55,31 +55,10 @@ header .brand {
       backwards;
   }
   .masthead .brand strong svg {
-    animation: pixel-stamp calc(0.95s + var(--i) * 0.04s) calc(var(--i) * 0.05s)
-      var(--ease) backwards;
+    animation: symbol-reveal calc(0.95s + var(--i) * 0.04s)
+      calc(var(--i) * 0.05s) var(--ease) backwards;
   }
-  .masthead .brand span:first-child svg {
-    animation-name: pixel-cursor;
-  }
-  @keyframes pixel-cursor {
-    0% {
-      opacity: 0;
-      transform: translate(180%, 85%) rotate(-40deg);
-    }
-    28% {
-      opacity: 1;
-      transform: translate(-85%, -92%) rotate(6deg);
-    }
-    59% {
-      opacity: 1;
-      transform: translate(-50%, -50%);
-    }
-    100% {
-      opacity: 0;
-      transform: translate(-50%, -100%) scale(0.3);
-    }
-  }
-  @keyframes pixel-stamp {
+  @keyframes symbol-reveal {
     0% {
       opacity: 0;
       transform: translate(-125%, 45%) rotate(-18deg) scale(0.4);
@@ -92,7 +71,8 @@ header .brand {
     88%,
     100% {
       opacity: 0;
-      transform: translate(-50%, -110%) rotate(10deg) scale(0.25);
+      transform: translate(calc(-50% - var(--i) * 0.22em), -100%) rotate(10deg)
+        scale(0.25);
     }
   }
   @keyframes unfold-letter {
@@ -954,232 +934,82 @@ html[data-plane]
   ) {
   cursor: none;
 }
-
-/* The same bird flies beside the name and over the search landscape. */
-.eagle {
-  display: block;
-  width: 100%;
-  overflow: visible;
-}
-.brand-eagle {
-  position: absolute;
-  left: calc(100% + 0.15em);
-  top: 50%;
-  width: 1.72em;
-  pointer-events: none;
-  transform: translateY(-50%);
-}
-.brand-eagle .flight-head {
-  transform-origin: 120px 57px;
-  scale: 1.24;
-}
-.flight-wing {
-  transform-origin: 105px 52px;
-}
-.flight-body {
-  transform-origin: 120px 58px;
-}
-.flight-head {
-  transform-origin: 120px 64px;
-}
-.search-flight {
-  width: min(100%, 680px, 82dvh);
-  aspect-ratio: 640/242;
-  position: relative;
-  margin: 0 auto;
-  pointer-events: none;
-}
-.flight-sky {
-  width: 100%;
-  display: block;
-  mask-image: linear-gradient(90deg, transparent, #000 18% 82%, transparent);
-}
-.sky-patrol {
-  width: 46%;
-  position: absolute;
-  top: 14%;
-  left: 27%;
-}
-.catalog-flight {
+.catalog-pending {
   display: grid;
   justify-items: center;
   gap: 12px;
   margin-top: clamp(12px, 4dvh, 44px);
 }
-.catalog-flight .search-flight {
-  width: min(100%, 550px, 66dvh);
+.catalog-pending .tool-search-art {
+  width: min(100%, 430px, 62dvh);
 }
-.catalog-flight [role="status"] {
+.catalog-pending [role="status"] {
   font-size: 16px;
   color: var(--ink);
   font-weight: 520;
 }
-.catalog-flight .subtle {
+.catalog-pending .subtle {
   border-radius: 24px;
   padding: 9px 18px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .flight-wing {
-    animation: wingbeat 2.6s ease-in-out infinite;
-  }
-  .brand-eagle .flight-wing {
-    animation-duration: 1.95s;
-  }
-  .brand-eagle {
-    animation: eagle-circle 7.8s ease-in-out infinite;
-  }
-  .sky-patrol {
-    animation: sky-glide 6.8s ease-in-out infinite;
-  }
-  .sky-patrol .flight-body {
-    animation: bank 6.8s ease-in-out infinite;
-  }
-  .sky-patrol .flight-head {
-    animation: look-around 6.8s ease-in-out infinite;
-  }
-  .sky-patrol .flight-gaze {
-    animation: track 6.8s ease-in-out infinite;
-  }
-  .sky-clouds {
-    animation: drift-clouds 7s ease-in-out infinite alternate;
-  }
-  @keyframes wingbeat {
-    0%,
-    48%,
-    100% {
-      transform: rotate(0);
-    }
-    12% {
-      transform: rotate(12deg) scaleX(0.97);
-    }
-    24% {
-      transform: rotate(-22deg) scaleX(0.94);
-    }
-    38% {
-      transform: rotate(5deg);
-    }
-    76% {
-      transform: rotate(-4deg);
-    }
-  }
-  @keyframes eagle-circle {
-    0%,
-    100% {
-      transform: translate(0, -55%) rotate(6deg);
-    }
-    18% {
-      transform: translate(14%, -89%) rotate(-10deg);
-    }
-    37% {
-      transform: translate(-88%, -163%) scale(0.76) rotate(-8deg);
-    }
-    50% {
-      transform: translate(-169%, -156%) scale(0.69) rotate(4deg);
-    }
-    68% {
-      transform: translate(-72%, -164%) scale(0.81) rotate(9deg);
-    }
-    83% {
-      transform: translate(11%, -73%) rotate(13deg);
-    }
-    93% {
-      transform: translate(5%, -27%) rotate(-6deg);
-    }
-  }
-  @keyframes sky-glide {
-    0%,
-    100% {
-      transform: translate(-18%, 2%);
-    }
-    28% {
-      transform: translate(-5%, -8%);
-    }
-    54% {
-      transform: translate(18%, 3%);
-    }
-    77% {
-      transform: translate(7%, -3%);
-    }
-  }
-  @keyframes bank {
-    0%,
-    100% {
-      transform: rotate(-7deg);
-    }
-    33% {
-      transform: rotate(3deg);
-    }
-    55% {
-      transform: rotate(8deg);
-    }
-    84% {
-      transform: rotate(-3deg);
-    }
-  }
-  @keyframes look-around {
-    0%,
-    22%,
-    100% {
-      transform: translate(4px, 2px) rotate(9deg);
-    }
-    33%,
-    42%,
-    83% {
-      transform: translate(0, 4px);
-    }
-    51%,
-    73% {
-      transform: translate(-4px, 2px) rotate(-9deg);
-    }
-  }
-  @keyframes track {
-    0%,
-    22%,
-    100% {
-      transform: translateX(3px);
-    }
-    33%,
-    42%,
-    83% {
-      transform: translateY(2px);
-    }
-    51%,
-    73% {
-      transform: translateX(-3px);
-    }
-  }
-  @keyframes drift-clouds {
-    from {
-      transform: translateX(-6%);
-    }
-    to {
-      transform: translateX(6%);
-    }
-  }
+
+.tool-search-art {
+  display: block;
+  width: min(100%, 510px, 74dvh);
+  margin: 0 auto;
+  pointer-events: none;
 }
-@media (max-width: 760px), (max-height: 650px) {
-  .brand-eagle {
-    width: 1.46em;
-    animation-name: small-glide;
+@media (prefers-reduced-motion: no-preference) {
+  .tool-search-art {
+    animation: micro-slide 0.32s var(--ease);
   }
-  @keyframes small-glide {
+  .search-glints {
+    animation: search-glimmer 1.15s ease-in-out infinite alternate;
+  }
+  .search-lens,
+  .lens-print {
+    --direction: 1;
+    animation: inspect-prints 4.8s cubic-bezier(0.38, 0, 0.22, 1) infinite;
+  }
+  .lens-print {
+    --direction: -1;
+  }
+  @keyframes inspect-prints {
     0%,
     100% {
-      transform: translate(0, -60%) rotate(8deg);
+      transform: translate(0, 0);
+    }
+    18%,
+    25% {
+      transform: translate(
+        calc(-104px * var(--direction)),
+        calc(13px * var(--direction))
+      );
     }
     40% {
-      transform: translate(17%, -100%) rotate(-11deg);
+      transform: translate(0, calc(-8px * var(--direction)));
     }
-    77% {
-      transform: translate(12%, -31%) rotate(6deg);
+    57%,
+    64% {
+      transform: translate(
+        calc(103px * var(--direction)),
+        calc(8px * var(--direction))
+      );
+    }
+    84% {
+      transform: translate(0, calc(5px * var(--direction)));
+    }
+  }
+  @keyframes search-glimmer {
+    to {
+      opacity: 0.34;
+      transform: translateY(-5px);
     }
   }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .search-flight {
-    width: min(100%, 40dvh);
-  }
-  .catalog-flight .search-flight {
+  .tool-search-art,
+  .catalog-pending .tool-search-art {
     width: min(100%, 38dvh);
   }
 }

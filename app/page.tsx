@@ -25,7 +25,7 @@ import { QuoteReview } from "./quote-review";
 import { useDictation } from "./use-dictation";
 
 import { useDesktop, type RecentDockApp } from "./desktop";
-import { SearchFlight } from "./eagle";
+import { ToolSearchArt } from "./tool-search-art";
 import { Listening, moveCard } from "./cards";
 import { Account, useReceipts, useTapFeedback, warmBalance } from "./dashboard";
 import { Brand, Dock, RecentWheel } from "./launcher";
@@ -654,7 +654,7 @@ function Session({
             {running ? (
               <AppMark title={currentTitle} design={icon} />
             ) : (
-              <SearchFlight />
+              <ToolSearchArt />
             )}
             <div className="progress-line" aria-hidden="true" />
             <h2>
