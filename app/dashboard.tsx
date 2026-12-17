@@ -1,6 +1,7 @@
-import { useEffect, type RefObject, useState } from "react";
-import { ArrowUpRight, Check, ReceiptText, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, ReceiptText, X, RotateCw } from "lucide-react";
 import { dollars, type Quote, type Result } from "@/lib/workspace";
+import { post } from "./use-flow";
 import { isReportedCost } from "./job-receipt";
 
 // Store only the receipt, never request contents, outputs, tokens or URLs.
@@ -82,23 +83,36 @@ export function useTapFeedback() {
   };
 }
 
-export function Dashboard({
+export function Account({
   entries,
-  search,
-  saved,
-  disabled,
-  log,
-  dictate,
-  compose,
+  home,
+  close,
+  help,
 }: {
   entries: LogEntry[];
-  search: () => void;
-  saved: () => void;
-  disabled: boolean;
-  log: RefObject<HTMLDialogElement | null>;
-  dictate: () => void;
-  compose: () => void;
+  home: boolean;
+  close: () => void;
+  help: () => void;
 }) {
+  const log = useRef<HTMLDialogElement>(null);
+  const [refresh, reload] = useState(0);
+  const [available, setAvailable] = useState<number | null>();
+  useEffect(() => {
+    log.current?.showModal();
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    setAvailable(undefined);
+    post<{ available: number }>({ action: "usage" }, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted)
+          setAvailable(isReportedCost(data.available) ? data.available : null);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAvailable(null);
+      });
+    return () => controller.abort();
+  }, [refresh]);
   const [filter, choose] = useState<"All" | "Charged" | "Free">("All");
   const confirmed = entries.filter((e) => isReportedCost(e.cost));
   const sum = confirmed.reduce(
@@ -110,59 +124,64 @@ export function Dashboard({
       filter === "All" ||
       (filter === "Free" ? e.cost === 0 : isReportedCost(e.cost) && e.cost > 0),
   );
-  const actions = [
-    ["Voice input", "voice", dictate],
-    ["Explore tools", "search", search],
-    ["Describe a task", "create", compose],
-    ["Open library", "shelf", saved],
-    ["View receipts", "log", () => log.current?.showModal()],
-  ] as const;
   return (
-    <>
-      <section className="workspace-actions" aria-label="Quick actions">
-        {actions.map(([name, kind, open]) => (
-          <button
-            type="button"
-            className={"action-card " + kind}
-            key={kind}
-            disabled={disabled}
-            onClick={open}
-            aria-haspopup={
-              kind === "shelf" || kind === "log" ? "dialog" : undefined
-            }
-          >
-            <span>
-              {name}
-              <ArrowUpRight size={15} aria-hidden />
-            </span>
-          </button>
-        ))}
-      </section>
-      <dialog
-        className="run-log"
-        ref={log}
-        aria-label="Run history"
-        onClose={() => choose("All")}
-      >
-        <div className="between">
-          <h2>Run history</h2>
-          <button
-            type="button"
-            className="icon"
-            aria-label="Close run history"
-            onClick={() => log.current?.close()}
-          >
-            <X size={18} />
-          </button>
-        </div>
-        {!entries.length ? (
-          <div className="log-empty">
-            <ReceiptText size={36} aria-hidden />
-            <h3>No runs this session</h3>
-            <p>
-              After you approve a tool, its price and reported charge will
-              appear here.
-            </p>
+    <dialog className="run-log" ref={log} aria-label="Account" onClose={close}>
+      <div className="between">
+        <h2>Account</h2>
+        <button
+          type="button"
+          className="icon"
+          aria-label="Close account"
+          onClick={() => log.current?.close()}
+        >
+          <X size={18} />
+        </button>
+      </div>
+      <div className="log-totals">
+        <span>
+          Session runs<b>{entries.length}</b>
+        </span>
+        <span>
+          Spent this session
+          <b>
+            {(!entries.length || confirmed.length) && Number.isSafeInteger(sum)
+              ? dollars(sum / 1e6)
+              : "—"}
+          </b>
+        </span>
+        <span>
+          Shared balance
+          <b role="status">
+            {available === undefined
+              ? "…"
+              : available === null
+                ? "Unavailable"
+                : dollars(available)}
+          </b>
+        </span>
+      </div>
+      <div className="between wallet-note">
+        <small>All demo users share the Monid wallet.</small>
+        <button
+          type="button"
+          className="icon"
+          aria-label="Refresh balance"
+          onClick={() => reload((n) => n + 1)}
+          disabled={available === undefined}
+        >
+          <RotateCw size={15} />
+        </button>
+      </div>
+
+      {!entries.length ? (
+        <div className="log-empty">
+          <ReceiptText size={36} aria-hidden />
+          <h3>No runs this session</h3>
+          <p>
+            After you approve a tool, its price and reported charge will appear
+            here.
+          </p>
+          {home && (
             <button
               type="button"
               className="subtle"
@@ -177,85 +196,75 @@ export function Dashboard({
             >
               Start a task
             </button>
+          )}
+        </div>
+      ) : (
+        <>
+          {entries.length > confirmed.length && (
+            <p role="status">
+              {entries.length - confirmed.length} unconfirmed · excluded from
+              charges
+            </p>
+          )}
+          <div
+            className="recent-filters"
+            role="group"
+            aria-label="Filter receipts"
+          >
+            {(["All", "Charged", "Free"] as const).map((label) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={filter === label}
+                onClick={() => choose(label)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-        ) : (
-          <>
-            <div className="log-totals">
-              <span>
-                Runs<b>{entries.length}</b>
-              </span>
-              <span>
-                Confirmed charges
-                <b>
-                  {confirmed.length && Number.isSafeInteger(sum)
-                    ? dollars(sum / 1e6)
-                    : "—"}
-                </b>
-              </span>
-            </div>
-            {entries.length > confirmed.length && (
-              <p role="status">
-                {entries.length - confirmed.length} unconfirmed · excluded from
-                charges
-              </p>
-            )}
-            <div
-              className="recent-filters"
-              role="group"
-              aria-label="Filter receipts"
-            >
-              {(["All", "Charged", "Free"] as const).map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={filter === label}
-                  onClick={() => choose(label)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <ul key={filter}>
-              {shown.map((e) => (
-                <li key={e.id}>
-                  <ReceiptText size={18} aria-hidden />
-                  <span>
-                    <b>{e.source}</b>
-                    <small>
-                      {new Date(e.at).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}{" "}
-                      · Approved max {dollars(e.price)}
-                    </small>
-                  </span>
-                  <span>
-                    {isReportedCost(e.cost) ? (
-                      e.cost === 0 ? (
-                        <>
-                          <Check size={13} />
-                          Free
-                        </>
-                      ) : (
-                        dollars(e.cost)
-                      )
-                    ) : e.phase === "waiting" ? (
-                      "Pending"
+          <ul key={filter}>
+            {shown.map((e) => (
+              <li key={e.id}>
+                <ReceiptText size={18} aria-hidden />
+                <span>
+                  <b>{e.source}</b>
+                  <small>
+                    {new Date(e.at).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}{" "}
+                    · Approved max {dollars(e.price)}
+                  </small>
+                </span>
+                <span>
+                  {isReportedCost(e.cost) ? (
+                    e.cost === 0 ? (
+                      <>
+                        <Check size={13} />
+                        Free
+                      </>
                     ) : (
-                      "Unconfirmed"
-                    )}
-                    {e.phase === "failed" && <small>Run failed</small>}
-                  </span>
-                </li>
-              ))}
-              {!shown.length && <li>No matching runs</li>}
-            </ul>
-          </>
-        )}
-        <small>
-          Session history clears on refresh. Saved apps keep their receipts.
-        </small>
-      </dialog>
-    </>
+                      dollars(e.cost)
+                    )
+                  ) : e.phase === "waiting" ? (
+                    "Pending"
+                  ) : (
+                    "Unconfirmed"
+                  )}
+                  {e.phase === "failed" && <small>Run failed</small>}
+                </span>
+              </li>
+            ))}
+            {!shown.length && <li>No matching runs</li>}
+          </ul>
+        </>
+      )}
+      <small>
+        Session history clears on refresh. Saved apps keep their receipts.
+      </small>
+      <button className="account-help" type="button" onClick={help}>
+        How it works
+      </button>
+    </dialog>
   );
 }

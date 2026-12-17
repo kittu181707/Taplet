@@ -22,15 +22,87 @@
 }
 
 header .brand strong {
-  display: inline;
+  position: relative;
+  display: inline-block;
   font-weight: 850;
 }
 header .brand {
   font-size: 26px;
   letter-spacing: -0.075em;
 }
-header .brand strong::after {
-  content: ".";
+
+.brand strong span {
+  display: inline-block;
+}
+.brand strong b {
+  font-weight: inherit;
+  display: inline-block;
+}
+.brand strong svg {
+  width: 0.68em;
+  height: 0.68em;
+  position: absolute;
+  left: calc(0.34em + var(--i) * 0.795em);
+  top: 50%;
+  opacity: 0;
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .masthead .brand b {
+    animation: unfold-letter 0.38s calc(0.68s + var(--i) * 0.09s) var(--ease)
+      backwards;
+  }
+  .masthead .brand svg {
+    animation: pixel-stamp calc(0.95s + var(--i) * 0.04s) calc(var(--i) * 0.05s)
+      var(--ease) backwards;
+  }
+  .masthead .brand span:first-child svg {
+    animation-name: pixel-cursor;
+  }
+  @keyframes pixel-cursor {
+    0% {
+      opacity: 0;
+      transform: translate(180%, 85%) rotate(-40deg);
+    }
+    28% {
+      opacity: 1;
+      transform: translate(-85%, -92%) rotate(6deg);
+    }
+    59% {
+      opacity: 1;
+      transform: translate(-50%, -50%);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -100%) scale(0.3);
+    }
+  }
+  @keyframes pixel-stamp {
+    0% {
+      opacity: 0;
+      transform: translate(-125%, 45%) rotate(-18deg) scale(0.4);
+    }
+    38%,
+    66% {
+      opacity: 1;
+      transform: translate(-50%, -50%);
+    }
+    88%,
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -110%) rotate(10deg) scale(0.25);
+    }
+  }
+  @keyframes unfold-letter {
+    from {
+      opacity: 0;
+      transform: translateY(25%) scale(0.85);
+    }
+  }
+  .composer form:focus-within {
+    transform: translateY(-2px);
+  }
 }
 .masthead {
   display: grid;
@@ -136,6 +208,7 @@ header .brand strong::after {
     0 2px 3px #41321e05,
     0 7px 22px -6px #44311d12;
   transition:
+    transform 0.45s var(--spring),
     border-color 0.2s,
     box-shadow 0.2s;
 }
@@ -210,129 +283,156 @@ header .brand strong::after {
 .session .composer .launch:not(:disabled):hover {
   transform: translateY(-2px);
 }
+
+/* The spinner owns the remaining viewport. Its off-screen arc is clipped,
+   while text fields, menus and modal contents retain native scrolling. */
+html:has([data-front] .launchpad),
+body:has([data-front] .launchpad) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: clip;
+  overscroll-behavior: none;
+}
+.home:has(.launchpad) {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.launchpad {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.launchpad > * {
+  flex-shrink: 0;
+}
 .workspace-actions {
-  --print: clamp(192px, 19.5vw, 380px);
+  --print: min(19.5vw, 36dvh, 380px);
+  --pitch: 18deg;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+  margin-top: clamp(6px, 2vh, 28px);
+  touch-action: pinch-zoom;
+  user-select: none;
+  animation: micro-slide 0.42s var(--ease);
+}
+.workspace-actions .action-card {
+  --angle: 0deg;
+  --lift: 0px;
+  position: absolute;
+  left: 50%;
+  top: min(6.6dvh, 17%);
+  margin-left: calc(-0.5 * var(--print));
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  margin-top: clamp(14px, 3.7vh, 55px);
-  padding: clamp(36px, 5.5vh, 70px) 0 0;
-  overflow: clip;
-  height: calc(var(--print) * 1.87 + 28px);
-}
-.action-card {
-  --angle: 0deg;
-  --drop: 0%;
-  --lift: 0px;
-  flex: none;
-  position: relative;
-  isolation: isolate;
-  align-items: flex-end;
   width: var(--print);
   aspect-ratio: 3/4;
+  padding: 0;
+  border: 0;
   border-radius: 6.3% / 4.7%;
-  background: var(--paper) center/cover;
+  background: var(--paper) var(--art) center/cover;
   box-shadow:
     0 5px 7px #4a321009,
     0 22px 42px -10px #3f260d36;
-  transform: translateY(calc(var(--drop) + var(--lift))) rotate(var(--angle));
+  transform-origin: 50% 289%;
+  transform: translateY(var(--lift)) rotate(var(--angle));
   transition:
-    transform 0.64s var(--spring),
+    transform 0.54s cubic-bezier(0.21, 0.76, 0.25, 1.06),
     box-shadow 0.25s;
 }
-.action-card.voice {
-  --angle: -36deg;
-  --drop: 51%;
-  --paper: #494865;
-  background-image: url(/prints/voice.svg);
+.workspace-actions .action-card[data-slot="-2"] {
+  --angle: calc(-2 * var(--pitch));
 }
-.action-card.search {
-  --angle: -18deg;
-  --drop: 13%;
-  --paper: #334e5a;
-  background-image: url(/prints/search.svg);
-}
-.action-card.create {
+.workspace-actions .action-card[data-slot="-1"] {
+  --angle: calc(-1 * var(--pitch));
   z-index: 1;
-  --paper: #f0b478;
-  background-image: url(/prints/create.svg);
 }
-.action-card.shelf {
-  --angle: 18deg;
-  --drop: 13%;
-  --paper: #eba9b6;
-  background-image: url(/prints/shelf.svg);
+.workspace-actions .action-card[data-slot="0"] {
+  z-index: 2;
 }
-.action-card.log {
-  --angle: 36deg;
-  --drop: 51%;
-  --paper: #d298ad;
-  background-image: url(/prints/log.svg);
+.workspace-actions .action-card[data-slot="1"] {
+  --angle: var(--pitch);
+  z-index: 1;
 }
-.action-card span {
-  font-size: clamp(13px, 1.08vw, 17px);
-  color: var(--ink);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--surface);
-  border-radius: 9px;
-  padding: 9px 13px;
-  margin: 0 auto 9%;
-  box-shadow: 0 4px 12px #26142529;
-  transition:
-    transform 0.4s var(--spring),
-    opacity 0.18s;
+.workspace-actions .action-card[data-slot="2"] {
+  --angle: calc(2 * var(--pitch));
 }
-@media (hover: none) and (min-width: 761px) {
-  .action-card:is(.voice, .log) {
-    align-items: center;
+.workspace-actions [data-wrap] {
+  animation: cycle-in 0.51s var(--ease) backwards;
+}
+@keyframes cycle-in {
+  from {
+    opacity: 0;
+    transform: rotate(calc(var(--angle) * 1.48));
   }
 }
-.action-card:is(:hover, :focus-visible):enabled {
-  --lift: -25px;
-  z-index: 2;
+.action-card.voice {
+  --paper: #494865;
+  --art: url(/prints/voice.svg);
+}
+.action-card.search {
+  --paper: #334e5a;
+  --art: url(/prints/search.svg);
+}
+.action-card.create {
+  --paper: #f0b478;
+  --art: url(/prints/create.svg);
+}
+.action-card.shelf {
+  --paper: #eba9b6;
+  --art: url(/prints/shelf.svg);
+}
+.action-card.log {
+  --paper: #d298ad;
+  --art: url(/prints/log.svg);
+}
+.print-label {
+  font-size: clamp(12px, 1.05vw, 17px);
+  color: var(--ink);
+  max-width: 85%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  background: var(--surface);
+  border-radius: 9px;
+  padding: 7px 9px;
+  margin: 7% auto 0;
+  box-shadow: 0 4px 12px #26142529;
+  transition:
+    transform 0.42s var(--spring),
+    opacity 0.18s;
+}
+.workspace-actions .print-label .tile {
+  font-size: 22px;
+}
+.workspace-actions .action-card:is(:focus-visible, :hover):enabled {
+  --lift: max(-4.5dvh, -40px);
+  z-index: 4;
   box-shadow: 0 28px 48px -10px #40251445;
 }
 .workspace-actions .action-card:active:enabled {
-  transform: translateY(calc(var(--drop) - 8px)) rotate(var(--angle))
-    scale(0.97);
+  transform: translateY(-8px) rotate(var(--angle));
+  transition-duration: 0.09s;
+}
+.workspace-actions button[aria-busy="true"] .print-label {
+  animation: tap-in 0.4s var(--spring);
 }
 @media (hover: hover) {
-  .action-card {
-    align-items: flex-start;
-  }
-  .action-card span {
-    margin: 7% auto 0;
-  }
-  .action-card:is(.voice, .log) span {
-    margin-top: 17%;
-  }
-  .action-card:not(:hover, :focus-visible) span {
-    transform: translateY(8px);
+  .action-card:not(:hover, :focus-visible) .print-label:not(:has(.dock-label)) {
     opacity: 0;
+    transform: translateY(9px);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .action-card {
-    animation: spread 0.62s var(--ease) backwards;
+@media (hover: none) {
+  .workspace-actions .action-card:is(:hover):enabled {
+    --lift: 0px;
   }
-  @keyframes spread {
-    from {
-      opacity: 0;
-      transform: translateY(calc(var(--drop) + 26px))
-        rotate(calc(var(--angle) * 0.64));
-    }
-  }
-}
-[data-front]:has(.recents) .workspace-actions {
-  display: none;
-}
-[data-front]:has(.recents) .launchpad {
-  padding-top: clamp(14px, 3vh, 42px);
-}
-[data-front]:has(.recents) h1 {
-  font-size: min(50px, 5.2vw);
 }
 .voice-stage {
   width: 100%;
@@ -363,18 +463,6 @@ header .brand strong::after {
   box-shadow: none;
   background: linear-gradient(#edac77, #aa5043);
 }
-.recents {
-  width: min(850px, 92%);
-  margin-inline: auto;
-  margin-block: 38px 54px;
-  padding-top: 26px;
-  border-top: 1px solid var(--line);
-  text-align: left;
-}
-.recents h2 {
-  font-weight: 640;
-  letter-spacing: -0.04em;
-}
 .recent-filters {
   background: var(--hover);
   width: fit-content;
@@ -383,23 +471,16 @@ header .brand strong::after {
 .recent-filters [aria-pressed="true"] {
   animation: tap-in 0.36s var(--spring);
 }
-.recents .dock {
-  overflow: hidden;
-  box-shadow: var(--shadow);
-}
-.recents .dock button {
-  min-height: 66px;
-}
-.dock button[aria-busy="true"] {
-  color: var(--accent);
+.switcher button[aria-busy="true"] {
   background: var(--tint);
-  animation: tap-in 0.36s var(--spring);
 }
-.recents .dock .tile {
-  transition: transform 0.45s var(--spring);
+.wallet-note {
+  margin: -7px 0 12px;
 }
-.recents .dock button:hover .tile {
-  transform: scale(1.12) rotate(-4deg);
+.account-help {
+  font-size: 13px;
+  text-decoration: underline;
+  margin-top: 14px;
 }
 .touch-setting {
   margin-top: 16px;
@@ -433,7 +514,9 @@ header .brand strong::after {
 }
 .log-totals {
   display: flex;
-  gap: var(--gap-lg);
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
   padding: var(--gap);
   border-radius: var(--radius);
   background: var(--soft);
@@ -544,19 +627,13 @@ header .brand strong::after {
   .composer textarea {
     min-height: 52px;
   }
-  .price-filter {
-    margin-right: auto;
-  }
+
   .task-actions {
+    justify-content: flex-end;
     gap: 8px;
   }
-  .workspace-actions {
-    --print: 19.5vw;
-  }
-  .action-card span {
+  .print-label {
     font-size: 12px;
-    gap: 4px;
-    padding: 7px 8px;
   }
 }
 @media (max-width: 760px) {
@@ -587,8 +664,7 @@ header .brand strong::after {
   .launchpad {
     padding-top: clamp(32px, 7vh, 68px);
   }
-  .launchpad h1,
-  [data-front]:has(.recents) h1 {
+  .launchpad h1 {
     font-size: clamp(30px, 7.8vw, 46px);
     line-height: 1.1;
   }
@@ -597,28 +673,29 @@ header .brand strong::after {
     margin-top: 18px;
   }
   .workspace-actions {
-    --print: 32vw;
-    height: calc(var(--print) * 1.84 + 60px);
-    padding-top: 30px;
+    --print: min(32vw, 32dvh);
+    margin-top: 1.4dvh;
   }
-  .workspace-actions .action-card:is(.voice, .log) {
-    display: none;
+  .workspace-actions .action-card {
+    top: 12%;
   }
-  .action-card.search {
-    --angle: -13deg;
-  }
-  .action-card.shelf {
-    --angle: 13deg;
-  }
-  .action-card span {
-    margin-bottom: 10%;
+  .print-label {
+    max-width: 85%;
     font-size: clamp(10px, 2.7vw, 13px);
-    padding: 6px 7px;
+    gap: 3px;
+    padding: 5px 6px;
     border-radius: 6px;
   }
-  .action-card span svg {
-    width: 12px;
-    height: 12px;
+  .print-label svg {
+    width: 11px;
+    height: 11px;
+  }
+  .workspace-actions .print-label .tile {
+    font-size: 16px;
+  }
+  .workspace-actions .action-card:is([data-slot="2"], [data-slot="-2"]) {
+    opacity: 0;
+    pointer-events: none;
   }
   .composer {
     width: min(91%, 550px);
@@ -627,20 +704,12 @@ header .brand strong::after {
   .composer textarea {
     font-size: 16px;
   }
-  .recents {
-    margin-block: 26px;
-    padding-top: 20px;
-  }
-  .recent-heading {
-    gap: 8px;
-  }
   .session .run-log {
     padding: 18px;
   }
 }
 @media (max-width: 510px) {
-  .launchpad h1,
-  [data-front]:has(.recents) h1 {
+  .launchpad h1 {
     font-size: 8.15vw;
   }
   .launch-description {
@@ -677,13 +746,10 @@ header .brand strong::after {
   .task-actions {
     gap: 6px;
   }
-  .workspace-actions {
-    margin-top: 28px;
-  }
 }
 @media (max-width: 374px) {
   .session .composer .launch svg,
-  .action-card span svg {
+  .print-label > svg {
     display: none;
   }
   .task-actions {
@@ -710,5 +776,96 @@ header .brand strong::after {
   }
   .workspace-actions {
     margin-top: 8px;
+  }
+}
+
+@media (max-height: 650px) {
+  .masthead {
+    min-height: 56px;
+  }
+  .launchpad {
+    padding-top: clamp(5px, 3.5dvh, 24px);
+  }
+  .composer textarea {
+    max-height: 14dvh;
+  }
+}
+@media (max-height: 525px) {
+  .launch-description,
+  .launchpad h1 br,
+  .launchpad h1 > em:last-child {
+    display: none;
+  }
+  .launchpad h1 {
+    font-size: 0;
+  }
+  .launchpad h1 span {
+    font-size: min(8dvh, 8vw);
+  }
+
+  .masthead {
+    padding-top: 6px;
+    gap: 4px;
+  }
+  .composer {
+    margin-top: 12px;
+  }
+  .composer form {
+    display: flex;
+    padding: 6px 8px;
+    gap: 5px;
+  }
+  .composer textarea {
+    min-height: 26px;
+  }
+  .workspace-actions {
+    --print: min(20vw, 37dvh);
+  }
+  .print-label {
+    font-size: 11px;
+  }
+}
+@media (max-height: 415px) and (max-width: 570px) {
+  .launch-intro {
+    display: none;
+  }
+  .launchpad {
+    padding-top: 0;
+  }
+  .workspace-actions {
+    --print: min(31vw, 36dvh);
+  }
+}
+@media (max-height: 560px) {
+  .launchpad:has(.voice-stage) .launch-intro {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .workspace-actions [data-slot="0"] .dock-label {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+  }
+  .workspace-actions .print-label:has(.dock-label) > svg {
+    display: none;
+  }
+}
+@media (max-height: 420px) {
+  .launchpad:has(.voice-stage) .voice-stage {
+    display: none;
+  }
+  .masthead nav button {
+    padding-block: 4px;
+  }
+}
+@media (max-height: 620px) {
+  .launchpad .composer .error {
+    max-height: 15dvh;
+    overflow: auto;
   }
 }

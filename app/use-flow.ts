@@ -262,6 +262,7 @@ export function useFlow(
     task?: string,
     before = action === "next" ? index + 1 : 0,
     selection?: Selection,
+    mode: Catalog = budget,
   ) {
     if (active.current || !ready) return;
     const controller = new AbortController();
@@ -278,7 +279,12 @@ export function useFlow(
           guide?.direct && selection ? "Use " + selection.query.trim() : goal;
         const planned = await post<Quote | { tools: Guide; query: string }>(
           action === "plan"
-            ? { action, goal: planGoal, budget, selection }
+            ? {
+                action,
+                goal: planGoal,
+                budget: mode,
+                selection,
+              }
             : {
                 action,
                 selection,
@@ -286,7 +292,7 @@ export function useFlow(
                 parent: steps[before - 1].quote.id,
                 saved: savedApp ? reference(savedApp) : undefined,
                 row,
-                budget,
+                budget: mode,
               },
           signal,
         );
@@ -414,11 +420,15 @@ export function useFlow(
   function browse() {
     if (active.current || !ready) return;
     setError("");
+    setBudget("all");
     setGuide({ action: "plan", before: 0, direct: true, query: "" });
   }
   function submit() {
     if (!quote && goal.trim().length < 3) return;
-    return request(quote ? "approve" : "plan");
+    if (!quote) setBudget("all");
+    return quote
+      ? request("approve")
+      : request("plan", undefined, undefined, 0, undefined, "all");
   }
   function openApp(data: Opened) {
     visit(data.index);
@@ -477,6 +487,19 @@ export function useFlow(
       guide &&
       request(guide.action, guide.row, guide.task, guide.before, selection),
     next: (row: string, task: string) => request("next", row, task),
+    findFree: () => {
+      setBudget("free");
+      return index
+        ? request(
+            "next",
+            quote.origin?.row,
+            stage.task ?? quote.operation,
+            index,
+            undefined,
+            "free",
+          )
+        : request("plan", undefined, undefined, 0, undefined, "free");
+    },
     replan: () =>
       index === 0
         ? request("plan")

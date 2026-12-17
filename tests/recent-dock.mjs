@@ -37,6 +37,8 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/workspace", async (route) => {
     const body = route.request().postDataJSON();
+    if (body.action === "usage")
+      return route.fulfill({ json: { available: 3 } });
     calls.push(body.action);
     if (body.action === "plan") {
       if (body.goal === "Search only") {
@@ -124,20 +126,25 @@ try {
     await click("Start another task");
   }
   await order(["Fjord", "Echo", "Drift", "Canal", "Beacon"]);
-  assert.equal(await dock.getByRole("button").count(), 5);
-  await click("Run history");
-  const log=page.getByRole("dialog",{name:"Run history"});
-  assert.equal(await log.locator("li").count(),6);
-  await log.getByRole("button",{name:"Charged"}).click();
+  assert.equal(await dock.locator(".action-card[data-app]").count(), 5);
+  assert.equal(
+    await dock.locator('[data-slot="0"] .dock-label').textContent(),
+    "Fjord",
+  );
+  await dock.locator('[data-slot="0"]').press("ArrowRight");
+  assert.equal(
+    await dock.locator('[data-slot="0"] .dock-label').textContent(),
+    "Echo",
+  );
+  await dock.locator('[data-slot="0"]').press("ArrowLeft");
+  await click("Account");
+  const log = page.getByRole("dialog", { name: "Account" });
+  assert.equal(await log.locator("li").count(), 6);
+  await log.getByRole("button", { name: "Charged" }).click();
   await log.getByText("No matching runs").waitFor();
-  await log.getByRole("button",{name:"Free",exact:true}).click();
-  assert.equal(await log.locator("li").count(),6);
-  await click("Close run history");
-  await click("Saved recent apps");
-  await order([]);
-  await click("Open recent apps");
-  await order(["Fjord", "Echo", "Drift", "Canal", "Beacon"]);
-  await click("All recent apps");
+  await log.getByRole("button", { name: "Free", exact: true }).click();
+  assert.equal(await log.locator("li").count(), 6);
+  await click("Close account");
   await page.getByLabel("Open windows", { exact: true }).press("Enter");
   const menu = await page.locator(".open-windows-list").boundingBox();
   assert.ok(menu && menu.x >= 0 && menu.x + menu.width <= 320);
@@ -170,7 +177,7 @@ try {
   await search.fill("unsaved filter");
   await click("Minimize window");
   await task.waitFor();
-  await page.getByLabel("Free tools only").check();
+  assert.equal(await page.getByLabel("Free tools only").count(), 0);
   await task.fill("Draft before opening library");
   await click("Saved apps");
   await click("Open");
@@ -180,7 +187,7 @@ try {
   await click("Minimize window");
   await task.waitFor();
   assert.equal(await task.inputValue(), "Draft before opening library");
-  assert.ok(await page.getByLabel("Free tools only").isChecked());
+  assert.equal(await page.getByLabel("Free tools only").count(), 0);
   await page.reload();
   await order([saved.name]);
   let releaseOpen;

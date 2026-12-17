@@ -17,6 +17,19 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route("**/api/**", (route) => {
       const body = route.request().postDataJSON();
+      if (body.action === "usage")
+        return route.fulfill({ json: { available: 1.37 } });
+      if (body.action === "browse")
+        return route.fulfill({
+          json: [
+            { category: "Waveforms", provider: "Test", name: "audio to text" },
+            {
+              category: "Graphics",
+              provider: "Fixture",
+              name: "Render vectors",
+            },
+          ],
+        });
       requests.push(body);
       if (body.action === "list") return route.fulfill({ json: [] });
       if (body.action === "guide" && body.query === "image to data") return;
@@ -103,8 +116,10 @@ try {
       5,
     );
     assert.equal(await page.getByText("Find by format").count(), 0);
-    await press(button("Run history"));
+    await press(button("Account"));
     await page.getByText("No runs this session").waitFor();
+    await page.getByText("$1.37", { exact: true }).waitFor();
+    await page.getByText(/share the Monid wallet/).waitFor();
     assert.deepEqual(
       await page.evaluate(() => window.pulses),
       touch ? [8] : [],
@@ -132,24 +147,48 @@ try {
     await fits();
     await input.fill("My own request");
     await press(brand);
-    // The caption, prompt, and empty row space must not toggle the price filter.
-    for (const expected of [false, true]) {
-      await press(page.locator(".price-filter > span"));
-      assert.equal(await free.isChecked(), expected);
-      await press(input);
-      assert.equal(await free.isChecked(), expected);
-      const price = await page.locator(".price-filter").boundingBox();
-      const mic = await page.locator(".dictate").boundingBox();
-      const x = (price.x + price.width + mic.x) / 2;
-      const y = price.y + price.height / 2;
-      if (touch) await page.touchscreen.tap(x, y);
-      else await page.mouse.click(x, y);
-      assert.equal(await free.isChecked(), expected);
-      await press(free);
-      assert.equal(await free.isChecked(), !expected);
+    assert.equal(await free.count(), 0);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollHeight),
+      page.viewportSize().height,
+    );
+    const center = page.locator(".action-card.create");
+    if (touch) {
+      const client = await page.context().newCDPSession(page);
+      for (const dir of [1, -1]) {
+        for (const [type, dx] of [
+          ["touchStart", 0],
+          ["touchMove", dir * 78],
+          ["touchEnd", null],
+        ]) {
+          // Space gesture samples so Chromium sees a swipe rather than a zero-duration fling.
+          await page.waitForTimeout(95);
+          await client.send("Input.dispatchTouchEvent", {
+            type,
+            touchPoints: dx === null ? [] : [{ x: 182 + dx, y: 555 }],
+          });
+        }
+        await page
+          .locator(
+            dir > 0 ? '.create[data-slot="1"]' : '.create[data-slot="0"]',
+          )
+          .waitFor();
+      }
+      assert.equal(await page.evaluate(() => window.scrollY), 0);
     }
-    await free.press("Space");
-    assert.ok(await free.isChecked());
+    if (!touch) {
+      await page.mouse.move(70, 150);
+      await page.mouse.wheel(0, 110);
+      await page.locator('.create[data-slot="1"]').waitFor();
+      await page.waitForTimeout(580);
+      await page.mouse.wheel(0, -120);
+      await page.locator('.create[data-slot="0"]').waitFor();
+      await center.hover();
+      await page.mouse.wheel(0, 110);
+      await page.waitForTimeout(330);
+      assert.equal(await center.getAttribute("data-slot"), "0");
+      assert.equal(await page.evaluate(() => window.scrollY), 0);
+    }
     await press(button("Explore tools"));
     const query = page.getByLabel("Tool search");
     await query.waitFor();
@@ -164,10 +203,16 @@ try {
     );
     requests.length = 0;
     await press(button("Search tools"));
-    await query.fill("audio to text");
-    await press(button("Find tools"));
+    await press(button("Waveforms"));
+    assert.equal(await page.locator(".recommendations button").count(), 1);
+    await press(button("Search for audio to text"));
+    await page.locator(".option").waitFor();
+    await press(page.locator(".price-filter > span"));
+    assert.equal(await free.isChecked(), false);
+    await press(free);
     await page.locator(".option").waitFor();
     assert.deepEqual(requests, [
+      { action: "guide", query: "audio to text", budget: "all" },
       { action: "guide", query: "audio to text", budget: "free" },
     ]);
     await query.fill("image to data");
@@ -176,15 +221,15 @@ try {
     assert.equal((await held).postDataJSON().query, "image to data");
     await press(button("Cancel search"));
     await press(button("Go back"));
-    await press(button("Run history"));
-    await press(button("Close run history"));
+    await press(button("Account"));
+    await press(button("Close account"));
     assert.equal(await input.inputValue(), "My own request");
     requests.length = 0;
     for (const motion of ["no-preference", "reduce"]) {
       await page.emulateMedia({ reducedMotion: motion });
       const sent = page.waitForRequest("**/api/workspace");
       await press(button("Build my app"));
-      assert.equal((await sent).postDataJSON().budget, "free");
+      assert.equal((await sent).postDataJSON().budget, "all");
       await page.getByText("Finding your tools").waitFor();
       assert.equal(
         await page.locator(".requested-task").textContent(),
@@ -199,22 +244,26 @@ try {
       await press(button("Cancel"));
       await input.waitFor();
       assert.equal(await input.inputValue(), "My own request");
-      assert.ok(await free.isChecked());
+      assert.equal(await free.count(), 0);
     }
     // Start a new catalog lookup without any task description.
     await input.fill("");
     await press(button("Search tools"));
     await query.fill("item lookup");
     await press(button("Find tools"));
+    await press(free);
     await press(page.locator(".option"));
     await press(button("Review fresh quote"));
     await button("Run for $0").waitFor();
     await fits();
     assert.deepEqual(
       requests.map((r) => r.action),
-      ["plan", "plan", "guide", "plan"],
+      ["plan", "plan", "guide", "guide", "plan"],
     );
-    assert.ok(requests.every((r) => r.budget === "free"));
+    assert.deepEqual(
+      requests.map((r) => r.budget),
+      ["all", "all", "all", "free", "free"],
+    );
     assert.equal(requests.at(-1).goal, "Use item lookup");
     assert.equal(requests.at(-1).selection.query, "item lookup");
     assert.deepEqual(errors, []);

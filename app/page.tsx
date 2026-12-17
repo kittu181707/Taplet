@@ -8,7 +8,6 @@ import {
   ArrowRight,
   FileDown,
   ChevronDown,
-  CircleHelp,
   CircleAlert,
   Mic,
   PanelsTopLeft,
@@ -28,8 +27,8 @@ import { useDictation } from "./use-dictation";
 
 import { useDesktop, type RecentDockApp } from "./desktop";
 import { Listening, Ripple, moveCard } from "./cards";
-import { Dashboard, useReceipts, useTapFeedback } from "./dashboard";
-import { Brand, Dock } from "./launcher";
+import { Account, useReceipts, useTapFeedback } from "./dashboard";
+import { Brand, Dock, RecentWheel } from "./launcher";
 
 // Keep the OpenUI renderer and editors off the initial launcher path.
 const GuidedSearch = dynamic(
@@ -177,7 +176,6 @@ function Session({
   const {
     goal,
     setGoal,
-    setBudget,
     quote,
     result,
     stage,
@@ -190,7 +188,7 @@ function Session({
     visit,
   } = flow;
   const input = useRef<HTMLTextAreaElement>(null);
-  const log = useRef<HTMLDialogElement>(null);
+  const [account, showAccount] = useState(false);
   const help = useRef<HTMLDialogElement>(null);
   const [restoring, setRestoring] = useState<RecentDockApp>();
   const voice = useDictation(goal, setGoal);
@@ -434,16 +432,6 @@ function Session({
               >
                 Saved apps
               </button>
-              <button
-                disabled={opening}
-                onClick={() => {
-                  voice.reset();
-                  log.current?.showModal();
-                }}
-                aria-haspopup="dialog"
-              >
-                Run history
-              </button>
             </nav>
           )}
           <div className="header-actions">
@@ -483,18 +471,17 @@ function Session({
               </button>
             )}
             <button
-              aria-label="How it works"
               className="help about"
-              title="How it works"
+              aria-label="Account"
+              aria-haspopup="dialog"
               disabled={opening}
               onClick={() => {
                 voice.reset();
-                help.current?.showModal();
+                showAccount(true);
               }}
             >
-              {!launching && <CircleHelp size={17} />}
-              <span>How it works</span>
-              {launching && <ArrowRight size={17} />}
+              <span>Account</span>
+              <ArrowRight size={17} />
             </button>
           </div>
         </header>
@@ -576,18 +563,6 @@ function Session({
                   }}
                 />
                 <div className="task-actions">
-                  <span className="price-filter">
-                    <input
-                      aria-label="Free tools only"
-                      type="checkbox"
-                      checked={flow.budget === "free"}
-                      disabled={!flow.ready}
-                      onChange={(e) =>
-                        setBudget(e.target.checked ? "free" : "all")
-                      }
-                    />
-                    <span aria-hidden="true">Free tools only</span>
-                  </span>
                   <button
                     type="button"
                     className="dictate"
@@ -640,18 +615,24 @@ function Session({
               </div>
               {alert}
             </section>
-            <Dashboard
-              entries={desktop.receipts.entries}
-              log={log}
-              dictate={() => {
-                setError("");
-                voice.toggle();
-              }}
-              compose={() => input.current?.focus()}
-              search={searchTools}
-              saved={showSaved}
-              disabled={!flow.ready || opening || voice.active}
-            />
+            {front && (
+              <RecentWheel
+                apps={desktop.recent}
+                restoring={restoring}
+                open={restoreDock}
+                disabled={!flow.ready || opening || voice.active}
+                actions={{
+                  create: () => input.current?.focus(),
+                  shelf: showSaved,
+                  search: searchTools,
+                  log: () => showAccount(true),
+                  voice: () => {
+                    setError("");
+                    voice.toggle();
+                  },
+                }}
+              />
+            )}
           </div>
         )}
         {flow.guide && (
@@ -788,8 +769,7 @@ function Session({
                   <button
                     className="subtle"
                     onClick={() => {
-                      setBudget("free");
-                      revise();
+                      void flow.findFree();
                     }}
                   >
                     Switch to free only
@@ -919,6 +899,14 @@ function Session({
           <b>Monid</b>
         </footer>
       )}
+      {front && account && (
+        <Account
+          home={launching}
+          entries={desktop.receipts.entries}
+          close={() => showAccount(false)}
+          help={() => help.current?.showModal()}
+        />
+      )}
       <dialog ref={help}>
         <div className="between">
           <h2>How it works</h2>
@@ -964,9 +952,8 @@ function Session({
           or run again for fresh data.
         </p>
       </dialog>
-      {front && (
+      {front && !launching && (
         <Dock
-          dashboard={launching}
           apps={desktop.recent}
           restoring={restoring}
           active={id}

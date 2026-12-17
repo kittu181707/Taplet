@@ -1,4 +1,5 @@
 import "./discovery.css";
+import { CatalogShelf } from "./catalog-shelf";
 import { moveCard } from "./cards";
 import { AppMark } from "./art";
 import { resolveIcon } from "@/lib/dock-icon";
@@ -84,8 +85,7 @@ export function GuidedSearch({
     focusIntent.current = undefined;
     setPending(false);
   }
-  async function search() {
-    const requested = query.trim();
+  async function search(requested = query.trim(), mode = flow.budget) {
     if (currentSearch.current || requested.length < 2) return;
     const handle = new AbortController();
     currentSearch.current = handle;
@@ -102,7 +102,7 @@ export function GuidedSearch({
           ? { parent: flow.steps[task.before - 1].quote.id, row: task.row }
           : undefined;
       const results = await post<Guide>(
-        { action: "guide", query: requested, budget: flow.budget, origin },
+        { action: "guide", query: requested, budget: mode, origin },
         handle.signal,
       );
       if (currentSearch.current !== handle) return;
@@ -123,6 +123,24 @@ export function GuidedSearch({
       }
     }
   }
+  const priceFilter = (
+    <div className="result-filter">
+      <span className="price-filter">
+        <input
+          type="checkbox"
+          aria-label="Free tools only"
+          checked={flow.budget === "free"}
+          disabled={pending || query.trim().length < 2}
+          onChange={(e) => {
+            const next = e.target.checked ? "free" : "all";
+            flow.setBudget(next);
+            if (guide) void search(query.trim(), next);
+          }}
+        />
+        <span aria-hidden>Free tools only</span>
+      </span>
+    </div>
+  );
   const icon = active?.studio
     ? resolveIcon(active.name, active.studio.icon)
     : undefined;
@@ -165,6 +183,9 @@ export function GuidedSearch({
           </button>
         </div>
       </div>
+      {active?.studio && task.tools?.options.length === 1 && (
+        <div className="automatic-filter">{priceFilter}</div>
+      )}
       {active?.studio && icon ? (
         <div className="tool-header">
           <AppMark design={icon} title={active.name} />
@@ -227,6 +248,7 @@ export function GuidedSearch({
               onChange={(e) => {
                 cancelSearch();
                 setQuery(e.target.value);
+                if (!e.target.value.trim()) flow.setBudget("all");
                 setError("");
                 setGuide(undefined);
                 if (key) selected();
@@ -241,6 +263,15 @@ export function GuidedSearch({
               {pending ? "Searching…" : "Find tools"}
             </button>
           </form>
+          {task.direct && !query.trim() && !guide && !pending && (
+            <CatalogShelf
+              search={(value) => {
+                setQuery(value);
+                void search(value, "all");
+              }}
+            />
+          )}
+          {(guide || flow.budget === "free") && !active && priceFilter}
           {pending && (
             <div className="between catalog-status">
               <small role="status">Searching the Monid catalog.</small>

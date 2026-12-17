@@ -375,6 +375,83 @@ async function publicMatches(q: string, send: Transport) {
     }),
   );
 }
+// Catalog previews are search suggestions only. Never use a listing as a
+// quote, approval or a substitute for live inspection.
+const previewCard = card.extend({
+  categories: z.array(z.string()),
+  price: rates,
+});
+export async function browseCatalog(send: Transport) {
+  const pages = await Promise.allSettled(
+    [true, false].map(async (readonly) => {
+      const data = listingSchema.parse(
+        await send("discover/endpoints", {
+          q: "*",
+          limit: 50,
+          ...(readonly ? { readonly: true } : {}),
+        }),
+      );
+      return data.items.flatMap((raw) => {
+        const c = previewCard.safeParse(raw).data;
+        if (
+          !c ||
+          c.provider === "sfs" ||
+          c.metrics?.status === "outage" ||
+          c.displayName.startsWith("/") ||
+          c.displayName.length > 100
+        )
+          return [];
+        const label = c.displayName + " " + c.displayDescription;
+        if (
+          forbidden.test(label) ||
+          !(readonly
+            ? publicScope(c.displayName, c.displayDescription)
+            : transformation(label))
+        )
+          return [];
+        const category = c.categories.find(
+          (v) =>
+            v.toLowerCase() !== c.provider.toLowerCase() &&
+            /^[a-z0-9 -]{2,40}$/i.test(v),
+        );
+        if (!category) return [];
+        return [
+          {
+            name: c.displayName,
+            provider: c.provider,
+            category: category
+              .replaceAll("-", " ")
+              .replace(/\b(\d)d\b/gi, "$1D")
+              .replace(/^./, (v) => v.toUpperCase()),
+            healthy: ["healthy", "stable"].includes(c.metrics?.status ?? ""),
+          },
+        ];
+      });
+    }),
+  );
+  const items = pages
+    .flatMap((p) => (p.status === "fulfilled" ? p.value : []))
+    .sort((a, b) => Number(b.healthy) - Number(a.healthy));
+  const groups = new Map<
+    string,
+    { name: string; provider: string; category: string }[]
+  >();
+  const names = new Set<string>();
+  for (const { name, provider, category } of items) {
+    if (names.has(name.toLowerCase())) continue;
+    names.add(name.toLowerCase());
+    const group = groups.get(category) ?? [];
+    group.push({ name, provider, category });
+    groups.set(category, group);
+  }
+  const rows = [...groups.values()]
+    .sort((a, b) => Math.min(b.length, 3) - Math.min(a.length, 3))
+    .slice(0, 10);
+  // Round robin so a large provider cannot fill the first row.
+  return [0, 1, 2, 3].flatMap((i) =>
+    rows.flatMap((row) => (row[i] ? [row[i]] : [])),
+  );
+}
 // Broader utilities must have read-only catalog evidence. A client cannot
 // turn an arbitrary POST into an eligible endpoint with a made-up title.
 async function verifyScope(d: Spec, q: string, send: Transport) {

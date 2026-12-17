@@ -185,3 +185,109 @@
     align-self: start;
   }
 }
+
+.result-filter {
+  display: flex;
+  justify-content: flex-end;
+}
+.result-filter .price-filter {
+  margin: 0;
+  min-height: 34px;
+}
+.catalog-placeholder {
+  padding: 36px 0;
+  color: var(--muted);
+  text-align: center;
+}
+.catalog-shelf {
+  margin-top: 20px;
+  text-align: left;
+}
+.catalog-shelf h3 {
+  font-size: 17px;
+  letter-spacing: -0.03em;
+  font-weight: 650;
+}
+.category-scroll {
+  display: flex;
+  gap: 6px;
+}
+.category-scroll button {
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.categories {
+  display: flex;
+  gap: 7px;
+  overflow: auto;
+  padding: 5px 3px 9px;
+  scrollbar-width: thin;
+  margin: 5px 0 18px;
+}
+.categories button {
+  flex: none;
+  padding: 8px 13px;
+  border-radius: 20px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 520;
+}
+.categories button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.recommendations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 12px;
+  animation: micro-slide 0.24s var(--ease);
+}
+.recommendations button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  text-align: left;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  overflow-wrap: anywhere;
+}
+.recommendations button:hover,
+.categories button[aria-pressed="false"]:hover {
+  background: var(--soft);
+  border-color: #cfc9be;
+}
+.recommendations .app-mark {
+  font-size: 38px;
+  transition: transform 0.45s var(--spring);
+}
+.recommendations button:hover .app-mark {
+  transform: rotate(-5deg) scale(1.09);
+}
+.recommendations small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 450;
+  margin-bottom: 3px;
+}
+.recommendations strong {
+  display: block;
+  line-height: 1.25;
+  font-size: 14px;
+  font-weight: 625;
+}
+.recommendations button > svg {
+  color: var(--muted);
+}
+@media (max-width: 680px) {
+  .recommendations {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .recommendations button {
+    padding: 10px;
+  }
+}

@@ -95,6 +95,13 @@ async function funds<T>(
   }
 }
 
+export async function sharedAvailable(
+  send: Transport = monid,
+  dir = directory,
+) {
+  return funds(dir, send, (_, amount) => amount / 1e6);
+}
+
 export async function funded(
   quote: Quote,
   send: Transport = monid,
@@ -102,7 +109,7 @@ export async function funded(
 ): Promise<Quote> {
   if (!quote.price) return quote;
   try {
-    const available = await funds(dir, send, (_, amount) => amount / 1e6);
+    const available = await sharedAvailable(send, dir);
     if (available >= quote.price) return { ...quote, funding: { available } };
     return {
       ...quote,

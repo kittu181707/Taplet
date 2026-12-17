@@ -48,7 +48,7 @@ header .header-actions .saved-access {
   font-size: 13px;
   font-weight: 570;
 }
-.task-actions input {
+.price-filter input {
   width: 30px;
   height: 18px;
   margin: 0;
@@ -60,7 +60,7 @@ header .header-actions .saved-access {
   padding: 3px;
   transition: background 0.18s;
 }
-.task-actions input::after {
+.price-filter input::after {
   display: block;
   content: "";
   width: 12px;
@@ -70,10 +70,10 @@ header .header-actions .saved-access {
   box-shadow: 0 1px 2px #0002;
   transition: transform 0.18s var(--ease);
 }
-.task-actions input:checked {
+.price-filter input:checked {
   background: var(--accent);
 }
-.task-actions input:checked::after {
+.price-filter input:checked::after {
   transform: translateX(12px);
 }
 .voice-status:not(:empty) {
@@ -243,23 +243,6 @@ header .header-actions .saved-access {
   }
 }
 
-.recents {
-  padding: 40px 0 48px;
-  border-top: 1px solid var(--line);
-}
-.recents h2 {
-  font-size: 20px;
-}
-.recents .dock,
-.no-apps {
-  border-radius: 16px;
-  border: 1px solid var(--line);
-  background: white;
-}
-.recent-heading {
-  margin-bottom: 14px;
-  flex-wrap: wrap;
-}
 .recent-filters {
   display: flex;
   padding: 3px;
@@ -282,40 +265,17 @@ header .header-actions .saved-access {
   color: var(--ink);
   box-shadow: 0 1px 3px #19213820;
 }
-.no-apps {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  text-align: center;
-  min-height: 185px;
-  padding: 24px;
-  gap: 4px;
-  color: var(--muted);
-}
-.no-apps svg {
-  margin-bottom: 10px;
-  color: var(--muted);
-  stroke-width: 1.5;
-}
-.no-apps b {
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 600;
-}
-.no-apps p {
-  font-size: 14px;
-}
-.dock button {
+.switcher .dock button {
   padding: 12px 20px;
   gap: 12px;
   min-width: 0;
   text-align: left;
   justify-content: flex-start;
 }
-.dock button:hover {
+.switcher .dock button:hover {
   background: var(--soft);
 }
-.dock button[aria-pressed="true"] {
+.switcher .dock button[aria-pressed="true"] {
   background: var(--tint);
   color: var(--accent);
 }
@@ -330,26 +290,11 @@ header .header-actions .saved-access {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.recents .dock button {
-  width: 100%;
-}
-.recents .dock button:first-child {
-  border-radius: 13px 13px 0 0;
-}
-.recents .dock button:last-child {
-  border-radius: 0 0 13px 13px;
-}
-.recents .dock button + button {
-  border-top: 1px solid var(--line);
-}
 .app-state {
   margin-left: auto;
   white-space: nowrap;
   font-size: 13px;
   font-weight: 450;
-  color: var(--muted);
-}
-.recents button > svg {
   color: var(--muted);
 }
 .switcher {
@@ -456,11 +401,8 @@ header .header-actions .saved-access {
     font-size: 13px;
     gap: 5px;
   }
-  .about span {
+  header:not(.masthead) .about svg {
     display: none;
-  }
-  .recents {
-    padding-top: 28px;
   }
   .switcher .dock-label {
     display: none;
@@ -468,26 +410,12 @@ header .header-actions .saved-access {
   .switcher .dock button {
     padding: 7px 10px;
   }
-  .no-apps {
-    min-height: 150px;
-    font-size: 13px;
-  }
-  .no-apps p {
-    font-size: 13px;
-  }
-  .recents .dock button {
-    gap: 8px;
-    padding: 12px;
-  }
 }
 @media (max-width: 490px) {
   .recent-filters button {
     min-width: 40px;
     font-size: 12px;
     padding: 6px 9px;
-  }
-  .recent-heading h2 {
-    font-size: 16px;
   }
   header .header-actions .saved-access {
     padding-inline: 9px;

@@ -39,6 +39,8 @@ try {
   const outstanding = new Promise((resolve) => (requested = resolve));
   await p.route("**/api/**", async (route) => {
     const d = route.request().postDataJSON();
+    if (d.action === "browse") return route.fulfill({ json: [] });
+    if (d.action === "usage") return route.fulfill({ json: { available: 0 } });
     requests.push(d.action);
     if (d.action === "plan" && !d.selection) {
       return route.fulfill({
@@ -71,6 +73,8 @@ try {
   await focused(query);
   await p.keyboard.press("Tab");
   await focused(button("Find tools"));
+  await p.keyboard.press("Tab");
+  await focused(p.getByLabel("Free tools only"));
   await p.keyboard.press("Tab");
   await focused(optionCard);
   await p.keyboard.press("Enter");
@@ -108,7 +112,7 @@ try {
   await focused(button("Find tools"));
 
   await button("Go back").press("Enter");
-  await button("Run history").press("Enter");
+  await button("Account").press("Enter");
   await button("Start a task").press("Enter");
   await focused(task);
   await button("Search tools").press("Enter");

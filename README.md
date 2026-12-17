@@ -6,11 +6,11 @@ A job that takes five minutes can come with a monthly subscription. Taplet lets 
 
 ## Try it
 
-1. Type or dictate a task, or choose **Search tools** to browse the live catalog. Select **Free tools only** to exclude paid tools from any search.
+1. Type or dictate a task, or choose **Search tools** to browse the live catalog. Categories and recommendations come from Monid. Select a suggestion to search for matching tools. **Free tools only** on the results screen repeats the search with a zero price limit.
 2. Pick a matching tool if there are alternatives. Check the provider and rate. The form comes from its live input schema.
 3. Tap a suggestion to reuse text, a date, a color or a link from your request. Available controls follow the selected tool’s schema. Review the quote. Each operation needs approval. The demo pays from a shared Monid wallet. A metered tool may need a higher authorization than the estimated usage. The receipt shows the reported charge.
 4. Work directly with the result. Edit text, compare media, or filter, rank and export records. For records, **Customize view** lets you choose fields, a category filter and quick picks from the returned data without a new request. Open **Use this … in another tool** to continue with a compatible input.
-5. Minimize or save the app. **Run history** shows charges reported in this session and clears when you refresh. **Recent apps** shows your five most recent apps, with filters for open and saved apps. The same apps appear in the switcher while you work. Use **Open windows** for older live windows. Saved shortcuts survive a refresh in the same tab. Use **Saved apps** to reopen saved versions in this browser. **Run again** lets you change inputs and review a new quote.
+5. Minimize or save the app. **Account** shows this session’s charges and the available shared demo balance. Session totals clear on refresh. The illustrated cards on Home reopen your five most recent apps. Scroll away from a card, swipe the deck or use the arrow keys to rotate it. The same apps appear in the switcher while you work. Use **Open windows** for older live windows. Saved shortcuts survive a refresh in the same tab. Use **Saved apps** to reopen saved versions in this browser. **Run again** lets you change inputs and review a new quote.
 
 For a quick walkthrough, ask for narration from a paragraph. Compare the voices and rates available, generate a short clip, then use the audio in a transcription tool. For a different experience, ask to compare US Census indicator codes about commuting. Available tools, prices and results depend on the live catalog.
 

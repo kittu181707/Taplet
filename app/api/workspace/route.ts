@@ -33,7 +33,8 @@ import {
   PollInterrupted,
 } from "@/server/runs";
 import { compose, readView } from "@/server/views";
-import { funded, Unconfirmed } from "@/server/billing";
+import { browseCatalog } from "@/server/studio";
+import { funded, Unconfirmed, sharedAvailable } from "@/server/billing";
 import { Problem } from "@/server/contracts";
 import { deployed, trustedOrigin } from "@/server/access";
 import { maxWorkspaceRequestBytes } from "@/lib/workspace";
@@ -61,6 +62,8 @@ const selection = z
   .strict()
   .optional();
 const body = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("browse") }).strict(),
+  z.object({ action: z.literal("usage") }).strict(),
   z
     .object({
       action: z.literal("guide"),
@@ -169,6 +172,10 @@ export async function POST(request: NextRequest) {
     return response;
   }
   try {
+    // Read-only previews do not create or overwrite a guest identity.
+    if (data.action === "browse") return reply(await browseCatalog(monid));
+    if (data.action === "usage")
+      return reply({ available: await sharedAvailable() });
     if (data.action === "guide") {
       const parent = data.origin
         ? await runs.parent(session, data.origin.parent, data.origin.row)

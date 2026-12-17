@@ -43,6 +43,7 @@ try {
     if (url.origin !== origin) return route.abort();
     if (!url.pathname.startsWith("/api/")) return route.continue();
     const d = route.request().postDataJSON();
+    if (d.action === "browse") return route.fulfill({ json: [] });
     if (d.action === "list") return route.fulfill({ json: [] });
     assert.equal(d.action, "guide");
     calls.push(d.query);
