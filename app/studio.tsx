@@ -16,6 +16,9 @@ import {
 } from "@openuidev/react-lang";
 import { z } from "zod";
 import {
+  CircleHelp,
+  Timer,
+  Pencil,
   ArrowRight,
   Upload,
   AudioLines,
@@ -162,12 +165,13 @@ function Field({
   const index = bindings.findIndex((b) => b.field === field);
   const binding = bindings[index];
   const issue = binding?.issue;
+  const [showHelp, explain] = useState(false);
   const labelNote =
     binding &&
     field.initial !== undefined &&
     binding.value === field.initial &&
     !binding.files?.length
-      ? "Schema default"
+      ? "Default"
       : field.optional
         ? "Optional"
         : undefined;
@@ -175,7 +179,7 @@ function Field({
   const labelId = baseId + "-label";
   const helpId = descriptionId ?? baseId + "-help";
   const isEntry = controlName(field) === "Entry";
-  const FieldBody = isEntry ? "label" : "div";
+
   return (
     <div
       className="studio-field"
@@ -185,7 +189,7 @@ function Field({
       aria-labelledby={!isEntry && field.help ? labelId : undefined}
       aria-describedby={!isEntry && field.help ? helpId : undefined}
     >
-      <FieldBody className="studio-field-body">
+      <div className="studio-field-body">
         <span className="studio-label-line">
           <strong id={labelId}>
             {inputLabel(field)}
@@ -194,28 +198,32 @@ function Field({
           {labelNote && (
             <small className="studio-field-note">{labelNote}</small>
           )}
+          {field.help && (
+            <button
+              type="button"
+              className="field-hint"
+              aria-label={"About " + inputLabel(field)}
+              aria-expanded={showHelp}
+              aria-controls={helpId}
+              onClick={() => explain(!showHelp)}
+            >
+              <CircleHelp size={15} />
+            </button>
+          )}
         </span>
+        {field.help && (
+          <small hidden={!showHelp} id={helpId} className="field-help">
+            {field.help}
+          </small>
+        )}
         {children}
-      </FieldBody>
+      </div>
       {issue && (
         <small className="field-issue" role="alert">
           {issue}
         </small>
       )}
       {after}
-      {field.help &&
-        (field.help.length > 100 && !field.file ? (
-          <details className="field-info">
-            <summary>About {inputLabel(field)}</summary>
-            <small id={helpId} className="field-help">
-              {field.help}
-            </small>
-          </details>
-        ) : (
-          <small id={helpId} className="field-help">
-            {field.help}
-          </small>
-        ))}
     </div>
   );
 }
@@ -387,18 +395,18 @@ function FileControl({
             <UploadArtwork kind={f.file} icon={Icon} />
             <span>
               <b>
+                <Upload size={16} aria-hidden="true" />
                 {over
                   ? "Drop to attach"
                   : "Choose " + (f.file === "file" ? "a file" : f.file)}
               </b>
               <small>
-                {f.many ? "Drop files" : "Drop a file"} here ·{" "}
+                {f.many ? "Drop files" : "Drop a file"} here
                 {limit === undefined
-                  ? "Provider limits apply"
-                  : `up to ${limit / 1e6} MB${f.many ? " each" : ""}`}
+                  ? ""
+                  : ` · up to ${limit / 1e6} MB${f.many ? " each" : ""}`}
               </small>
             </span>
-            <Upload size={16} />
           </button>
         )}
         {!files?.length && (
@@ -410,8 +418,8 @@ function FileControl({
               set("");
             }}
           >
-            <Link2 size={13} />
-            {link ? "Choose a file instead" : "Use an HTTPS link"}
+            {link ? <Upload size={14} /> : <Link2 size={14} />}
+            {link ? "Upload a file" : "Paste a link"}
           </button>
         )}
       </div>
@@ -565,11 +573,16 @@ function PickList({ field: f, value, set }: Binding) {
 
 function ChoicesControl({ field: f, value, set }: Binding) {
   const options = f.choices ?? ["true", "false"];
+  const [expanded, expand] = useState(false);
+  const compact = options.length > 6 && !expanded;
+  const visible = compact
+    ? options.filter((o, i) => i < 3 || o === value)
+    : options;
   return (
     <Field field={f}>
-      {options.length <= 8 && options.every((o) => o.length <= 22) ? (
+      {options.length <= 16 && options.every((o) => o.length <= 48) ? (
         <div className="studio-pills" role="group" aria-label={caption(f.key)}>
-          {options.map((o) => (
+          {visible.map((o) => (
             <button
               key={o}
               type="button"
@@ -588,6 +601,19 @@ function ChoicesControl({ field: f, value, set }: Binding) {
               )}
             </button>
           ))}
+          {options.length > 6 && (
+            <button
+              className="more-options"
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => expand(!expanded)}
+            >
+              {expanded
+                ? "Show less"
+                : "+" + (options.length - visible.length) + " more"}
+              <ChevronDown size={14} />
+            </button>
+          )}
         </div>
       ) : (
         <select
@@ -626,7 +652,22 @@ function steppedEdge(
     ? Number((index * step).toPrecision(15))
     : bound;
 }
-function QuantityControl({ field: f, value, set }: Binding) {
+// Only collapse metadata that the local media player can actually measure.
+function measuredSource(bindings: Binding[]) {
+  const sources = bindings.filter(({ field }) => field.file);
+  if (bindings.filter(({ field }) => measurementScale(field)).length > 1)
+    return;
+  if (sources.length !== 1 || sources[0].field.many) return;
+  const kind = sources[0].field.file;
+  if (kind === "audio" || kind === "video") return sources[0];
+}
+function QuantityControl({ field: f, value, set, issue }: Binding) {
+  const bindings = useContext(form);
+  const source =
+    measurementScale(f) &&
+    bindings.some((b) => b.field === f) &&
+    measuredSource(bindings);
+  const [editing, edit] = useState(false);
   const scale = measurementScale(f) ?? 1;
   const step = f.step ? f.step / scale : f.kind === "integer" ? 1 : undefined;
   const min = steppedEdge(
@@ -639,6 +680,24 @@ function QuantityControl({ field: f, value, set }: Binding) {
       true,
     );
   const rangeHint = useId();
+  if (source && !editing && !issue && !source.value) {
+    return (
+      <div
+        className="measured-value"
+        data-field-index={bindings.findIndex((b) => b.field === f)}
+      >
+        <Timer size={16} aria-hidden="true" />
+        <span>Duration</span>
+        <button
+          type="button"
+          aria-label="Edit duration in seconds"
+          onClick={() => edit(true)}
+        >
+          {value ? Number(value) + " s" : "Auto"} <Pencil size={13} />
+        </button>
+      </div>
+    );
+  }
   const stops = numericStops(f);
   const range = min !== undefined && max !== undefined && min < max;
   const attrs = {
@@ -751,6 +810,15 @@ function QuantityControl({ field: f, value, set }: Binding) {
           </button>
         )}
       </div>
+      {source && !source.value && (
+        <button
+          className="change-input"
+          type="button"
+          onClick={() => edit(false)}
+        >
+          Done
+        </button>
+      )}
       {(f.above !== undefined || f.below !== undefined) && (
         <small>
           {[
@@ -823,7 +891,9 @@ function EntryControl({ field: f, value, set, suggestions }: Binding) {
         ? "JSON list […]"
         : f.kind === "object"
           ? "JSON object {…}"
-          : f.help?.split(/[.(]/)[0]?.slice(0, 72) || caption(f.key),
+          : f.format === "uri"
+            ? "https://"
+            : caption(f.key),
     minLength: f.minLength,
     maxLength: f.maxLength,
   };
@@ -1277,9 +1347,16 @@ const Controls = defineComponent({
       render(indexes.map((i) => props.children[i]));
     // Respect the selected OpenUI layout without letting optional tweaks crowd out needed inputs.
     const need = (i: number) => !bindings[i].field.optional;
-    const primary = [...hero.filter(need), ...hero.filter((i) => !need(i))];
-    const required = side.filter(need);
-    const optional = side.filter((i) => !need(i));
+    const source = measuredSource(bindings);
+    const automatic = (i: number) =>
+      !!source && !!measurementScale(bindings[i].field);
+    const primary = [
+      ...hero.filter(need),
+      ...hero.filter((i) => !need(i)),
+    ].filter((i) => !automatic(i));
+    primary.push(...[...hero, ...side].filter(automatic));
+    const required = side.filter((i) => need(i) && !automatic(i));
+    const optional = side.filter((i) => !need(i) && !automatic(i));
     const featured = optional.filter(
       (i, k) => k < 2 || bindings[i].field.reuse,
     );
@@ -1308,26 +1385,21 @@ const Controls = defineComponent({
     ).length;
     const split = layout === "canvas" && required.length + featured.length > 0;
     return (
-      <div className="studio-controls" data-layout={layout} data-split={split}>
+      <div
+        className="studio-controls"
+        data-layout={layout}
+        data-split={split}
+        data-solo={
+          !!source && bindings.every((b, i) => b === source || automatic(i))
+        }
+      >
         {props.children.length > bindings.length &&
           render(props.children[bindings.length])}
         <div className="studio-main">
-          <div className="studio-lead">
-            {split && <h4 className="studio-rail-heading">Main inputs</h4>}
-            {controlsFor(primary)}
-          </div>
+          <div className="studio-lead">{controlsFor(primary)}</div>
           {required.length + featured.length > 0 && (
             <div className="studio-rail">
-              {split && (
-                <h4 className="studio-rail-heading">
-                  <SlidersHorizontal size={14} aria-hidden="true" /> Run
-                  settings
-                </h4>
-              )}
               {controlsFor(required)}
-              {split && featured.length > 0 && (
-                <p className="studio-tuning-label">Optional settings</p>
-              )}
               {controlsFor(featured)}
             </div>
           )}
@@ -1687,24 +1759,21 @@ export function StudioForm({
       : "controls");
   return (
     <div className="studio studio-inputs" data-surface={inputTone}>
-      <div className="studio-flow-heading">
-        <div>
-          <p className="studio-kicker">
-            <span>01</span> Configure
-          </p>
-          <h3>
-            {inputTone === "controls"
-              ? "Choose settings"
-              : inputTone === "text"
-                ? "Compose"
-                : "Add " +
-                  (inputTone === "file" ? "your file" : "your " + inputTone)}
-          </h3>
-        </div>
-        {required.length > 0 && (
+      {required.length > 2 && (
+        <div className="studio-flow-heading">
+          <div>
+            <h3>
+              {inputTone === "controls"
+                ? "Choose settings"
+                : inputTone === "text"
+                  ? "Compose"
+                  : "Add " +
+                    (inputTone === "file" ? "your file" : "your " + inputTone)}
+            </h3>
+          </div>
           <div className="studio-readiness">
             <small>
-              {filled} of {required.length} required filled
+              {filled} of {required.length} ready
             </small>
             <progress
               aria-label="Required inputs filled"
@@ -1712,9 +1781,9 @@ export function StudioForm({
               max={required.length}
             />
           </div>
-        )}
-      </div>
-      <div className="studio-scroll">
+        </div>
+      )}
+      <div className="studio-content">
         <fieldset ref={formRef} disabled={uploading}>
           <form.Provider value={bindings}>
             <Renderer
@@ -1744,7 +1813,7 @@ export function StudioForm({
       <div className="studio-review">
         <div>
           {studio.rate && <strong>{studio.rate}</strong>}
-          <small>Nothing runs until you approve.</small>
+          <small>Approval required</small>
         </div>
         <button
           type="button"

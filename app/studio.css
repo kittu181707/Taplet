@@ -1462,18 +1462,6 @@
   gap: 7px;
   min-width: 0;
 }
-.studio-rail-heading {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 650;
-}
-
 .studio .reuse,
 .studio .picked-order {
   display: flex;
@@ -1630,14 +1618,6 @@
   color: var(--muted);
   font-size: 10px;
 }
-.studio .studio-tuning-label {
-  margin: 0;
-  padding-top: 9px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 640;
-}
 .studio-controls .extras {
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -1787,8 +1767,7 @@
   font-size: 13px;
   margin-right: auto;
 }
-.request-actions button,
-.studio .field-info summary {
+.request-actions button {
   font-size: 12px;
   font-weight: 600;
   padding: 4px 2px;
@@ -1823,17 +1802,6 @@
 .request-options button[aria-pressed="true"] small {
   color: #e2ded3;
 }
-.studio .field-info summary {
-  color: var(--muted);
-  justify-content: flex-start;
-}
-.studio .field-info summary::before {
-  content: "+";
-}
-.studio .field-info[open] summary::before {
-  content: "−";
-}
-
 .passage-picker {
   display: grid;
   gap: 12px;
@@ -2216,4 +2184,151 @@
 .studio [data-control="Pair"],
 .studio [data-control="Dictionary"] {
   grid-column: 1/-1;
+}
+
+.studio .studio-label-line {
+  justify-content: start;
+  align-items: center;
+  gap: 5px;
+}
+.studio .field-hint {
+  display: inline-flex;
+  padding: 4px;
+  margin-block: -4px;
+  color: var(--muted);
+  border-radius: 50%;
+}
+.studio .field-hint:is(:hover, [aria-expanded="true"]) {
+  color: var(--ink);
+  background: var(--soft);
+}
+.studio .field-help[hidden] {
+  display: none;
+}
+.studio .studio-field .field-help {
+  overflow-wrap: anywhere;
+}
+.studio .measured-value {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.studio .measured-value button {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: white;
+  padding: 7px 13px;
+}
+.studio .measured-value button:hover {
+  border-color: var(--muted);
+}
+.studio-controls[data-solo="true"] {
+  .studio-lead {
+    gap: 12px;
+  }
+  .studio-label-line {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+    z-index: 1;
+  }
+  .studio-field[data-control="Attachment"]
+    .studio-label-line
+    :is(strong, small) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .studio-field:not([data-control="Attachment"]) .studio-label-line {
+    position: static;
+  }
+  .studio-field-body {
+    position: relative;
+  }
+  .studio-field:has(.file-preview, input[type="url"]) .studio-label-line {
+    position: static;
+    justify-content: start;
+    :is(strong, small) {
+      position: static;
+      clip-path: none;
+      width: auto;
+      height: auto;
+    }
+  }
+  .studio-label-line:has([aria-expanded="true"]) {
+    position: static;
+    justify-content: end;
+  }
+  .field-hint {
+    padding: 7px;
+    margin: 0;
+  }
+  .file-box {
+    padding: clamp(12px, 2vw, 22px);
+    border-radius: 22px;
+    gap: 10px;
+  }
+  .studio-lead .file-drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: clamp(124px, 25dvh, 254px);
+    text-align: center;
+    gap: 18px;
+    padding: 20px 8px 6px;
+  }
+  .file-drop > svg {
+    display: none;
+  }
+  .file-drop b {
+    background: var(--ink);
+    color: white;
+    padding: 10px 18px;
+    border-radius: 12px;
+    font-size: 15px;
+    transition: transform 0.18s var(--ease);
+  }
+  .file-drop:is(:hover, :focus-visible) b {
+    transform: translateY(-2px);
+  }
+  .file-drop:active b {
+    transform: scale(0.97);
+  }
+  .file-drop small {
+    font-size: 13px;
+  }
+  .studio-lead .file-box .change-input {
+    background: white;
+    justify-self: center;
+    width: auto;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+  }
+}
+
+.studio .file-drop b {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.studio .studio-pills button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.studio .studio-pills .more-options {
+  color: var(--muted);
+  border-style: dashed;
+}
+.studio .studio-pills .more-options[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }

@@ -150,24 +150,37 @@ try {
   const drop = p.locator(".file-drop small");
   await drop.waitFor();
   await p.waitForTimeout(400);
+  const review = p.locator(".studio-review .primary");
+  await review.scrollIntoViewIfNeeded();
   assert.ok(
-    await p.locator(".studio-review .primary").evaluate((button) => {
-      const rect = button.getBoundingClientRect();
-      const pane = document.querySelector(".session[data-front]");
-      return (
-        pane.scrollHeight <= pane.clientHeight &&
-        document.documentElement.scrollHeight <= innerHeight &&
-        button.contains(
-          document.elementFromPoint(
-            rect.x + rect.width / 2,
-            rect.y + rect.height / 2,
-          ),
+    await review.evaluate((button) => {
+      const bounds = button.getBoundingClientRect();
+      for (
+        let n = button.closest(".studio-inputs");
+        n && n !== document.body;
+        n = n.parentElement
+      ) {
+        if (
+          n.scrollHeight > n.clientHeight + 1 &&
+          ["auto", "scroll", "hidden"].includes(getComputedStyle(n).overflowY)
         )
+          return false;
+      }
+      return button.contains(
+        document.elementFromPoint(
+          bounds.x + bounds.width / 2,
+          bounds.y + bounds.height / 2,
+        ),
       );
     }),
-    "Keep the review button visible above the scrolling fields",
+    "Tool setup must use ordinary page flow with a reachable review action",
   );
-  assert.match(await drop.innerText(), /Provider limits apply/);
+  assert.equal(await p.locator(".studio-scroll").count(), 0);
+  assert.equal(await p.locator(".field-help").first().isVisible(), false);
+  await p.locator(".field-hint").first().click();
+  assert.equal(await p.locator(".field-help").first().isVisible(), true);
+  await p.locator(".field-hint").first().click();
+  assert.match(await drop.innerText(), /Drop a file here/);
   assert.doesNotMatch(await drop.innerText(), /40 MB/);
   assert.equal(
     await p

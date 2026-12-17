@@ -312,7 +312,7 @@ try {
   assert.equal(await current.locator("textarea").count(), 1);
   assert.equal(await current.locator("[data-control=Attachment]").count(), 0);
   await current.locator(".extras summary").click();
-  await current.getByText("Schema default").waitFor();
+  await current.getByText("Default", { exact: true }).waitFor();
   await current.getByRole("button", { name: "16:9", exact: true }).waitFor();
   assert.equal(
     await current

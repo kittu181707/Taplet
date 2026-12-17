@@ -1078,10 +1078,10 @@ html[data-plane]
   }
 }
 
-/* Keep the desktop fixed while longer generated controls scroll in their window. */
+/* Quotes and match lists fit the desktop. Tool setup flows with the page. */
 .session[data-front]:has(
     .home .quote,
-    .home > div:not([hidden]) > [data-tool-view]
+    .home > div:not([hidden]) > [data-tool-view="choices"]
   ) {
   overflow: clip;
   height: 100dvh;
@@ -1105,7 +1105,7 @@ html[data-plane]
   > main.home {
     padding-bottom: clamp(8px, 2dvh, 20px);
   }
-  .panel:is(.quote, [data-tool-view]) {
+  .panel:is(.quote, [data-tool-view="choices"]) {
     margin-block: auto;
     overflow: auto;
     overscroll-behavior: contain;
@@ -1132,19 +1132,14 @@ html[data-plane]
   overflow: hidden;
 }
 @media (min-height: 550px) {
-  .guided[data-tool-view="choices"],
-  .guided[data-tool-view].instrument,
-  .guided.instrument .studio-inputs {
+  .guided[data-tool-view="choices"] {
     display: flex;
     flex-direction: column;
   }
-  .guided[data-tool-view="choices"] > *,
-  .guided.instrument > *,
-  .guided.instrument .studio-inputs > * {
+  .guided[data-tool-view="choices"] > * {
     flex-shrink: 0;
   }
-  .guided[data-tool-view="choices"] .choices,
-  .guided.instrument .studio-inputs .studio-scroll {
+  .guided[data-tool-view="choices"] .choices {
     min-height: 96px;
     flex-shrink: 1;
     overflow: auto;
@@ -1152,16 +1147,6 @@ html[data-plane]
     padding: 4px;
     margin-inline: -4px;
     scroll-padding-block: 8px;
-  }
-  .guided.instrument .studio-inputs {
-    min-height: 0;
-    flex-shrink: 1;
-    margin-top: 10px;
-    gap: 10px;
-  }
-  .guided.instrument .tool-header {
-    margin: 0;
-    padding: 10px 0;
   }
 }
 @media (max-height: 780px), (max-width: 640px) {
@@ -1249,9 +1234,6 @@ html[data-plane]
   }
 }
 @media (max-height: 670px) {
-  .guided.instrument .studio-review strong {
-    display: none;
-  }
   .guided.instrument .studio-review {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -1319,4 +1301,148 @@ html[data-plane]
 .composer textarea {
   field-sizing: content;
   height: auto;
+}
+
+/* Setup is a page. Only the document can scroll if a tool needs more room. */
+.session[data-front]:has(
+    .home > div:not([hidden]) > .instrument[data-tool-view="setup"]
+  ) {
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+  padding-bottom: var(--dock-room);
+  > header {
+    min-height: clamp(52px, 8dvh, 78px);
+  }
+  > footer {
+    display: none;
+  }
+  > .home {
+    padding-block: clamp(12px, 3dvh, 36px);
+  }
+  .guided.instrument {
+    max-width: 960px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+    max-height: none;
+    overflow: visible;
+  }
+  .guided.instrument:has(
+      .studio-controls[data-layout="focus"],
+      .studio-controls[data-solo="true"]
+    ) {
+    max-width: 740px;
+  }
+  .tool-header {
+    padding: 0;
+    border: 0;
+    gap: 12px;
+    flex-wrap: wrap;
+    text-align: left;
+  }
+  .tool-header > div:not(.tool-actions, .app-mark) {
+    flex: 1 1 175px;
+  }
+  .tool-header p {
+    color: var(--muted);
+    margin: 2px 0 0;
+    font-size: 13px;
+  }
+  .tool-header h2 {
+    font-size: clamp(22px, 2.4vw, 30px);
+  }
+  .tool-header .tool-actions {
+    display: flex;
+    flex: none;
+    gap: 6px;
+  }
+  .tool-header :is(.subtle, .change-input) {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    min-height: 38px;
+    padding: 6px 11px;
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .tool-header :is(.subtle, .change-input):hover {
+    background: var(--soft);
+  }
+  .studio-inputs {
+    gap: 16px;
+    margin-top: clamp(16px, 3.5dvh, 32px);
+  }
+  .studio-content {
+    min-width: 0;
+  }
+  .studio-review {
+    padding: 14px 0 0;
+    background: none;
+    border: none;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .studio-review strong {
+    font-size: 16px;
+  }
+  .studio-review .primary {
+    width: auto;
+    min-height: 46px;
+  }
+  .studio-controls[data-split="true"] :is(.studio-lead, .studio-rail) {
+    border: 0;
+    padding: 0;
+    background: none;
+  }
+  .studio-controls .studio-rail {
+    gap: 18px;
+  }
+  .studio-controls .studio-lead .writing,
+  .studio-controls .studio-quantity,
+  .studio-controls
+    .studio-field
+    :is(input:not([type="range"]), textarea, select) {
+    background: white;
+  }
+  .studio-controls .studio-quantity input[type="number"] {
+    background: none;
+  }
+  .studio .studio-pills button:not([aria-pressed="true"]) {
+    background: white;
+  }
+  .studio .file-box {
+    box-shadow: none;
+  }
+  @media (max-width: 630px) {
+    .tool-header {
+      gap: 8px;
+    }
+    .tool-header > div:not(.tool-actions, .app-mark) {
+      flex-basis: calc(100% - 64px);
+    }
+    .tool-header .change-input {
+      margin: 4px auto 0 0;
+    }
+    .tool-header :is(.change-input, .subtle) {
+      font-size: 12px;
+      padding: 6px 9px;
+    }
+    .studio-review strong {
+      font-size: 13px;
+    }
+    .studio-review .primary {
+      font-size: 13px;
+      padding-inline: 12px;
+    }
+    .studio-review small {
+      font-size: 11px;
+    }
+  }
 }

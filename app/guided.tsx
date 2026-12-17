@@ -174,6 +174,30 @@ export function GuidedSearch({
       </span>
     </div>
   );
+  const actions = (
+    <div className="tool-actions">
+      {active?.studio && (
+        <button
+          type="button"
+          className="subtle"
+          aria-label="Minimize window"
+          title="Minimize window"
+          onClick={minimize}
+        >
+          <Minus size={15} />
+        </button>
+      )}
+      <button
+        className="subtle"
+        onClick={() => {
+          cancelSearch();
+          flow.stop();
+        }}
+      >
+        <ArrowLeft size={14} /> Go back
+      </button>
+    </div>
+  );
   const icon = active?.studio
     ? resolveIcon(active.name, active.studio.icon)
     : undefined;
@@ -195,37 +219,6 @@ export function GuidedSearch({
         icon ? ({ "--app-color": icon.base } as React.CSSProperties) : undefined
       }
     >
-      <div className="between">
-        <span className="eyebrow">
-          {active?.studio
-            ? "OpenUI · " + active.studio.provider
-            : flow.budget === "free"
-              ? "Monid · Free tools only"
-              : "Monid · Live catalog"}
-        </span>
-        <div className="tool-actions">
-          {active?.studio && (
-            <button
-              type="button"
-              className="subtle"
-              aria-label="Minimize window"
-              title="Minimize window"
-              onClick={minimize}
-            >
-              <Minus size={15} />
-            </button>
-          )}
-          <button
-            className="subtle"
-            onClick={() => {
-              cancelSearch();
-              flow.stop();
-            }}
-          >
-            <ArrowLeft size={14} /> Go back
-          </button>
-        </div>
-      </div>
       {active?.studio && icon ? (
         <div className="tool-header">
           <AppMark design={icon} title={active.name} />
@@ -233,7 +226,7 @@ export function GuidedSearch({
             <h2 ref={heading} tabIndex={-1}>
               {active.name}
             </h2>
-            <p>{active.studio.rate}</p>
+            <p>{active.studio.provider}</p>
           </div>
           <button
             type="button"
@@ -250,20 +243,31 @@ export function GuidedSearch({
             <ChevronsUpDown size={14} />
             Change tool
           </button>
+          {actions}
         </div>
       ) : (
-        <div className="catalog-heading">
-          <h2 ref={heading} tabIndex={-1}>
-            {guide?.options.length ? "Choose a tool" : "Find a tool"}
-          </h2>
-          <p>
-            {guide?.options.length
-              ? guide.options.length === 1
-                ? "One match found. Select it to continue."
-                : "Compare rates and select a tool to continue."
-              : "Search by task, format, or provider."}
-          </p>
-        </div>
+        <>
+          <div className="between">
+            <span className="eyebrow">
+              {flow.budget === "free"
+                ? "Monid · Free tools only"
+                : "Monid · Live catalog"}
+            </span>
+            {actions}
+          </div>
+          <div className="catalog-heading">
+            <h2 ref={heading} tabIndex={-1}>
+              {guide?.options.length ? "Choose a tool" : "Find a tool"}
+            </h2>
+            <p>
+              {guide?.options.length
+                ? guide.options.length === 1
+                  ? "One match found. Select it to continue."
+                  : "Compare rates and select a tool to continue."
+                : "Search by task, format, or provider."}
+            </p>
+          </div>
+        </>
       )}
       {!active?.studio && (
         <>
