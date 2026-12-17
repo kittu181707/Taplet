@@ -86,15 +86,11 @@ export function PlaneCursor() {
       <svg
         width="24"
         height="24"
-        viewBox="0 0 12 12"
+        viewBox="0 0 24 24"
         fill="currentColor"
         shapeRendering="crispEdges"
       >
-        <path d="M0 0H2V1H4V2H6V3H8V4H10V5H12V6H10V7H8V6H7V5H6V4H5V3H4V4H3V5H4V6H5V7H6V8H7V10H6V12H5V10H4V8H3V6H2V4H1V2H0Z" />
-        <path
-          className="pixel-wake"
-          d="M9 8h1v1H9zM8 10h1v1H8zM11 10h1v1h-1z"
-        />
+        <path d="M0 0H4V1H7V2H10V4H15V6H20V8H24V10H20V11H17V12H15V11H13V9H10V7H8V6H6V8H8V11H10V14H12V16H13V19H12V22H11V24H9V21H8V18H6V13H4V9H2V5H1V3H0Z" />
       </svg>
     </div>
   );

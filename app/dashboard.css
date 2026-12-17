@@ -966,19 +966,6 @@ body:has([data-front] .launchpad) {
   transform: rotate(var(--bank, 0deg));
   transition: transform 0.14s steps(3);
 }
-.pixel-wake {
-  animation: pixel-flight 0.8s steps(3) infinite;
-}
-@keyframes pixel-flight {
-  from {
-    transform: translate(-1px, -1px);
-    opacity: 1;
-  }
-  to {
-    transform: translate(1px, 1px);
-    opacity: 0;
-  }
-}
 html[data-plane],
 html[data-plane] dialog::backdrop,
 html[data-plane]
