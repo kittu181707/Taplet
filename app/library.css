@@ -472,3 +472,223 @@
     align-items: baseline;
   }
 }
+
+/* A quiet shelf for saved work, separate from the launcher's task composer. */
+.session dialog.library[data-panel] {
+  --library-edge: #e8e1d8;
+  --library-paper: #fff;
+  border-color: var(--library-edge);
+  background: #fcfaf6;
+  padding: clamp(18px, 4vw, 28px);
+}
+.library .library-heading {
+  align-items: flex-start;
+  gap: 14px;
+}
+.library-kicker {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.library .library-privacy {
+  color: var(--muted);
+  margin: 8px 0 16px;
+}
+.library .app-list {
+  margin-top: 0;
+  gap: 12px;
+}
+.library .app-list article {
+  background: var(--library-paper);
+  border-color: var(--library-edge);
+  box-shadow: 0 1px 1px #38251a09;
+  border-radius: 16px;
+  padding: 14px;
+}
+.library .resume-card-heading {
+  align-items: center;
+  gap: 10px;
+}
+.library .resume-version {
+  border-color: var(--library-edge);
+}
+.library .resume-version[data-latest] {
+  border: 0;
+  margin-top: 14px;
+  padding-top: 0;
+}
+.resume-version-caption {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.library .resume-version-caption b {
+  background: var(--soft);
+  white-space: nowrap;
+}
+.library .resume-version[data-latest] .resume-version-caption b {
+  background: var(--tint);
+  color: var(--accent);
+}
+.library .resume-open,
+.library .resume-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  min-height: 42px;
+  border: 1px solid var(--library-edge);
+  border-radius: 12px;
+  background: var(--library-paper);
+  color: var(--ink);
+  font: 700 13px/1.3 var(--head);
+}
+.library .resume-open {
+  flex: none;
+  margin-left: auto;
+}
+.library .resume-version[data-latest] .resume-open {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-action);
+}
+.library .resume-open:hover,
+.library .resume-secondary:hover {
+  border-color: var(--accent);
+}
+.library .resume-version[data-latest] .resume-open:hover {
+  filter: brightness(0.94);
+}
+.library
+  :is(
+    .resume-open,
+    .resume-secondary,
+    .resume-details summary,
+    .resume-history summary
+  ):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.resume-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.resume-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--library-edge);
+  border-radius: 9px;
+  background: #fcfaf6;
+  color: var(--ink);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.resume-steps li span {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.library .resume-details,
+.library .resume-history {
+  margin-top: 10px;
+}
+.library .resume-history {
+  padding-top: 9px;
+  border-top: 1px solid var(--library-edge);
+}
+.library :is(.resume-details, .resume-history) summary {
+  min-height: 34px;
+  gap: 7px;
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.library .resume-details .receipt-inputs:not(:empty) {
+  border: 1px solid var(--library-edge);
+  background: #fcfaf6;
+}
+.library .resume-empty {
+  background: var(--library-paper);
+  border-color: var(--library-edge);
+  border-radius: 16px;
+  padding: 28px 16px 22px;
+}
+.resume-empty-mark,
+.library-rerun-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 12px;
+  flex: none;
+}
+.resume-empty-mark {
+  margin-bottom: 12px;
+}
+.library .resume-empty p {
+  max-width: 24ch;
+  margin: 7px auto 14px;
+  color: var(--muted);
+}
+.library-rerun-start,
+.library-keep,
+.library .library-file-note {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border: 1px solid var(--library-edge);
+  border-radius: 13px;
+  background: var(--library-paper);
+  padding: 11px 12px;
+}
+.library-rerun-start {
+  margin-top: 16px;
+}
+.library-rerun-start small,
+.library-rerun-start strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.library-rerun-start small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.library-rerun-start strong {
+  line-height: 1.3;
+}
+.library .library-rerun-intro {
+  margin: 10px 0 12px;
+}
+.library-keep {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.library .library-keep p {
+  margin: 0;
+  color: var(--muted);
+  flex: 1 1 180px;
+}
+.library .library-file-note {
+  align-items: flex-start;
+}
+.library-file-note svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent);
+}

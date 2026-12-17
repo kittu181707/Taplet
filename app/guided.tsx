@@ -191,18 +191,27 @@ export function GuidedSearch({
           </button>
         </div>
       ) : (
-        <>
+        <div className="catalog-heading">
           <h2 ref={heading} tabIndex={-1}>
             {guide?.options.length ? "Choose a tool" : "Find a tool"}
           </h2>
-        </>
+          <p>
+            {guide?.options.length
+              ? "Check what each tool does and what it costs before choosing."
+              : "Search by task, format, or provider."}
+          </p>
+        </div>
       )}
       {!active?.studio && (
         <>
           {!task.direct && query !== (task.task ?? flow.goal) && (
-            <blockquote>{task.task ?? flow.goal}</blockquote>
+            <div className="catalog-intent">
+              <span>Original request</span>
+              <p>{task.task ?? flow.goal}</p>
+            </div>
           )}
           <form
+            className="catalog-search"
             onSubmit={(e) => {
               e.preventDefault();
               void search();
@@ -233,7 +242,7 @@ export function GuidedSearch({
             </button>
           </form>
           {pending && (
-            <div className="between">
+            <div className="between catalog-status">
               <small role="status">Searching the Monid catalog.</small>
               <button
                 type="button"
@@ -247,26 +256,25 @@ export function GuidedSearch({
               </button>
             </div>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p className="catalog-status" role="alert">
+              {error}
+            </p>
+          )}
           {guide?.unverified && (
-            <p role="status">
+            <p className="catalog-status" role="status">
               {guide.options.length
                 ? "Catalog suggestions only. We couldn't check which tool fits this task."
                 : "We couldn't check which tool fits this task. Try another search."}
             </p>
           )}
           {guide && !guide.unverified && !guide.options.length && (
-            <p role="status">
+            <p className="catalog-status" role="status">
               No compatible {flow.budget === "free" ? "free " : ""}tools found.
               Try naming the input and result, like PDF to text.
             </p>
           )}
-          <div
-            className="choices"
-            data-many={
-              (!active && guide && guide.options.length > 1) || undefined
-            }
-          >
+          <div className="choices">
             {guide?.options
               .filter((o) => !active || o.key === key)
               .map((o, i) => {
@@ -324,7 +332,13 @@ export function GuidedSearch({
                       <small>{active ? "Change tool" : o.summary}</small>
                     </span>
                     <span className="match-rate">{rate}</span>
-                    {active ? <Check size={17} /> : <ArrowUpRight size={17} />}
+                    <span className="match-next" aria-hidden="true">
+                      {active ? (
+                        <Check size={17} />
+                      ) : (
+                        <ArrowUpRight size={17} />
+                      )}
+                    </span>
                   </button>
                 );
               })}

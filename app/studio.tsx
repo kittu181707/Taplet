@@ -146,7 +146,17 @@ function Field({
 }) {
   const bindings = useContext(form);
   const index = bindings.findIndex((b) => b.field === field);
-  const issue = bindings[index]?.issue;
+  const binding = bindings[index];
+  const issue = binding?.issue;
+  const labelNote =
+    binding &&
+    field.initial !== undefined &&
+    binding.value === field.initial &&
+    !binding.files?.length
+      ? "Schema default"
+      : field.optional
+        ? "Optional"
+        : undefined;
   const baseId = useId();
   const labelId = baseId + "-label";
   const helpId = descriptionId ?? baseId + "-help";
@@ -162,10 +172,15 @@ function Field({
       aria-describedby={!isEntry && field.help ? helpId : undefined}
     >
       <FieldBody className="studio-field-body">
-        <strong id={labelId}>
-          {inputLabel(field)}
-          {!field.optional && <span aria-label="required"> *</span>}
-        </strong>
+        <span className="studio-label-line">
+          <strong id={labelId}>
+            {inputLabel(field)}
+            {!field.optional && <span aria-label="required"> *</span>}
+          </strong>
+          {labelNote && (
+            <small className="studio-field-note">{labelNote}</small>
+          )}
+        </span>
         {children}
       </FieldBody>
       {issue && (
@@ -910,29 +925,38 @@ const Controls = defineComponent({
     );
     const controlsFor = (indexes: number[]) =>
       render(indexes.map((i) => props.children[i]));
-    // Preserve the planner order within each group, but ask for required settings first.
-    const rail = [
-      ...side.filter((i) => !bindings[i].field.optional),
-      ...side.filter((i) => bindings[i].field.optional),
-    ];
-    const split = layout === "canvas" && !!side.length;
+    // Respect the selected OpenUI layout without letting optional tweaks crowd out needed inputs.
+    const need = (i: number) => !bindings[i].field.optional;
+    const primary = [...hero.filter(need), ...hero.filter((i) => !need(i))];
+    const required = side.filter(need);
+    const optional = side.filter((i) => !need(i));
+    const featured = optional.slice(0, 2);
+    const more = [...optional.slice(2), ...extra];
+    const split = layout === "canvas" && required.length + featured.length > 0;
     return (
       <div className="studio-controls" data-layout={layout} data-split={split}>
         <div className="studio-main">
-          <div className="studio-lead">{controlsFor(hero)}</div>
-          {side.length > 0 && (
+          <div className="studio-lead">
+            {split && <h4 className="studio-rail-heading">Main inputs</h4>}
+            {controlsFor(primary)}
+          </div>
+          {required.length + featured.length > 0 && (
             <div className="studio-rail">
               {split && (
-                <p className="studio-rail-heading">
+                <h4 className="studio-rail-heading">
                   <SlidersHorizontal size={14} aria-hidden="true" /> Run
                   settings
-                </p>
+                </h4>
               )}
-              {controlsFor(rail)}
+              {controlsFor(required)}
+              {split && featured.length > 0 && (
+                <p className="studio-tuning-label">Optional settings</p>
+              )}
+              {controlsFor(featured)}
             </div>
           )}
         </div>
-        {!!extra.length && (
+        {!!more.length && (
           <details
             className="extras"
             onToggle={(e) => {
@@ -944,10 +968,11 @@ const Controls = defineComponent({
           >
             <summary>
               <SlidersHorizontal size={14} />
-              More options · {extra.length}
+              Advanced settings{" "}
+              <span className="studio-extra-count">{more.length}</span>
               <ChevronDown size={14} />
             </summary>
-            <div className="optional-fields">{controlsFor(extra)}</div>
+            <div className="optional-fields">{controlsFor(more)}</div>
           </details>
         )}
       </div>
@@ -1251,6 +1276,9 @@ export function StudioForm({
     }
   }
   const required = fields.filter((field) => !field.optional);
+  const filled = bindings.filter(
+    (b) => !b.field.optional && (b.value.trim() || b.files?.length),
+  ).length;
   const inputTone =
     required.find((field) => field.file)?.file ??
     fields.find((field) => field.file)?.file ??
@@ -1259,6 +1287,26 @@ export function StudioForm({
       : "controls");
   return (
     <div className="studio studio-inputs" data-surface={inputTone}>
+      <div className="studio-flow-heading">
+        <div>
+          <p className="studio-kicker">
+            <span>01</span> Configure
+          </p>
+          <h3>Set up your run</h3>
+        </div>
+        {required.length > 0 && (
+          <div className="studio-readiness">
+            <small>
+              {filled} of {required.length} required filled
+            </small>
+            <progress
+              aria-label="Required inputs filled"
+              value={filled}
+              max={required.length}
+            />
+          </div>
+        )}
+      </div>
       <fieldset ref={formRef} disabled={uploading}>
         <form.Provider value={bindings}>
           <Renderer
@@ -1284,23 +1332,32 @@ export function StudioForm({
           </small>
         ))}
       {error && invalidField === undefined && <p role="alert">{error}</p>}
-      <button
-        type="button"
-        className="primary"
-        disabled={uploading}
-        onClick={review}
-      >
-        {uploading ? (
-          <>
-            <LoaderCircle size={16} />
-            {totalBytes > 0 ? "Uploading…" : "Preparing…"}
-          </>
-        ) : (
-          <>
-            Review fresh quote <ArrowRight size={16} />
-          </>
-        )}
-      </button>
+      <div className="studio-review">
+        <div>
+          <strong>Next, review the price</strong>
+          <small>
+            {studio.rate ? "Listed rate: " + studio.rate + ". " : ""}Nothing
+            runs until you approve.
+          </small>
+        </div>
+        <button
+          type="button"
+          className="primary"
+          disabled={uploading}
+          onClick={review}
+        >
+          {uploading ? (
+            <>
+              <LoaderCircle size={16} />
+              {totalBytes > 0 ? "Uploading…" : "Preparing…"}
+            </>
+          ) : (
+            <>
+              Review fresh quote <ArrowRight size={16} />
+            </>
+          )}
+        </button>
+      </div>
     </div>
   );
 }
@@ -1537,11 +1594,35 @@ const Results = defineComponent({
     const render = useRenderNode(),
       assets = useContext(output);
     const [active, pick] = useState(0);
+    const indexPrefix = useId();
+    const targets = useRef<(HTMLDivElement | null)[]>([]);
     const gallery =
       assets.length > 1 && assets.every((a) => a.kind === "image");
     const current = Math.min(active, assets.length - 1);
     return (
       <div className="outputs">
+        {!gallery && assets.length > 1 && (
+          <nav className="studio-output-index" aria-label="Jump to an output">
+            {assets.map((asset, i) => {
+              const { icon: Icon, item } = outputStyles[asset.kind];
+              return (
+                <button
+                  type="button"
+                  key={i}
+                  aria-controls={indexPrefix + i}
+                  onClick={() => {
+                    const target = targets.current[i];
+                    target?.focus({ preventScroll: true });
+                    target?.scrollIntoView({ block: "start" });
+                  }}
+                >
+                  <Icon size={14} aria-hidden="true" />
+                  {i + 1}. {item}
+                </button>
+              );
+            })}
+          </nav>
+        )}
         {gallery && (
           <div
             className="gallery-strip"
@@ -1588,6 +1669,27 @@ const Results = defineComponent({
         )}
         {gallery ? (
           <div key={current}>{render(props.children[current])}</div>
+        ) : assets.length > 1 ? (
+          <div className="studio-output-board">
+            {assets.map((asset, i) => (
+              <div
+                key={i}
+                id={indexPrefix + i}
+                ref={(node) => {
+                  targets.current[i] = node;
+                }}
+                className="studio-output-slot"
+                data-kind={asset.kind}
+                tabIndex={-1}
+                role="group"
+                aria-label={
+                  "Output " + (i + 1) + ", " + outputStyles[asset.kind].item
+                }
+              >
+                {render(props.children[i])}
+              </div>
+            ))}
+          </div>
         ) : (
           render(props.children)
         )}
@@ -1652,6 +1754,17 @@ export function StudioResults({
       : "mixed";
   return (
     <div className="studio studio-results" data-surface={resultTone}>
+      <div className="studio-flow-heading">
+        <div>
+          <p className="studio-kicker">
+            <span>03</span> Output
+          </p>
+          <h3>Work with your {files.length === 1 ? "result" : "results"}</h3>
+        </div>
+        <small className="studio-output-count">
+          {files.length} {files.length === 1 ? "output" : "outputs"}
+        </small>
+      </div>
       {original &&
         (original.file === "audio" ||
           original.file === "video" ||

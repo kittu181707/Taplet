@@ -503,3 +503,236 @@
     animation-delay: 0.105s;
   }
 }
+
+/* Authorization and receipts share a frame, but never confuse cap with charge. */
+.session .quote .quote-review {
+  margin: 16px 0 0;
+  padding: 17px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  box-shadow: none;
+  animation: none;
+}
+.quote-review-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px 16px;
+}
+.quote-review-tool,
+.quote-review-limit {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  align-content: start;
+}
+.quote-review-limit {
+  justify-items: end;
+  text-align: right;
+}
+.quote-review-kicker,
+.job-receipt .job-receipt-kicker {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+  font-weight: 650;
+  letter-spacing: 0.035em;
+}
+.quote-review-tool .quote-review-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.quote-review-tool > strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 680;
+  overflow-wrap: anywhere;
+}
+.quote-review-tool > small,
+.quote-review-limit > small {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.quote-review-limit > b {
+  color: var(--ink);
+  font-size: clamp(19px, 3vw, 26px);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+}
+.quote-review :is(.quote-review-basis, .quote-review-empty) {
+  color: var(--muted);
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+}
+.session .quote .quote-review .quote-review-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 14px 0 0;
+  padding: 4px 0 0;
+}
+.quote-review .quote-review-inputs > div {
+  display: grid;
+  grid-template-columns: minmax(5rem, 0.8fr) minmax(0, 1.35fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.quote-review .quote-review-inputs dt {
+  overflow-wrap: anywhere;
+}
+.quote-review .quote-review-inputs dd {
+  margin: 0;
+  font-weight: 570;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.quote-review .funding {
+  color: var(--muted);
+}
+.quote-review .funding[data-unavailable="true"] {
+  color: #81520a;
+}
+.app-window .job-receipt {
+  --receipt-tone: #236750;
+  --receipt-fill: #edf6ef;
+  display: block;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+}
+.app-window .job-receipt[data-charge="pending"] {
+  --receipt-tone: #81520a;
+  --receipt-fill: #fff3dc;
+}
+.app-window .job-receipt-single,
+.job-receipt .job-receipt-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  justify-content: initial;
+  gap: 7px 11px;
+  min-height: 57px;
+  padding: 10px 12px;
+}
+.job-receipt .job-receipt-toggle {
+  border-radius: 13px;
+}
+.job-receipt .job-receipt-toggle:hover {
+  background: var(--soft);
+}
+.job-receipt .job-receipt-mark {
+  display: grid;
+  place-items: center;
+  height: 33px;
+  width: 33px;
+  border-radius: 9px;
+  background: var(--receipt-fill);
+  color: var(--receipt-tone);
+}
+.job-receipt .job-receipt-headline,
+.job-receipt .job-receipt-side {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.job-receipt .job-receipt-headline > b {
+  color: var(--receipt-tone);
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 680;
+  letter-spacing: -0.022em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.job-receipt .job-receipt-side {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+  justify-items: end;
+  overflow-wrap: anywhere;
+}
+.job-receipt .job-receipt-toggle .job-receipt-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.job-receipt .receipt-note {
+  margin: 0 12px 8px;
+  padding: 8px 9px;
+  color: var(--receipt-tone);
+  background: var(--receipt-fill);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.job-receipt .job-receipt-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  margin: 0 12px 5px;
+  font-size: 12px;
+}
+.job-receipt .job-receipt-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  gap: 7px 12px;
+  align-items: start;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.job-receipt .job-receipt-line dt {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+}
+.job-receipt .job-receipt-line dt b,
+.job-receipt .job-receipt-line dd b {
+  color: var(--ink);
+}
+.job-receipt .job-receipt-line dd {
+  margin: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+@media (max-width: 420px) {
+  .session .quote .quote-review {
+    padding: 14px;
+  }
+  .job-receipt .job-receipt-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .job-receipt .job-receipt-line dd {
+    text-align: left;
+  }
+  .app-window .job-receipt-single {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .job-receipt-single .job-receipt-side {
+    grid-column: 2;
+    justify-items: start;
+    text-align: left;
+  }
+}
+
+/* The next action in the quote uses the same accent as discovery and configure. */
+.session .quote > .between > .primary {
+  background: var(--accent);
+}
+.session .quote > .between > .primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+}

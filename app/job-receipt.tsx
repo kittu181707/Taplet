@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import { ChevronDown, ReceiptText } from "lucide-react";
 import { dollars, type Quote } from "@/lib/workspace";
 import type { Stage } from "./use-flow";
@@ -10,7 +9,18 @@ type ReceiptStep = {
 };
 
 export function isReportedCost(value?: number | null): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
+    return false;
+  const micros = Math.round(value * 1e6);
+  return Number.isSafeInteger(micros) && micros / 1e6 === value;
+}
+
+function ReceiptIcon() {
+  return (
+    <span className="job-receipt-mark" aria-hidden="true">
+      <ReceiptText className="receipt-icon" size={17} />
+    </span>
+  );
 }
 
 export function JobReceipt({ steps }: { steps: ReceiptStep[] }) {
@@ -18,7 +28,7 @@ export function JobReceipt({ steps }: { steps: ReceiptStep[] }) {
     .filter(({ phase }) => phase === "done")
     .map(({ quote, result }) => ({
       quote,
-      cost: isReportedCost(result?.cost) ? result.cost : null,
+      cost: isReportedCost(result?.cost) ? result.cost + 0 : null,
     }));
   if (!completed.length) return null;
 
@@ -30,73 +40,85 @@ export function JobReceipt({ steps }: { steps: ReceiptStep[] }) {
     const { quote, cost } = completed[0];
     if (quote.price === 0 && cost === 0 && !unresolved) return null;
     return (
-      <div className="bill" role="status">
-        <b>
-          <ReceiptText size={16} aria-hidden="true" />
-          {cost === null ? "Charge unconfirmed" : "Charged " + dollars(cost)}
-        </b>
-        <span>
-          Approved {dollars(quote.price)} · Step {quote.step}
-        </span>
-        {unresolved && <span>Total pending</span>}
+      <div
+        className="bill job-receipt job-receipt-single"
+        data-charge={cost === null || unresolved ? "pending" : "reported"}
+      >
+        <ReceiptIcon />
+        <div className="job-receipt-headline">
+          <span className="job-receipt-kicker">Monid receipt</span>
+          <b role="status">
+            {cost === null ? "Charge unconfirmed" : "Charged " + dollars(cost)}
+          </b>
+        </div>
+        <div className="job-receipt-side">
+          <span>
+            Approved {dollars(quote.price)} · Step {quote.step}
+          </span>
+          {unresolved && <span role="status">Total pending</span>}
+        </div>
       </div>
     );
   }
 
   // Only completed runs have a receipt. An unapproved quote is not a charge.
-  let micros: number | null = unresolved ? null : 0;
-  for (const { cost } of completed) {
-    if (cost === null || micros === null) {
-      micros = null;
-      break;
-    }
-    micros += Math.round(cost * 1e6);
-  }
+  const incomplete = completed.some(({ cost }) => cost === null);
+  const sum = completed.reduce(
+    (total, { cost }) => total + Math.round((cost ?? 0) * 1e6),
+    0,
+  );
+  const pending =
+    Boolean(unresolved) || incomplete || !Number.isSafeInteger(sum);
   return (
-    <div className="bill">
-      <details style={{ width: "100%", minWidth: 0 }}>
-        <summary>
-          <b role="status">
-            <ReceiptText
-              className="receipt-icon"
-              size={16}
-              aria-hidden="true"
-            />
-            {micros === null
-              ? "Total pending"
-              : "Task total " + dollars(micros / 1e6)}
-          </b>
-          <span>
-            Monid receipt · {completed.length} steps{" "}
-            <ChevronDown size={15} aria-hidden="true" />
+    <div
+      className="bill job-receipt"
+      data-charge={pending ? "pending" : "reported"}
+    >
+      <details className="job-receipt-details">
+        <summary className="job-receipt-toggle">
+          <ReceiptIcon />
+          <span className="job-receipt-headline">
+            <span className="job-receipt-kicker">
+              Monid receipt · {completed.length} steps
+            </span>
+            <b role="status">
+              {pending ? "Total pending" : "Task total " + dollars(sum / 1e6)}
+            </b>
+          </span>
+          <span className="job-receipt-side">
+            Details <ChevronDown size={15} aria-hidden="true" />
           </span>
         </summary>
-        {micros === null && (
+        {pending && (
           <p className="receipt-note">
             {unresolved?.phase === "waiting"
               ? `Waiting for the result of step ${unresolved.quote.step}.`
               : unresolved
                 ? `Step ${unresolved.quote.step} failed. Its charge is unconfirmed.`
-                : "A completed step has no confirmed charge."}
+                : incomplete
+                  ? "A completed step has no confirmed charge."
+                  : "The total couldn't be verified."}
           </p>
         )}
-        <dl>
+        <dl className="job-receipt-lines">
           {completed.map(({ quote, cost }) => (
-            <Fragment key={quote.step}>
-              <dt>Step {quote.step}</dt>
-              <dd>
+            <div key={quote.step} className="job-receipt-line">
+              <dt>
+                <span>Step {quote.step}</span>
                 <b>{quote.source}</b>
-                {quote.provider && quote.source !== quote.provider
-                  ? " · " + quote.provider
-                  : null}
-                <div>
-                  Approved max {dollars(quote.price)} ·{" "}
+                {quote.provider && quote.source !== quote.provider && (
+                  <span>{quote.provider}</span>
+                )}
+              </dt>
+              <dd>
+                Approved max {dollars(quote.price)} ·{" "}
+                <b>
                   {cost === null
                     ? "Charge unconfirmed"
                     : "Charged " + dollars(cost)}
-                </div>
+                </b>
               </dd>
-            </Fragment>
+            </div>
           ))}
         </dl>
       </details>

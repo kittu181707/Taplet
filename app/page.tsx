@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { isTemporary, measurementScale, inputLabel } from "@/lib/studio";
+import { isTemporary } from "@/lib/studio";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Opened } from "@/lib/library";
 import {
@@ -11,7 +11,6 @@ import {
   CircleHelp,
   CircleAlert,
   Mic,
-  ReceiptText,
   Search,
   PanelsTopLeft,
   X,
@@ -24,6 +23,7 @@ import { Library, type Panel } from "./library";
 import { post, reference, Rejected, useFlow } from "./use-flow";
 import { Progress, Origin, Handoff } from "./chain";
 import { JobReceipt, isReportedCost } from "./job-receipt";
+import { QuoteReview } from "./quote-review";
 
 import { useDictation } from "./use-dictation";
 
@@ -461,22 +461,22 @@ function Session({
         )}
         {!searching && <Progress steps={steps} index={index} visit={visit} />}
         {launching && (
-          <div className="hero">
-            <div className="composer">
+          <div className="hero launchpad">
+            <div className="launch-intro">
+              <p className="launch-kicker">On-demand tools</p>
               <h1 aria-label={tagline}>
-                <span>
-                  <b>An app</b>
-                </span>
-                <span>
-                  <b>
-                    in a tap<em>.</em>
-                  </b>
-                </span>
+                An app in a tap<em>.</em>
               </h1>
-              <p>
+              <p className="launch-description">
                 Pick a tool for this job. Pay per run. Save the app for next
                 time.
               </p>
+            </div>
+            <section className="composer" aria-label="Build an app">
+              <div className="launch-card-title">
+                <h2>Describe the job</h2>
+                <p>Taplet finds a tool and builds a screen to use it.</p>
+              </div>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -581,20 +581,23 @@ function Session({
                 {voice.notice}
               </div>
               {alert}
-              <button
-                type="button"
-                className="browse"
-                disabled={!flow.ready || voice.active || opening}
-                onClick={() =>
-                  moveCard(() => {
-                    voice.reset();
-                    void flow.browse();
-                  })
-                }
-              >
-                <Search size={17} /> Search tools <ArrowRight size={15} />
-              </button>
-            </div>
+              <div className="launch-alternate">
+                <small>You approve each run.</small>
+                <button
+                  type="button"
+                  className="browse"
+                  disabled={!flow.ready || voice.active || opening}
+                  onClick={() =>
+                    moveCard(() => {
+                      voice.reset();
+                      void flow.browse();
+                    })
+                  }
+                >
+                  <Search size={16} aria-hidden="true" /> Search tools
+                </button>
+              </div>
+            </section>
             {voice.active ? (
               <Listening stop={voice.toggle} />
             ) : (
@@ -715,97 +718,7 @@ function Session({
                   · {quote.remaining}
                 </p>
               )}
-              <div className="proposal">
-                <div className="between">
-                  <strong>
-                    {quote.studio ? (
-                      <ReceiptText size={16} />
-                    ) : (
-                      <Search size={16} />
-                    )}{" "}
-                    {quote.studio
-                      ? "One run"
-                      : quote.title === quote.source
-                        ? "Monid lookup"
-                        : quote.source}
-                  </strong>
-                  <b>
-                    {quote.usageEstimate
-                      ? "Approve up to "
-                      : quote.studio?.metered
-                        ? "Est. "
-                        : ""}
-                    {dollars(quote.price)}
-                  </b>
-                </div>
-                <p>
-                  {quote.token ? "Send to" : "Proposed inputs for"}{" "}
-                  {quote.provider} via Monid
-                </p>
-                {quote.usageEstimate && (
-                  <p>
-                    Estimated usage {dollars(quote.usageEstimate)}. Monid may
-                    require approval for a full billing unit before measuring
-                    this file.
-                  </p>
-                )}
-                {quote.basis && (
-                  <p>
-                    {quote.basis}
-                    {quote.studio?.metered
-                      ? " · Actual cost depends on provider usage."
-                      : ""}
-                  </p>
-                )}
-                <div className="inputs">
-                  {Object.entries(quote.input).flatMap(([section, params]) =>
-                    Object.entries(params).map(([key, v]) => {
-                      const field = quote.studio?.fields.find(
-                        (f) => f.key === key && f.section === section,
-                      );
-                      const scale = field && measurementScale(field);
-                      return (
-                        <div key={section + key}>
-                          <small title={section}>
-                            {field
-                              ? inputLabel(field)
-                              : key
-                                  .replace(/([a-z])([A-Z])/g, "$1 $2")
-                                  .replace(/[._-]/g, " ")}
-                          </small>
-                          <b>
-                            {scale && typeof v === "number"
-                              ? Number((v / scale).toFixed(6))
-                              : isTemporary(v) ||
-                                  (Array.isArray(v) && v.some(isTemporary))
-                                ? "Temporary upload"
-                                : typeof v === "string"
-                                  ? v
-                                  : JSON.stringify(v)}
-                          </b>
-                        </div>
-                      );
-                    }),
-                  )}
-                </div>
-                {Object.keys(quote.input).length === 0 && (
-                  <small>No parameters required.</small>
-                )}
-                {quote.offer && (
-                  <details className="offer">
-                    <summary>{quote.offer.label} · Usage limits</summary>
-                    <p>{quote.offer.limits}</p>
-                  </details>
-                )}
-                {quote.price > 0 && (
-                  <div className="funding">
-                    <p>
-                      {quote.funding?.unavailable ??
-                        "Paid from the shared Monid wallet. Each step needs approval."}
-                    </p>
-                  </div>
-                )}
-              </div>
+              <QuoteReview quote={quote} />
               <Evidence quote={quote} />
               <div className="between">
                 <button
@@ -916,8 +829,16 @@ function Session({
                     />
                   ) : (
                     <section className="panel">
-                      <h2>No matches found</h2>
-                      <p>Try different inputs or another public source.</p>
+                      <h2>
+                        {quote.studio
+                          ? "No output returned"
+                          : "No matches found"}
+                      </h2>
+                      <p>
+                        {quote.studio
+                          ? "The tool finished without a result to show. Edit the inputs or choose another tool."
+                          : "Try different inputs or another public source."}
+                      </p>
                     </section>
                   )}
                 </AppWindow>

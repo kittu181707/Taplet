@@ -216,6 +216,16 @@ try {
   await p.keyboard.press("Escape");
   await p.locator("dialog[open]").waitFor({ state: "hidden" });
   await click("Approve $0.20 & run");
+  await p.getByRole("heading", { name: "Work with your results" }).waitFor();
+  const outputs = p.getByRole("navigation", { name: "Jump to an output" });
+  assert.equal(await outputs.getByRole("button").count(), 5);
+  await outputs
+    .getByRole("button", { name: "2. Text", exact: true })
+    .press("Enter");
+  await p
+    .getByRole("group", { name: "Output 2, Text", exact: true })
+    .and(p.locator(":focus"))
+    .waitFor();
   const edited = p.getByLabel("Editable result");
   await edited.fill("Changed text");
   await p.getByLabel("Find in result").fill("text");

@@ -1,0 +1,300 @@
+.surface {
+  container-type: inline-size;
+  container-name: record-workbench;
+  --record-warm: #faf9f6;
+  --record-line: var(--line, #e9e5df);
+  --record-head: "Manrope Variable", var(--head), system-ui, sans-serif;
+}
+.surface .workbench {
+  display: grid;
+  gap: 9px;
+  margin: 0 0 14px;
+  padding: 14px;
+  border: 1px solid var(--record-line);
+  border-radius: 16px;
+  background: var(--record-warm);
+}
+.lensHead,
+.canvasHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.eyebrow {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.25;
+  font-weight: 750;
+  letter-spacing: 0.115em;
+  text-transform: uppercase;
+}
+.lensHead > b {
+  color: var(--ink);
+  font-family: var(--record-head);
+  font-size: 15px;
+  letter-spacing: -0.025em;
+}
+.surface .modesRow {
+  gap: 6px;
+}
+.surface .workbench :global(.modes) {
+  gap: 3px;
+  max-width: 100%;
+  border: 1px solid var(--record-line);
+  border-radius: 11px;
+  background: #f2f0eb;
+  box-shadow: none;
+}
+.surface .workbench :global(.modes button) {
+  min-height: 37px;
+}
+.surface .workbench :global(.rework) {
+  margin: 0;
+  background: var(--card);
+  border: 1px solid var(--record-line);
+}
+.surface .workbench :global(.view-settings) {
+  margin: 0;
+}
+.surface .workbench :global(.view-settings summary) {
+  min-height: 33px;
+  padding: 5px 1px;
+}
+.surface .workbench > small {
+  margin: 0;
+}
+.surface .layout:global(.desk) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.canvas,
+.rail {
+  min-width: 0;
+}
+.canvas {
+  border: 1px solid var(--record-line);
+  border-radius: 18px;
+  background: var(--card);
+}
+.canvasHead {
+  padding: 18px 19px 14px;
+  border-bottom: 1px solid var(--record-line);
+}
+.canvasHead h3 {
+  margin: 4px 0 0;
+  font-family: var(--record-head);
+  font-size: clamp(22px, 3.6cqw, 31px);
+  line-height: 1.1;
+  font-weight: 760;
+  letter-spacing: -0.05em;
+}
+.counts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.counts small {
+  padding: 5px 9px;
+  color: var(--muted);
+  background: var(--record-warm);
+  border: 1px solid var(--record-line);
+  border-radius: 20px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.counts button {
+  min-height: 36px;
+  color: var(--accent);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.counts button:hover {
+  background: var(--tint);
+}
+.filters,
+.results {
+  min-width: 0;
+  padding-inline: 19px;
+}
+.filters {
+  display: grid;
+  gap: 8px;
+  padding-block: 11px;
+  border-bottom: 1px solid var(--record-line);
+  background: var(--record-warm);
+}
+.canvas .filters :global(.filters) {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(115px, 0.8fr) auto;
+  gap: 7px;
+}
+.canvas .filters :global(.filters :is(input, select, .picked)) {
+  min-width: 0;
+  min-height: 38px;
+  max-width: 100%;
+  margin: 0;
+  background: var(--card);
+  border-color: var(--record-line);
+  border-radius: 9px;
+}
+.canvas .filters :global(.filters select) {
+  padding-inline: 8px;
+  text-overflow: ellipsis;
+}
+.canvas .filters :global(.picked[aria-pressed="true"]) {
+  color: var(--accent);
+  background: var(--tint);
+}
+.canvas .filters :global(.facets) {
+  gap: 5px;
+  padding: 1px 0 0;
+}
+.results {
+  padding-block: 7px 11px;
+}
+.results > * + * {
+  border-top: 1px solid var(--record-line);
+  margin-top: 10px;
+  padding-top: 14px;
+}
+.results :global(.comparison .between) {
+  border: 0;
+  padding: 6px 0 4px;
+}
+.results :global(.comparison .scroll) {
+  max-width: 100%;
+}
+.results :global(.bars) {
+  padding: 3px 0 10px;
+  background: transparent;
+}
+.rail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.selectionTools,
+.surface .rail :global(aside[id]) {
+  min-width: 0;
+  border: 1px solid var(--record-line);
+  border-radius: 15px;
+  background: var(--card);
+  box-shadow: none;
+  padding: 13px;
+}
+.selectionTools {
+  display: grid;
+  gap: 8px;
+}
+.selectionTools :global(.budget) {
+  background: var(--record-warm);
+  border-color: var(--record-line);
+  border-radius: 9px;
+  padding: 8px;
+}
+.selectionTools :global(.quick-picks) {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+}
+.selectionTools :global(.quick-picks select) {
+  max-width: min(160px, 54cqw);
+}
+.selectionTools :global(.quick-picks button) {
+  color: var(--ink);
+  background: var(--record-warm);
+  border-color: var(--record-line);
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.selectionTools :global(.quick-picks button[aria-pressed="true"]) {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: var(--focus, var(--record-line));
+}
+.surface .rail :global(aside[id]) {
+  grid-column: 1;
+  grid-row: auto;
+  position: static;
+  max-height: none;
+  min-height: 0;
+}
+.rail :global(.shortlist-items) {
+  max-height: min(54vh, 520px);
+  padding-right: 2px;
+}
+.rail :global(aside h3) {
+  font-family: var(--record-head);
+  letter-spacing: -0.034em;
+  font-size: 15px;
+}
+@container record-workbench (min-width: 740px) {
+  .surface .layout:global(.desk) {
+    grid-template-columns: minmax(0, 1fr) minmax(230px, 0.37fr);
+  }
+  .surface .layout:global(.desk) > .rail {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+@container record-workbench (max-width: 510px) {
+  .surface .workbench {
+    gap: 5px;
+    margin-bottom: 8px;
+    padding: 8px;
+  }
+  .lensHead {
+    display: none;
+  }
+  .surface .workbench :global(.modes button) {
+    min-height: 36px;
+    padding-block: 6px;
+  }
+  .surface .workbench :global(.view-settings summary) {
+    min-height: 27px;
+    padding-block: 3px;
+  }
+  .surface :global(.jump) {
+    margin-bottom: 8px;
+  }
+  .canvasHead {
+    padding: 11px 12px 9px;
+  }
+  .filters {
+    padding-block: 7px;
+  }
+  .filters,
+  .results {
+    padding-inline: 12px;
+  }
+  .canvas .filters :global(.filters) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .canvas .filters :global(.filters input[type="search"]) {
+    grid-column: 1 / -1;
+  }
+  .canvas .filters :global(.filters :is(input, select, .picked)) {
+    min-height: 44px;
+  }
+  .surface .rail :global(aside[id]) {
+    padding: 12px;
+  }
+}
+@container record-workbench (min-width: 330px) and (max-width: 510px) {
+  .canvas .filters :global(.filters) {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  }
+  .canvas .filters :global(.filters input[type="search"]) {
+    grid-column: auto;
+  }
+}

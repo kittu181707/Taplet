@@ -69,6 +69,8 @@ import {
   recordSortOptions,
   readRecordSort,
 } from "@/lib/record-sort";
+import workbench from "./record-workbench.module.css";
+import { RecordTimeline } from "./record-timeline";
 const duration = (s: number) =>
   [Math.floor(s / 3600) || null, Math.floor(s / 60) % 60, Math.floor(s % 60)]
     .filter((x) => x !== null)
@@ -213,6 +215,7 @@ function useDeskState(result: Result, onView: (view: View) => void) {
     },
     shortlistId,
     filterInput,
+    program: result.program,
     rows,
     visible,
     selected,
@@ -539,47 +542,12 @@ const Results = defineComponent({
   description: catalog.Results,
   props: binding(),
   component: function Results({ props }) {
-    const {
-      visible,
-      rows,
-      columns,
-      filter,
-      filterInput,
-      setFilter,
-      group,
-      setGroup,
-      onlyPicked,
-      setOnlyPicked,
-    } = useDesk();
+    const { visible, columns } = useDesk();
     const fields = columns(props.fields).filter(
       (f) => f.key !== "seconds" && f.key !== "byline",
     );
-    const hasFilters = Boolean(filter.trim() || group || onlyPicked);
     return (
       <div className="result-list">
-        <div className="result-list-toolbar" tabIndex={-1}>
-          <strong>Records</strong>
-          <small aria-live="polite">
-            {visible.length === rows.length
-              ? rows.length + " total"
-              : visible.length + " of " + rows.length}
-          </small>
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={(event) => {
-                (
-                  filterInput.current ?? event.currentTarget.parentElement
-                )?.focus();
-                setFilter("");
-                setGroup("");
-                setOnlyPicked(false);
-              }}
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
         {!visible.length && <Empty />}
         {visible.map((row) => (
           <div key={row.id} className="entry">
@@ -789,46 +757,26 @@ const Timeline = defineComponent({
     const { visible, columns } = useDesk();
     const field = columns(props.fields)[0];
     if (!field) return null;
-    const events = visible
-      .flatMap((row) => {
-        const cell = value(row, field.key);
-        const time =
-          field.kind === "date"
-            ? Date.parse(String(cell))
-            : typeof cell === "number"
-              ? cell
-              : NaN;
-        return Number.isFinite(time) ? [{ row, time }] : [];
-      })
-      .sort((a, b) => a.time - b.time);
     return (
       <div className="timeline">
-        <strong>
-          <History size={17} />
-          {field.label}
-        </strong>
-        {!visible.length && <Empty />}
-        {events.map(({ row, time }) => (
-          <div className="entry" key={row.id}>
-            <SelectRow row={row} />
-            <div>
-              <small>
-                {field.kind === "offset"
-                  ? duration(
-                      Math.floor(time / (/ms$/i.test(field.key) ? 1000 : 1)),
-                    )
-                  : display(row, field)}
-              </small>
-              <Source row={row} />
-              <RecordFields row={row} />
-            </div>
-          </div>
-        ))}
-        {events.length < visible.length && (
-          <small>
-            {visible.length - events.length} records without a timestamp are
-            omitted here. The shortlist keeps them available.
-          </small>
+        {!visible.length ? (
+          <Empty />
+        ) : (
+          <RecordTimeline
+            key={field.id}
+            rows={visible}
+            field={field}
+            renderRow={({ row, label }) => (
+              <div className="entry" key={row.id}>
+                <SelectRow row={row} />
+                <div>
+                  <small>{label}</small>
+                  <Source row={row} />
+                  <RecordFields row={row} />
+                </div>
+              </div>
+            )}
+          />
         )}
       </div>
     );
@@ -990,7 +938,85 @@ const Workspace = defineComponent({
   props: z.object({ children: z.array(z.any()) }),
   component: function Workspace({ props }) {
     const render = useRenderNode();
-    return <div className="desk">{render(props.children)}</div>;
+    const {
+      program,
+      visible,
+      rows,
+      filter,
+      group,
+      onlyPicked,
+      filterInput,
+      setFilter,
+      setGroup,
+      setOnlyPicked,
+    } = useDesk();
+    // The validated flat program defines each real control; presentation only
+    // groups those nodes, without changing their bindings or available actions.
+    const blocks = Array.from(
+      program.matchAll(/([A-Za-z]+)\((?:"f\d+(?:,f\d+)*")?\)/g),
+      ([, name]) => name,
+    );
+    const heading = useId();
+    if (blocks.length !== props.children.length)
+      return <div className="desk">{render(props.children)}</div>;
+    const nodes = (names: string[]) =>
+      props.children.filter((_, i) => names.includes(blocks[i]));
+    const controls = nodes(["Filters", "Facet"]);
+    const results = nodes(["Bars", "Results", "Compare", "Timeline", "Editor"]);
+    const selection = nodes(["TimeBudget", "QuickPicks"]);
+    const shortlist = nodes(["Shortlist"]);
+    const title = blocks.includes("Bars")
+      ? "Ranked records"
+      : blocks.includes("Timeline")
+        ? "Timeline"
+        : blocks.includes("Compare")
+          ? "Compare records"
+          : blocks.includes("Editor")
+            ? "Working copy"
+            : "Results";
+    return (
+      <div className={"desk " + workbench.layout}>
+        <section className={workbench.canvas} aria-labelledby={heading}>
+          <div className={workbench.canvasHead}>
+            <div>
+              <span className={workbench.eyebrow}>Record canvas</span>
+              <h3 id={heading}>{title}</h3>
+            </div>
+            <div className={workbench.counts}>
+              <small aria-live="polite">
+                {visible.length === rows.length
+                  ? rows.length + (rows.length === 1 ? " record" : " records")
+                  : visible.length + " of " + rows.length + " records"}
+              </small>
+              {(filter.trim() || group || onlyPicked) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilter("");
+                    setGroup("");
+                    setOnlyPicked(false);
+                    filterInput.current?.focus();
+                  }}
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          </div>
+          <div className={workbench.filters}>{render(controls)}</div>
+          <div className={workbench.results}>{render(results)}</div>
+        </section>
+        <section className={workbench.rail} aria-label="Selection and export">
+          {!!selection.length && (
+            <div className={workbench.selectionTools}>
+              <span className={workbench.eyebrow}>Selection tools</span>
+              {render(selection)}
+            </div>
+          )}
+          {render(shortlist)}
+        </section>
+      </div>
+    );
   },
 });
 const library = createLibrary({
@@ -1238,8 +1264,15 @@ function Redesign({
     return () => observer.disconnect();
   }, [current]);
   return (
-    <section className="workbench" aria-label="Change workspace">
-      <div className="between">
+    <section
+      className={"workbench " + workbench.workbench}
+      aria-label="Change workspace"
+    >
+      <div className={workbench.lensHead}>
+        <b>View controls</b>
+        <span className={workbench.eyebrow}>OpenUI workspace</span>
+      </div>
+      <div className={"between " + workbench.modesRow}>
         <div
           ref={segments}
           className="modes"
@@ -1346,19 +1379,21 @@ export function Desk({
   return (
     <Context.Provider value={state}>
       {prioritizeNext && continuation(state.selected)}
-      <Redesign result={result} onView={onView} />
-      <a className="jump" href={"#" + state.shortlistId}>
-        View shortlist ({state.selected.length}) <ArrowDown size={15} />
-      </a>
-      <Renderer
-        key={result.program}
-        response={result.program}
-        library={library}
-        isStreaming={false}
-        onAction={(event) => {
-          if (event.type === "Export") state.download();
-        }}
-      />
+      <div className={workbench.surface}>
+        <Redesign result={result} onView={onView} />
+        <a className="jump" href={"#" + state.shortlistId}>
+          View shortlist ({state.selected.length}) <ArrowDown size={15} />
+        </a>
+        <Renderer
+          key={result.program}
+          response={result.program}
+          library={library}
+          isStreaming={false}
+          onAction={(event) => {
+            if (event.type === "Export") state.download();
+          }}
+        />
+      </div>
       {!prioritizeNext && continuation(state.selected)}
     </Context.Provider>
   );

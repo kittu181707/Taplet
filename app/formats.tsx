@@ -55,14 +55,20 @@ export function FormatPicker({
         }
         onClick={() => change({ ...pair, editing: side })}
       >
-        <span key={value}>{value ? title(value) : title(side)}</span>
+        <span className="format-slot-label">{title(side)}</span>
+        <span key={value} className="format-slot-value">
+          {value ? title(value) : "Choose"}
+        </span>
       </button>
     );
   }
   return (
     <section className="formats" aria-label="Find tools by format">
       <div className="format-top">
-        <h2>Find by format</h2>
+        <div>
+          <h2>Find by format</h2>
+          <p>Choose what goes in and what you want back.</p>
+        </div>
         <button
           type="button"
           className="format-reset"
@@ -71,25 +77,6 @@ export function FormatPicker({
         >
           <RotateCcw size={14} /> Reset
         </button>
-      </div>
-      <div
-        className="format-choices"
-        role="group"
-        aria-label={"Choose " + editing + " format"}
-      >
-        {formats.map((format, i) => (
-          <button
-            key={format}
-            type="button"
-            disabled={disabled}
-            onClick={() => choose(format)}
-            aria-pressed={pair[editing] === format}
-            style={{ "--order": i } as React.CSSProperties}
-          >
-            <span className={"format-art " + format} aria-hidden="true" />
-            <span>{title(format)}</span>
-          </button>
-        ))}
       </div>
       <div className="format-route">
         {slot("input")}
@@ -114,6 +101,33 @@ export function FormatPicker({
           )}
         </button>
         {slot("output")}
+      </div>
+      <div
+        className="format-choices"
+        role="group"
+        aria-label={"Choose " + editing + " format"}
+      >
+        {formats.map((format) => (
+          <button
+            key={format}
+            type="button"
+            disabled={disabled}
+            onClick={() => choose(format)}
+            aria-pressed={pair[editing] === format}
+          >
+            <span className={"format-art " + format} aria-hidden="true" />
+            <span>{title(format)}</span>
+          </button>
+        ))}
+      </div>
+      <div className="format-footer">
+        <p role="status" className="format-hint">
+          {complete
+            ? free
+              ? "Free tools only"
+              : "Compare tools and rates"
+            : "Pick an " + editing + " format"}
+        </p>
         <button
           type="button"
           className="format-go"
@@ -127,13 +141,6 @@ export function FormatPicker({
           <span>Find tools</span>
         </button>
       </div>
-      <p role="status" className="format-hint">
-        {complete
-          ? free
-            ? "Free tools only"
-            : "Compare tools and rates"
-          : "Pick an " + editing + " format"}
-      </p>
     </section>
   );
 }

@@ -1,10 +1,12 @@
 import dynamic from "next/dynamic";
 import { canSaveStudioText, isTemporary, surface } from "@/lib/studio";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Bookmark,
   ArrowRight,
+  ArrowLeft,
   Clock3,
+  FileDown,
   Trash2,
   X,
   RotateCw,
@@ -30,39 +32,75 @@ const date = (t: number) =>
     minute: "2-digit",
   });
 type Flow = ReturnType<typeof useFlow>;
-function Version({ v, onOpen }: { v: Summary; onOpen: () => void }) {
+function Version({
+  v,
+  latest = false,
+  onOpen,
+}: {
+  v: Summary;
+  latest?: boolean;
+  onOpen: () => void;
+}) {
+  const caption = useId();
   return (
-    <div className="version">
+    <div className="version resume-version" data-latest={latest || undefined}>
       <div className="versionline">
-        <b>V{v.version}</b>
-        <small>Saved {date(v.savedAt)}</small>
-        <button className="plain" onClick={onOpen}>
-          Open <ArrowRight size={14} />
+        <div className="resume-version-caption" id={caption}>
+          <b>
+            {latest ? "Latest · " : ""}V{v.version}
+          </b>
+          <small>Saved {date(v.savedAt)}</small>
+          <span className="sr-only"> {v.name}</span>
+        </div>
+        <button
+          type="button"
+          className="resume-open"
+          aria-describedby={caption}
+          onClick={onOpen}
+        >
+          Open <ArrowRight size={15} />
         </button>
       </div>
-      {v.receipts.map((r, i) => (
-        <div className="vreceipt" key={i}>
-          <span>
-            {r.source} · {r.count} results ·{" "}
-            {r.cost === null ? "Cost unknown" : dollars(r.cost)}
-          </span>
-          <div className="receipt-inputs">
-            {fields(r.input).map(({ section, key, value }) => (
-              <div key={section + "." + key}>
-                <small>{label(key)}</small>
+      {v.receipts.length > 0 && (
+        <>
+          <ol className="resume-steps" aria-label="Completed steps">
+            {v.receipts.map((r, i) => (
+              <li key={i}>
+                <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+                {r.source}
+              </li>
+            ))}
+          </ol>
+          <details className="resume-details">
+            <summary>
+              Run details <ChevronDown size={14} />
+            </summary>
+            {v.receipts.map((r, i) => (
+              <div className="vreceipt" key={i}>
                 <span>
-                  {isTemporary(value)
-                    ? "Temporary upload"
-                    : typeof value === "string"
-                      ? value
-                      : JSON.stringify(value)}
+                  {r.source} · {r.count} {r.count === 1 ? "result" : "results"}{" "}
+                  · {r.cost === null ? "Cost unknown" : dollars(r.cost)}
                 </span>
+                <div className="receipt-inputs">
+                  {fields(r.input).map(({ section, key, value }) => (
+                    <div key={section + "." + key}>
+                      <small>{label(key)}</small>
+                      <span>
+                        {isTemporary(value)
+                          ? "Temporary upload"
+                          : typeof value === "string"
+                            ? value
+                            : JSON.stringify(value)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <small>Retrieved {date(r.fetchedAt)}</small>
               </div>
             ))}
-          </div>
-          <small>Retrieved {date(r.fetchedAt)}</small>
-        </div>
-      ))}
+          </details>
+        </>
+      )}
     </div>
   );
 }
@@ -70,10 +108,12 @@ function History({
   apps,
   open,
   remove,
+  close,
 }: {
   apps: Summary[];
   open: (v: Summary) => void;
   remove: (v: Summary) => void;
+  close: () => void;
 }) {
   const [confirm, setConfirm] = useState("");
   const latest = apps.filter(
@@ -81,13 +121,18 @@ function History({
   );
   if (!apps.length)
     return (
-      <div className="empty-apps">
-        <Bookmark size={28} />
+      <div className="empty-apps resume-empty">
+        <span className="resume-empty-mark" aria-hidden="true">
+          <Bookmark size={24} />
+        </span>
         <h3>No saved apps yet</h3>
         <p>
-          Run a task and choose Save app to keep its layout, results and
-          shortlist.
+          Finish a task and choose Save app. Come back here to reopen its result
+          or run it with new inputs.
         </p>
+        <button type="button" className="resume-secondary" onClick={close}>
+          <ArrowLeft size={15} /> Back to workspace
+        </button>
       </div>
     );
   return (
@@ -98,7 +143,7 @@ function History({
         );
         return (
           <article key={app.appId}>
-            <div className="between">
+            <div className="between resume-card-heading">
               <AppMark title={app.name} design={app.icon} />
               <h3>{app.name}</h3>
               <button
@@ -125,9 +170,9 @@ function History({
               </div>
             ) : (
               <>
-                <Version v={app} onOpen={() => open(app)} />
+                <Version v={app} latest onOpen={() => open(app)} />
                 {older.length > 0 && (
-                  <details>
+                  <details className="resume-history">
                     <summary>
                       <Clock3 size={15} />
                       Earlier versions ({older.length}){" "}
@@ -395,19 +440,22 @@ export function Library({
   const { savedApp, steps, index, result, quote, busy } = flow;
   const dialog = useRef<HTMLDialogElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
-  const [items, setItems] = useState<Summary[]>([]);
+  const [items, setItems] = useState<Summary[]>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [name, setName] = useState("");
   const [copy, setCopy] = useState(false);
   const first = steps[0]?.quote;
+  const fileLinks = steps.some((step) =>
+    step.result?.assets?.some((asset) => asset.url?.startsWith("https://")),
+  );
   const [message, setMessage] = useState("");
   useEffect(() => {
     if (!panel) {
       dialog.current?.close();
       return;
     }
-    dialog.current?.showModal();
+    if (!dialog.current?.open) dialog.current?.showModal();
     if (panel === "save") nameInput.current?.focus();
     setMessage("");
     setError("");
@@ -415,7 +463,7 @@ export function Library({
     setName(savedApp?.name ?? first?.title?.slice(0, 80) ?? "");
     if (panel !== "list") return;
     const controller = new AbortController();
-    setItems([]);
+    setItems(undefined);
     setPending(true);
     post<Summary[]>({ action: "list" }, controller.signal)
       .then((list) => {
@@ -431,7 +479,7 @@ export function Library({
   }, [panel]);
   useEffect(() => {
     setMessage("");
-  }, [quote?.id]);
+  }, [quote?.id, steps]);
   async function act(work: () => Promise<void>) {
     if (pending) return;
     setPending(true);
@@ -544,7 +592,7 @@ export function Library({
             )}
             <small>
               {date(result.fetchedAt)} ·{" "}
-              {savedApp ? "Saved snapshot" : "1h session"}
+              {savedApp ? "Last saved version" : "1h session"}
             </small>
           </div>
           <div className="save-actions">
@@ -568,6 +616,7 @@ export function Library({
       )}
       <dialog
         className="library"
+        data-panel={panel ?? undefined}
         aria-labelledby="library-title"
         ref={dialog}
         onKeyDown={(event) => {
@@ -581,16 +630,21 @@ export function Library({
           if (!pending) setPanel(null);
         }}
       >
-        <div className="between">
-          <h2 id="library-title">
-            {panel === "list"
-              ? "Saved apps"
-              : panel === "save"
-                ? savedApp
-                  ? "Save a version"
-                  : "Save app"
-                : "Run again"}
-          </h2>
+        <div className="between library-heading">
+          <div>
+            <span className="library-kicker">
+              {panel === "list" ? "Workspace library" : "Keep working"}
+            </span>
+            <h2 id="library-title">
+              {panel === "list"
+                ? "Saved apps"
+                : panel === "save"
+                  ? savedApp
+                    ? "Save a version"
+                    : "Save app"
+                  : "Run again"}
+            </h2>
+          </div>
           <button
             className="icon"
             aria-label="Close saved apps"
@@ -611,10 +665,17 @@ export function Library({
         <fieldset disabled={pending}>
           {panel === "list" && (
             <>
-              <p>
-                Available in this browser for 30 days after your last visit.
+              <p className="library-privacy">
+                Private to this browser for 30 days after your last visit.
               </p>
-              {!pending && <History apps={items} open={open} remove={remove} />}
+              {!pending && items && (
+                <History
+                  apps={items}
+                  open={open}
+                  remove={remove}
+                  close={() => setPanel(null)}
+                />
+              )}
             </>
           )}
           {panel === "save" && (
@@ -628,6 +689,15 @@ export function Library({
                 Save results, layout and edits. Clearing this browser’s cookies
                 removes access.
               </p>
+              {fileLinks && (
+                <p className="library-file-note">
+                  <FileDown size={16} />
+                  <span>
+                    Providers may expire file links even after you save.
+                    Download any files you want to keep.
+                  </span>
+                </p>
+              )}
               <div className="input-fields">
                 <label>
                   App name
@@ -657,15 +727,35 @@ export function Library({
           )}
           {panel === "rerun" && first && (
             <>
-              <p>
-                Edit the inputs for <b>{first.source}</b>.{" "}
-                {savedApp
-                  ? "Each successful run saves a fresh version."
-                  : result
-                    ? "Save your current result first if you want to keep it."
-                    : "Review a fresh quote before running."}{" "}
-                {steps.length > 1 && "Choose a new record for later steps."}
+              <div className="library-rerun-start">
+                <span className="library-rerun-mark" aria-hidden="true">
+                  <RotateCw size={19} />
+                </span>
+                <div>
+                  <small>Start with step 1</small>
+                  <strong>{first.source}</strong>
+                </div>
+              </div>
+              <p className="library-rerun-intro">
+                Edit the inputs below, then review a fresh quote. Reviewing
+                doesn’t run the tool.
+                {(steps.length > 1 || first.remaining) &&
+                  " Later steps use the new result and need their own quote."}
+                {savedApp && " A successful run saves a new version."}
               </p>
+              {result && (
+                <div className="library-keep">
+                  <p>Keep the current layout and edits before rerunning.</p>
+                  <button
+                    type="button"
+                    className="resume-secondary"
+                    onClick={() => setPanel("save")}
+                  >
+                    <Bookmark size={15} />
+                    {savedApp ? "Save current version" : "Save current app"}
+                  </button>
+                </div>
+              )}
               {first.studio ? (
                 <StudioForm
                   studio={first.studio}

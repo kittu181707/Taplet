@@ -103,6 +103,60 @@ assert.ok(app.program.includes("Choices"));
 assert.ok(app.program.includes("PickList"));
 assert.ok(app.program.includes("Group"));
 
+// Separate unseen contract: the verifier selects it, but the layout model is unavailable.
+const secondTask =
+  "Generate a text description from notes for a ceramics exhibit.";
+const alternate = {
+  provider: "unseen-ceramics-fixture",
+  endpoint: "/describe-glazes",
+  method: "POST",
+  displayName: "Generate an exhibit description",
+  displayDescription:
+    "Text generation for ceramic exhibit labels with layout controls.",
+  description:
+    "Text generation for ceramic exhibit labels with layout controls.",
+  price: endpoint.price,
+  input: {
+    body: {
+      type: "object",
+      properties: {
+        notes: { type: "string", maxLength: 1200 },
+        use_headings: { type: "boolean" },
+        accent_hex: { type: "string", format: "color", default: "#805a43" },
+        card_ratio: { type: "string", enum: ["1:1", "4:5", "16:9"] },
+      },
+      required: ["notes", "use_headings"],
+      additionalProperties: false,
+    },
+  },
+};
+const otherGuide = await recommend(
+  secondTask,
+  0,
+  async (path, data) => {
+    transport.push(path);
+    if (path === "discover/endpoints")
+      return { items: data.readonly ? [] : [alternate] };
+    if (path === "inspect") return alternate;
+    throw Error("Fixture rejects all execution");
+  },
+  async (_prompt, data, shape) => {
+    if ("records" in data) return shape.parse({ matches: [0] });
+    throw Error("No form layout model in this fixture");
+  },
+);
+const fallback = otherGuide.options[0].studio;
+assert.equal(otherGuide.unverified, undefined);
+assert.equal(fallback.layout, undefined);
+assert.notEqual(fallback.program, app.program);
+assert.match(app.program, /"canvas", "0"/);
+assert.deepEqual(fallback.program.match(/[A-Z][a-z]+(?=\(")/g), [
+  "Composer",
+  "Choices",
+  "Swatches",
+  "Frames",
+]);
+
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || "msedge",
 });
@@ -133,10 +187,10 @@ try {
     const d = req.postDataJSON();
     calls.push(d);
     if (d.action !== "plan") return route.abort();
-    if (!d.selection)
-      return route.fulfill({
-        json: { tools: guide, query: guide.options[0].query },
-      });
+    if (!d.selection) {
+      const tools = d.goal === secondTask ? otherGuide : guide;
+      return route.fulfill({ json: { tools, query: tools.options[0].query } });
+    }
     const q = await studioTicket(task, d.selection, 0, send);
     return route.fulfill({ json: { ...q, token: "mock-not-executable" } });
   });
@@ -148,6 +202,12 @@ try {
   await p
     .getByRole("heading", { name: endpoint.displayName, exact: true })
     .waitFor();
+  await p.getByRole("heading", { name: "Set up your run" }).waitFor();
+  const readiness = p.getByRole("progressbar", {
+    name: "Required inputs filled",
+  });
+  assert.equal(await readiness.getAttribute("max"), "6");
+  assert.equal(await readiness.getAttribute("value"), "0");
   assert.equal(
     await p
       .locator(".studio .field-help")
@@ -210,6 +270,7 @@ try {
   );
   await border.getByRole("button", { name: "Off", exact: true }).click();
   assert.equal(await p.getByText("Not set", { exact: true }).count(), 0);
+  assert.equal(await readiness.getAttribute("value"), "6");
   await button("Review fresh quote").click();
   await p.getByRole("button", { name: "Run for $0", exact: true }).waitFor();
   assert.deepEqual(calls.at(-1).selection.input.body, {
@@ -224,6 +285,28 @@ try {
     calls.map((d) => d.action),
     ["plan", "plan"],
   );
+  await button("Taplet home").click();
+  await p.getByLabel("Describe your task").fill(secondTask);
+  await button("Build my app").click();
+  await p.getByRole("heading", { name: alternate.displayName }).waitFor();
+  const current = p.locator("[data-front] .studio-inputs");
+  assert.equal(await current.locator("input[type=file]").count(), 0);
+  assert.equal(await current.locator("textarea").count(), 1);
+  assert.equal(await current.locator("[data-control=Attachment]").count(), 0);
+  await current.locator(".extras summary").click();
+  await current.getByText("Schema default").waitFor();
+  await current.getByRole("button", { name: "16:9", exact: true }).waitFor();
+  assert.equal(
+    await current
+      .getByRole("group", { name: "Use headings" })
+      .getByRole("button", { name: "On", exact: true })
+      .getAttribute("aria-pressed"),
+    "false",
+  );
+  assert.deepEqual(
+    calls.map((d) => d.action),
+    ["plan", "plan", "plan"],
+  );
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
   assert.ok(
@@ -234,7 +317,7 @@ try {
     true,
   );
   console.log(
-    "PASS independent synthetic catalog schema, 6 distinct typed controls, real local quote validation. No external network, upload, approval, or tool run.",
+    "Passed two different unseen schemas with simulated layout selection and deterministic fallback, mobile workbench readiness, and real local quote validation. No external network or tool run.",
   );
 } finally {
   await browser.close();

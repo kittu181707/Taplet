@@ -826,9 +826,6 @@
 .instrument:focus-visible {
   outline: 2px solid var(--focus);
 }
-.instrument .studio > .primary {
-  scroll-margin-bottom: 18px;
-}
 /* Let the session handle scrolling so a swipe over an input also reveals
    the rest of the form, including the review action. */
 /* OpenUI compositions adapt to their container, including the saved-app sheet. */
@@ -1005,20 +1002,6 @@
   .session .guided.instrument:has(.studio-controls[data-split="true"]) {
     width: min(826px, 100%);
     max-width: 826px;
-  }
-  .instrument .studio:has(.studio-controls[data-split="true"]) {
-    grid-template-columns: 1fr auto;
-    align-items: center;
-  }
-  .instrument
-    .studio:has(.studio-controls[data-split="true"])
-    > :is(fieldset, p) {
-    grid-column: 1/-1;
-  }
-  .instrument .studio:has(.studio-controls[data-split="true"]) > .primary {
-    grid-column: 2;
-    min-width: 210px;
-    width: auto;
   }
 }
 @container instrument (min-width:660px) {
@@ -1400,4 +1383,234 @@
 }
 .studio .studio-field:has(.field-issue) {
   scroll-margin: 12px;
+}
+
+/* Workbench stages: the selected tool's inputs and actual returned artifacts. */
+.studio-flow-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.studio-flow-heading h3 {
+  margin: 6px 0 0;
+  color: var(--ink);
+  font-size: clamp(19px, 2.5vw, 26px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.studio-kicker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.studio-kicker span {
+  display: grid;
+  place-items: center;
+  min-width: 23px;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.studio-readiness {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  min-width: min(136px, 100%);
+  justify-self: end;
+}
+.studio-readiness progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--line);
+  color: var(--ink);
+}
+.studio-readiness progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.studio-readiness progress::-webkit-progress-value {
+  background: var(--ink);
+}
+.studio-readiness progress::-moz-progress-bar {
+  background: var(--ink);
+}
+
+.studio-controls[data-split="true"] :is(.studio-lead, .studio-rail) {
+  padding: clamp(10px, 2.1cqw, 18px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.studio-controls[data-split="true"] .studio-lead {
+  background: #fff;
+}
+.studio-controls[data-split="true"] .studio-rail {
+  background: var(--soft);
+}
+.studio .studio-label-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+}
+.studio .studio-field-note {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 10px;
+}
+.studio .studio-tuning-label {
+  margin: 0;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 640;
+}
+.studio-controls .extras {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.studio-controls .extras summary {
+  min-height: 40px;
+  padding: 7px 12px;
+  color: var(--ink);
+}
+.studio-controls .extras[open] .optional-fields {
+  border-width: 1px 0 0;
+  border-radius: 0 0 12px 12px;
+  margin-top: 0;
+}
+.studio-extra-count {
+  min-width: 20px;
+  padding: 1px 4px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 10px;
+  text-align: center;
+}
+.studio-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--soft);
+}
+.studio-review > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.studio-review strong {
+  font-size: 13px;
+}
+.studio .studio-review > .primary {
+  min-height: 44px;
+  padding-inline: 16px;
+  background: var(--accent);
+  white-space: nowrap;
+}
+.studio-review .primary:disabled {
+  white-space: normal;
+}
+
+.studio-results {
+  container: output-board / inline-size;
+}
+.studio-output-count {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.studio-output-index {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 4px 3px 7px;
+  scrollbar-width: thin;
+}
+.studio .studio-output-index button {
+  flex: 0 0 auto;
+  min-height: 37px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.studio .studio-output-index button:hover {
+  background: #fff;
+  border-color: var(--ink);
+}
+.studio-output-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  min-width: 0;
+}
+.studio-output-slot {
+  min-width: 0;
+  outline-offset: 3px;
+  border-radius: 15px;
+  scroll-margin-top: 12px;
+}
+.studio-output-slot:focus-visible,
+.studio-output-slot:focus-within {
+  outline: 2px solid var(--focus);
+}
+.studio .studio-output-slot > .asset {
+  border-color: var(--line);
+}
+@container output-board (min-width: 750px) {
+  .studio-output-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio-output-slot:is(:first-child, [data-kind="text"]) {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 520px) {
+  .studio-flow-heading,
+  .studio-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio-readiness {
+    justify-self: start;
+  }
+  .studio-output-count {
+    justify-self: start;
+  }
+  .studio .studio-review > .primary {
+    width: 100%;
+  }
 }

@@ -17,6 +17,7 @@ function line(step: number, price: number, cost?: number | null) {
     result: { cost, receiptId: "private-id", sourceJSON: "private-input" },
   };
 }
+const words = (html: string) => html.replace(/<[^>]*>/g, "");
 function render(...steps: Line[]) {
   return renderToStaticMarkup(createElement(JobReceipt, { steps }));
 }
@@ -40,15 +41,15 @@ test("chain itemizes actual Monid charges and limits without exposing raw data",
   assert.match(html, /<svg[^>]*class="[^"]*\breceipt-icon\b/);
   assert.doesNotMatch(html, /receipt-note/);
   assert.match(
-    html,
+    words(html),
     /Tool 1.*Provider 1.*Approved max \$0\.02 · Charged \$0\.01/,
   );
   assert.match(
-    html,
+    words(html),
     /Tool 2.*Provider 2.*Approved max \$0\.001 · Charged \$0\.000117/,
   );
   assert.match(
-    html,
+    words(html),
     /Tool 3.*Provider 3.*Approved max \$0\.00 · Charged \$0\.00/,
   );
   assert.doesNotMatch(html, /private-|<details[^>]* open/);
@@ -56,7 +57,7 @@ test("chain itemizes actual Monid charges and limits without exposing raw data",
 
 test("missing or invalid actuals never turn into a free call or a partial total", () => {
   const a = line(1, 0.02, 0.01);
-  for (const cost of [null, undefined, NaN, Infinity, -1]) {
+  for (const cost of [null, undefined, NaN, Infinity, -1, 0.0000001, 1e40]) {
     const html = render(a, line(2, 0.01, cost));
     assert.match(html, /Total pending/);
     assert.match(html, /Charge unconfirmed/);
@@ -84,4 +85,14 @@ test("review is not a charge; waiting and failed paid steps prevent a final tota
     assert.match(html, reason);
     assert.doesNotMatch(html, /Task total|Tool 3/);
   }
+});
+
+test("pending and reported states are distinct even for the same chain", () => {
+  const first = line(1, 0.003, 0.002879);
+  assert.match(render(first), /data-charge="reported"/);
+  assert.match(render(first, line(2, 0.003)), /data-charge="pending"/);
+  assert.match(
+    render(first, line(2, 0.003, 0.000117)),
+    /Task total \$0\.002996/,
+  );
 });
