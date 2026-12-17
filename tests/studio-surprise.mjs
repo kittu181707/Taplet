@@ -85,8 +85,12 @@ const infer = async (prompt, data, shape) =>
     forms: [
       {
         index: 0,
-        layout: "canvas",
-        lead: [0],
+        program:
+          "root = Controls([" +
+          data.records[0].fields
+            .map((f) => f.control + '("' + f.index + '")')
+            .join(", ") +
+          '], "canvas", "0")',
         featured: [],
         expanded: [],
         reuse: [
@@ -179,7 +183,7 @@ try {
     reducedMotion: "reduce",
   });
   p.setDefaultTimeout(9000);
-  const local = "http://127.0.0.1:" + (process.env.PORT || 3000);
+  const local = "http://localhost:" + (process.env.PORT || 3000);
   const calls = [],
     errors = [],
     unexpected = [];

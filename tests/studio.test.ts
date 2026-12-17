@@ -4,7 +4,7 @@ import { assets } from "../server/assets";
 import { findStudios, studioTicket, refreshStudio } from "../server/studio";
 import { decode, type Transport } from "../server/engine";
 import { type ToolInput } from "../lib/workspace";
-import { resultSurface } from "../lib/studio";
+import { outputPlan, resultSurface } from "../lib/studio";
 const amount = (value: number) => ({ currency: "USD", value });
 const per = (value: number, per = 60, unit = "second") => ({
   amount: amount(value),
@@ -404,4 +404,40 @@ test("schema controls keep embedded strings inert, and file extensions override 
     })[0].kind,
     "image",
   );
+});
+
+test("model-written controls keep inspected bindings and reject injected programs", async () => {
+  const { arrange, presentation } = await import("../server/presentation");
+  const { send } = service();
+  const app = (await findStudios("transform video", Infinity, send)).options[0]
+    .studio!;
+  const draft = app.program.replace("])", '], "canvas", "1,0")');
+  const plan = (program: string) =>
+    arrange(app, presentation.parse({ program }));
+  assert.equal(plan(draft).program, draft);
+  assert.deepEqual(plan(draft).lead, [1, 0]);
+  for (const bad of [
+    draft.replace('"0"', '"1"'),
+    draft.replace("Attachment", "Mutation"),
+    draft + '\nrun = Query("run", {})',
+    draft.replace('"1,0"', '"1000"'),
+  ]) {
+    assert.equal(plan(bad).program, app.program);
+  }
+});
+test("output programs can focus an asset, never invent a binding or remote action", () => {
+  const files = [{ kind: "audio" as const }, { kind: "document" as const }];
+  const draft = 'root = Outputs([AudioCompare("0"), DocumentLink("1")], "1")';
+  assert.equal(outputPlan(files, "audio", draft).program, draft);
+  for (const bad of [
+    draft.replace("AudioCompare", "VideoCompare"),
+    draft.replace('"0"', '"1"'),
+    draft.replace('], "1"', '], "2"'),
+    draft + '\nrenew = Mutation("run", {})',
+  ]) {
+    assert.equal(
+      outputPlan(files, "audio", bad).program,
+      resultSurface(files, "audio"),
+    );
+  }
 });

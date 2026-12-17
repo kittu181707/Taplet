@@ -9,6 +9,10 @@ import React, {
   type ReactNode,
 } from "react";
 import {
+  action,
+  reactive,
+  useStateField,
+  useTriggerAction,
   createLibrary,
   defineComponent,
   Renderer,
@@ -58,7 +62,7 @@ import {
   kinds,
   timedCues,
   reviewKinds,
-  resultLayout,
+  outputPlan,
   passages,
   durationScale,
   isTemporary,
@@ -74,6 +78,8 @@ import { TextWorkspace, DocumentPreview } from "./text-workspace";
 import { MediaDeck, Picture } from "./media";
 import { stageFile, uploadLimit } from "@/lib/upload";
 import { post } from "./use-flow";
+import { readBalance } from "./dashboard";
+import { dollars } from "@/lib/workspace";
 
 type FileItem = { file: File; src: string };
 type Binding = {
@@ -1455,6 +1461,47 @@ const inputs = createLibrary({
   components: [Controls, RequestFit, ...controls],
   root: "Controls",
 });
+// A query is allowed to read the balance only after a deliberate tap.
+// No user input, rates or provider instructions can change its destination.
+const Balance = defineComponent({
+  name: "Balance",
+  description: "Check the available Monid balance without leaving setup",
+  props: z.object({ open: reactive(z.boolean()), label: z.string() }),
+  component: ({ props }) => {
+    const open = useStateField("open", props.open);
+    return (
+      <button
+        type="button"
+        className="balance-check"
+        aria-pressed={open.value}
+        onClick={() => open.setValue(!open.value)}
+      >
+        <span aria-live="polite">
+          {open.value ? props.label || "Checking…" : "Check balance"}
+        </span>
+      </button>
+    );
+  },
+});
+const balanceLibrary = createLibrary({
+  components: [Balance],
+  root: "Balance",
+});
+const balanceTools = {
+  wallet: async ({ open }: Record<string, unknown>) => {
+    if (open !== true) return { label: "" };
+    const amount = await readBalance(true);
+    return {
+      label:
+        amount === null
+          ? "Balance unavailable"
+          : dollars(amount) + " available",
+    };
+  },
+};
+const balanceProgram =
+  'root = Balance($open, walletData.label)\n$open = false\nwalletData = Query("wallet", {open: $open}, {label: ""})';
+
 export function StudioForm({
   studio,
   request = "",
@@ -1813,7 +1860,14 @@ export function StudioForm({
       <div className="studio-review">
         <div>
           {studio.rate && <strong>{studio.rate}</strong>}
-          <small>Approval required</small>
+          {studio.rate && (
+            <Renderer
+              response={balanceProgram}
+              library={balanceLibrary}
+              toolProvider={balanceTools}
+              isStreaming={false}
+            />
+          )}
         </div>
         <button
           type="button"
@@ -2278,14 +2332,26 @@ const preview = (name: string) =>
       />
     ),
   });
+const refreshState = createContext(false);
 const Results = defineComponent({
   name: "Outputs",
   description: "Provider results",
-  props: z.object({ children: z.array(z.any()) }),
+  props: z.object({
+    children: z.array(z.any()),
+    selection: reactive(z.string()),
+    visible: z.string(),
+    refresh: action().optional(),
+  }),
   component: ({ props }) => {
+    const trigger = useTriggerAction();
+    const pending = useContext(refreshState);
+    const selection = useStateField("selection", props.selection);
     const render = useRenderNode(),
       assets = useContext(output);
-    const [active, pick] = useState(0);
+    const pick = (i: number) => selection.setValue(String(i));
+    const active = assets[Number(props.visible)] ? Number(props.visible) : 0;
+    const all = props.visible === "all";
+    const focus = useRef<number | null>(null);
     const titles = React.useMemo(
       () =>
         assets.map(
@@ -2298,6 +2364,23 @@ const Results = defineComponent({
     );
     const indexPrefix = useId();
     const targets = useRef<(HTMLDivElement | null)[]>([]);
+    useEffect(() => {
+      if (focus.current === null || String(focus.current) !== props.visible)
+        return;
+      const target = targets.current[focus.current];
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "nearest" });
+      focus.current = null;
+    }, [props.visible]);
+    useEffect(() => {
+      if (all) return;
+      targets.current.forEach((node, i) => {
+        if (i !== active)
+          node
+            ?.querySelectorAll("video,audio")
+            .forEach((media) => (media as HTMLMediaElement).pause());
+      });
+    }, [active, all]);
     const gallery =
       assets.length > 1 && assets.every((a) => a.kind === "image");
     const current = Math.min(active, assets.length - 1);
@@ -2305,6 +2388,16 @@ const Results = defineComponent({
       <div className="outputs">
         {!gallery && assets.length > 1 && (
           <nav className="studio-output-index" aria-label="Jump to an output">
+            <button
+              type="button"
+              aria-pressed={all}
+              onClick={() => {
+                focus.current = null;
+                selection.setValue("all");
+              }}
+            >
+              All
+            </button>
             {assets.map((asset, i) => {
               const { icon: Icon } = outputStyles[asset.kind];
               return (
@@ -2312,10 +2405,13 @@ const Results = defineComponent({
                   type="button"
                   key={i}
                   aria-controls={indexPrefix + i}
+                  aria-pressed={!all && i === active}
                   onClick={() => {
-                    const target = targets.current[i];
-                    target?.focus({ preventScroll: true });
-                    target?.scrollIntoView({ block: "start" });
+                    if (!all && i === active) targets.current[i]?.focus();
+                    else {
+                      focus.current = i;
+                      pick(i);
+                    }
                   }}
                 >
                   <Icon size={14} aria-hidden="true" />
@@ -2381,6 +2477,7 @@ const Results = defineComponent({
                   targets.current[i] = node;
                 }}
                 className="studio-output-slot"
+                hidden={!all && i !== active}
                 data-kind={asset.kind}
                 tabIndex={-1}
                 role="group"
@@ -2394,6 +2491,21 @@ const Results = defineComponent({
           </div>
         ) : (
           render(props.children)
+        )}
+        {props.refresh && (
+          <div className="file-row">
+            <small>Download before the provider removes the file.</small>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                void trigger("Refresh links", undefined, props.refresh)
+              }
+            >
+              <RefreshCw size={14} />
+              {pending ? "Checking…" : "Refresh links"}
+            </button>
+          </div>
         )}
       </div>
     );
@@ -2439,12 +2551,31 @@ export function StudioResults({
     ? String(quote.input[original.section]?.[original.key])
     : "";
   const sourceKind = src.startsWith("https://") ? original?.file : undefined;
-  const { program, paired, captions } = React.useMemo(
-    () => resultLayout(files, sourceKind),
-    [files, sourceKind],
+  const { nodes, initial, paired, captions } = React.useMemo(
+    () => outputPlan(files, sourceKind, result.program),
+    [files, sourceKind, result.program],
   );
+  const canRefresh =
+    !!result.receiptId && files.some((f) => f.url?.startsWith("https://"));
+  // Only trusted code supplies actions. Never expose discovery, approval,
+  // upload, arbitrary URLs or paid execution to the language runtime.
+  const program = [
+    "root = Outputs([" +
+      nodes.join(", ") +
+      "], $selected, visible.index" +
+      (canRefresh ? ", Action([@Run(renew)])" : "") +
+      ")",
+    '$selected = "' + initial + '"',
+    'visible = Query("select_outputs", {index: $selected}, {index: "' +
+      initial +
+      '"})',
+    ...(canRefresh ? ['renew = Mutation("refresh_links", {})'] : []),
+  ].join("\n");
 
+  const lock = useRef(false);
   async function refresh() {
+    if (lock.current || !canRefresh) return;
+    lock.current = true;
     wait(true);
     set("");
     try {
@@ -2467,9 +2598,25 @@ export function StudioResults({
     } catch (e) {
       set(e instanceof Error ? e.message : "Could not refresh the result.");
     } finally {
+      lock.current = false;
       wait(false);
     }
   }
+  const tools = React.useMemo(
+    () => ({
+      select_outputs: async ({ index }: Record<string, unknown>) => ({
+        index:
+          typeof index === "string" && files.some((_, i) => String(i) === index)
+            ? index
+            : "all",
+      }),
+      refresh_links: async () => {
+        await refresh();
+        return { done: true };
+      },
+    }),
+    [files, canRefresh, quote.id],
+  );
   const singleTitle = React.useMemo(
     () =>
       files.length === 1 && files[0].text
@@ -2536,24 +2683,18 @@ export function StudioResults({
             value={{ edits: result.textEdits, update: onTextEdit }}
           >
             <output.Provider value={files}>
-              <Renderer
-                library={players}
-                response={program}
-                isStreaming={false}
-              />
+              <refreshState.Provider value={pending}>
+                <Renderer
+                  library={players}
+                  toolProvider={tools}
+                  response={program}
+                  isStreaming={false}
+                />
+              </refreshState.Provider>
             </output.Provider>
           </textEditor.Provider>
         </originalMedia.Provider>
       </handoff.Provider>
-      {result.receiptId && files.some((f) => f.url?.startsWith("https://")) && (
-        <div className="file-row">
-          <small>Download before the provider removes the file.</small>
-          <button type="button" disabled={pending} onClick={refresh}>
-            <RefreshCw size={14} />
-            {pending ? "Checking…" : "Refresh links"}
-          </button>
-        </div>
-      )}
       {status && <small role="status">{status}</small>}
     </div>
   );

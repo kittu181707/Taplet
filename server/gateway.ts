@@ -132,6 +132,7 @@ export async function model<T>(
   prompt: string,
   data: unknown,
   schema: z.ZodType<T>,
+  budgetMs = 24000,
 ): Promise<T> {
   const messages = [
     {
@@ -147,7 +148,7 @@ export async function model<T>(
     prompt,
     { data, models: configured.map((r) => r.model) },
     async () => {
-      const deadline = Date.now() + 24000;
+      const deadline = Date.now() + budgetMs;
       let next = Infinity;
       for (const route of configured) {
         const target = route.model + "@" + route.key;

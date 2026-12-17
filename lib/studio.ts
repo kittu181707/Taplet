@@ -358,6 +358,7 @@ export function resultLayout(files: Asset[], source?: Control["file"]) {
     return name + '("' + i + '")';
   });
   return {
+    nodes,
     program: "root = Outputs([" + nodes.join(", ") + "])",
     paired,
     captions: captions >= 0,
@@ -378,4 +379,43 @@ export function durationInput(f: Control, seconds: number) {
 export function inputLabel(f: Control) {
   if (measurementScale(f)) return "Duration (seconds)";
   return f.file ? caption(f.key).replace(/ urls?$/i, "") : caption(f.key);
+}
+
+// A result may switch between a collection and a focused item, but every
+// editor must remain bound to the same original asset throughout a run.
+export function outputPlan(
+  files: Asset[],
+  source?: Control["file"],
+  draft?: string,
+) {
+  const base = resultLayout(files, source);
+  const allowed = files.map((f, i) => {
+    const standard = kinds[f.kind] + '("' + i + '")';
+    return [...new Set([base.nodes[i], standard])];
+  });
+  const match = draft
+    ?.trim()
+    .match(/^root\s*=\s*Outputs\(\s*\[([^\]]+)\]\s*,\s*"(all|\d+)"\s*\)$/);
+  const calls = match?.[1].split(",").map((x) => x.trim());
+  const selected = match?.[2];
+  const valid =
+    !!calls &&
+    calls.length === files.length &&
+    calls.every((call, i) => allowed[i].includes(call)) &&
+    (selected === "all" ||
+      (String(Number(selected)) === selected && !!files[Number(selected)]));
+  const nodes = valid ? calls : base.nodes;
+  const initial = valid ? selected! : "all";
+  return {
+    ...base,
+    allowed,
+    valid,
+    initial,
+    nodes,
+    captions: nodes.some((n) => n.startsWith("CaptionStudio(")),
+    paired: nodes.some((n) => /^(CaptionStudio|SourceEditor)\(/.test(n)),
+    program: valid
+      ? "root = Outputs([" + nodes.join(", ") + '], "' + initial + '")'
+      : base.program,
+  };
 }

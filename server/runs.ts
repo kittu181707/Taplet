@@ -118,6 +118,17 @@ export function journal({ send, render, directory: dir }: Dependencies) {
             }
           })
         : undefined;
+      const inputs = ticket.studio?.fields.filter(
+        (f) => f.file && ticket.input[f.section]?.[f.key],
+      );
+      const original = inputs?.length === 1 ? inputs[0] : undefined;
+      const source =
+        original &&
+        String(ticket.input[original.section]?.[original.key]).startsWith(
+          "https://",
+        )
+          ? original.file
+          : undefined;
       const result =
         reused ??
         (await render(
@@ -126,6 +137,7 @@ export function journal({ send, render, directory: dir }: Dependencies) {
           ticket.minutes,
           session,
           !ticket.icon,
+          source,
         ));
       await finish(dir, session, id, nonce, {
         ...base,

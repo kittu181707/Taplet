@@ -1,4 +1,4 @@
-import { resultSurface } from "@/lib/studio";
+import { outputPlan, type Control } from "@/lib/studio";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { iconSchema } from "@/lib/dock-icon";
 import { designPrompt } from "./icon-design";
@@ -147,16 +147,42 @@ export async function present(
   minutes: number | null,
   session: string,
   needsIcon = true,
+  source?: Control["file"],
 ): Promise<Result> {
-  if (artifact.assets?.length)
+  if (artifact.assets?.length) {
+    const files = artifact.assets;
+    const base = outputPlan(files, source);
+    let view = base;
+    if (files.length > 1 || base.allowed.some((a) => a.length > 1)) {
+      try {
+        checkData(goal);
+        const draft = await model(
+          'Compose the result screen in OpenUI Lang. Return {"program":"..."} with exactly root = Outputs([calls], "selection"). For each output choose one exact call from its allowed list, preserving order and indexes. Prefer specialized interactive editors, synchronized captions and original comparisons where useful. Prefer the plain player/editor only for a request to inspect the raw file or source. Selection is "all" for a board or a quoted zero-based output index to focus first when one result answers the request. No other syntax or actions.',
+          {
+            goal,
+            source,
+            outputs: files.map((f, i) => ({
+              kind: f.kind,
+              allowed: base.allowed[i],
+            })),
+          },
+          z.object({ program: z.string().max(2500) }),
+          3500,
+        );
+        view = outputPlan(files, source, draft.program);
+      } catch {
+        /* A presentation failure cannot invalidate a completed run. */
+      }
+    }
     return {
       ...artifact,
-      program: resultSurface(artifact.assets),
+      program: view.program,
       viewToken: "",
       minutes: null,
-      adapted: false,
+      adapted: view.valid,
       repaired: false,
     };
+  }
   const p = profile(artifact.rows);
   if (!p.count) return { ...artifact, ...fallback(p), viewToken: "" };
   const view = await compose(

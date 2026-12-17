@@ -82,6 +82,7 @@ try {
     summary: "Process your file",
   };
   const output = {
+    receiptId: "mock",
     rows: [],
     assets: [
       { kind: "audio", url: "https://media.example.org/sample.mp3" },
@@ -90,7 +91,8 @@ try {
       { kind: "image", url: "https://media.example.org/output.jpg" },
       { kind: "video", url: "https://media.example.org/output.mp4" },
     ],
-    program: "root = Outputs([])",
+    program:
+      'root = Outputs([AudioPlayer("0"), PassageEditor("1"), DocumentLink("2"), ImagePreview("3"), VideoPlayer("4")], "0")',
     cost: 0.2,
     minutes: null,
     fetchedAt: Date.now(),
@@ -104,6 +106,8 @@ try {
     const d = r.request().postDataJSON();
     requests.push(d.action);
     if (d.action === "usage") return r.fulfill({ json: { available: 5 } });
+    if (d.action === "links")
+      return r.fulfill({ json: { assets: output.assets } });
     if (d.action === "approve") return r.fulfill({ json: output });
     if (!d.selection)
       return r.fulfill({
@@ -139,7 +143,7 @@ try {
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   await p.route("**/catalog-preview", (route) => route.fulfill({ json: [] }));
   await p.route("**/recent-apps*", (route) => route.fulfill({ json: [] }));
-  await p.goto("http://127.0.0.1:" + (process.env.PORT || 3000), {
+  await p.goto("http://localhost:" + (process.env.PORT || 3000), {
     timeout: 60000,
   });
   await p.getByLabel("Describe your task").fill("new operation");
@@ -255,7 +259,8 @@ try {
   await click("Approve $0.20 & run");
   await p.getByRole("heading", { name: "Results", exact: true }).waitFor();
   const outputs = p.getByRole("navigation", { name: "Jump to an output" });
-  assert.equal(await outputs.getByRole("button").count(), 5);
+  assert.equal(await outputs.getByRole("button").count(), 6);
+  assert.equal(await p.locator(".studio-output-slot:visible").count(), 1);
   await outputs
     .getByRole("button", { name: "2. Text", exact: true })
     .press("Enter");
@@ -263,6 +268,11 @@ try {
     .getByRole("group", { name: "Output 2, Text", exact: true })
     .and(p.locator(":focus"))
     .waitFor();
+  assert.equal(await p.locator(".studio-output-slot:visible").count(), 1);
+  await click("Refresh links");
+  await p.getByText("Links refreshed").waitFor();
+  await outputs.getByRole("button", { name: "All", exact: true }).click();
+  await p.locator(".studio-output-slot:visible").nth(4).waitFor();
   const edited = p.getByLabel("Editable result");
   await click("Pick passages");
   const passages = p.locator(".passage-list button");
@@ -276,6 +286,14 @@ try {
     .click();
   assert.equal(await edited.inputValue(), "New text\nSecond line\nLast line");
   await edited.fill("Changed text");
+  await outputs.getByRole("button", { name: "1. Audio", exact: true }).click();
+  await p
+    .locator(".studio-output-slot[hidden]")
+    .first()
+    .waitFor({ state: "attached" });
+  await outputs.getByRole("button", { name: "All", exact: true }).click();
+  await edited.waitFor();
+  assert.equal(await edited.inputValue(), "Changed text");
   await p.getByLabel("Find in result").fill("text");
   await click("Next match");
   assert.equal(
@@ -290,11 +308,25 @@ try {
   await p.locator(".asset video").waitFor();
   assert.equal(await p.locator(".asset").count(), 5);
   assert.equal(await p.locator(".asset audio").count(), 1);
-  assert.deepEqual(requests, ["plan", "upload", "plan", "approve", "usage"]);
+  assert.deepEqual(requests, [
+    "plan",
+    "upload",
+    "plan",
+    "approve",
+    "usage",
+    "links",
+  ]);
   await click("Run again");
   await p.locator("dialog .file-drop").waitFor();
   await click("Close saved apps");
-  assert.deepEqual(requests, ["plan", "upload", "plan", "approve", "usage"]);
+  assert.deepEqual(requests, [
+    "plan",
+    "upload",
+    "plan",
+    "approve",
+    "usage",
+    "links",
+  ]);
   await click("Minimize window");
   await click("Restore New Tool");
   assert.equal(
@@ -322,13 +354,17 @@ try {
     .locator(".studio-field [role=alert]")
     .filter({ hasText: "Choose a file up to 1 MB." })
     .waitFor();
+  await click("Check balance");
+  await p.getByText(/\$5(\.00)? available/).waitFor();
   assert.deepEqual(requests, [
     "plan",
     "upload",
     "plan",
     "approve",
     "usage",
+    "links",
     "plan",
+    "usage",
   ]);
   assert.deepEqual(failures, []);
   console.log(

@@ -91,7 +91,7 @@ export function useTapFeedback() {
 // Display only. Approval and funding always consult the server independently.
 let balance: { value: number; at: number } | undefined;
 let pending: Promise<number | null> | undefined;
-function readBalance(force = false) {
+export function readBalance(force = false) {
   if (pending) return pending;
   if (!force && balance && Date.now() - balance.at < 15_000)
     return Promise.resolve(balance.value);
