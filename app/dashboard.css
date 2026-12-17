@@ -21,64 +21,92 @@
   }
 }
 
-header .brand strong {
-  position: relative;
-  display: inline-block;
-  font-weight: 850;
-}
 header .brand {
   position: relative;
   font-size: 26px;
   letter-spacing: -0.075em;
 }
-
-.brand strong span {
-  display: inline-block;
+.taplet-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.31em;
 }
-.brand strong b {
+.taplet-lockup svg {
+  width: 1.12em;
+  height: 1.12em;
+}
+.taplet-lockup strong {
+  font-weight: 850;
+}
+.taplet-lockup b {
+  display: inline-block;
   font-weight: inherit;
-  display: inline-block;
 }
-.brand strong svg {
-  width: 0.68em;
-  height: 0.68em;
-  position: absolute;
-  left: calc(0.28em + var(--i) * 0.685em);
-  top: 50%;
+.taplet-window {
   opacity: 0;
-  stroke-width: 1.5;
-  pointer-events: none;
+  transform-origin: 4px 4px;
+}
+.taplet-pointer {
+  transform-origin: 14px 14px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .masthead .brand b {
-    animation: unfold-letter 0.38s calc(0.68s + var(--i) * 0.09s) var(--ease)
-      backwards;
+  .taplet-pointer {
+    animation: taplet-press 1.1s var(--ease);
   }
-  .masthead .brand strong svg {
-    animation: symbol-reveal calc(0.95s + var(--i) * 0.04s)
-      calc(var(--i) * 0.05s) var(--ease) backwards;
+  .taplet-window {
+    animation: taplet-open 1.1s var(--ease);
   }
-  @keyframes symbol-reveal {
-    0% {
-      opacity: 0;
-      transform: translate(-125%, 45%) rotate(-18deg) scale(0.4);
+  .taplet-lockup b {
+    animation: taplet-wave 0.38s calc(0.32s + var(--i) * 0.045s) var(--ease);
+  }
+  @keyframes taplet-press {
+    0%,
+    100% {
+      transform: none;
     }
-    38%,
-    66% {
-      opacity: 1;
-      transform: translate(-50%, -50%);
+    22% {
+      transform: translate(-5px, -5px);
     }
-    88%,
+    29% {
+      transform: translate(-5px, -5px) scale(0.76);
+    }
+    46%,
+    74% {
+      transform: translate(4px, 4px) scale(0.82);
+      fill: #161513;
+    }
+  }
+  @keyframes taplet-open {
+    0%,
+    28%,
     100% {
       opacity: 0;
-      transform: translate(calc(-50% - var(--i) * 0.22em), -100%) rotate(10deg)
-        scale(0.25);
+      transform: scale(0.41);
+    }
+    33%,
+    88% {
+      opacity: 1;
+    }
+    53% {
+      opacity: 1;
+      transform: scale(1.04);
+    }
+    65%,
+    76% {
+      opacity: 1;
+      transform: scale(1);
     }
   }
-  @keyframes unfold-letter {
-    from {
-      opacity: 0;
-      transform: translateY(25%) scale(0.85);
+  @keyframes taplet-wave {
+    0%,
+    100% {
+      transform: none;
+    }
+    38% {
+      transform: translateY(-0.1em);
+    }
+    72% {
+      transform: translateY(0.025em);
     }
   }
 }

@@ -7,35 +7,6 @@ import type { RecentDockApp } from "./desktop";
 import { product } from "./identity";
 import { TaskIcon } from "./lazy-icons";
 
-// The six small drawings give way to the letters of the wordmark.
-const stamps = [
-  <path
-    key="sun"
-    fill="#ffbf59"
-    d="M12 1L15 5L20 4L19 9L23 12L19 15L20 20L15 19L12 23L9 19L4 20L5 15L1 12L5 9L4 4L9 5Z"
-  />,
-  <path
-    key="heart"
-    fill="#ed8b91"
-    d="M12 21Q1 13 2 8Q4 0 12 6Q20 0 22 8Q23 13 12 21Z"
-  />,
-  <path
-    key="note"
-    fill="#91b8d8"
-    d="M10 16V4L21 2V8L14 9V17C14 24 2 24 2 18Q2 13 10 16Z"
-  />,
-  <g key="flower" fill="#e8abc1">
-    <path d="M8 7C7 0 17 0 16 7C24 4 25 15 18 14C23 21 13 24 12 17C10 24 1 21 6 14C-1 15 0 4 8 7Z" />
-    <circle cx="12" cy="11" r="3" fill="#ffe59d" />
-  </g>,
-  <path
-    key="star"
-    fill="#ffcf56"
-    d="M12 1Q15 1 16 8Q29 8 19 15Q22 26 12 19Q2 26 5 15Q-5 8 8 8Q9 1 12 1Z"
-  />,
-  <path key="moon" fill="#baacdb" d="M20 15A10 10 0 1 1 10 2Q6 17 20 15Z" />,
-];
-
 export function Brand({
   disabled,
   home,
@@ -51,25 +22,46 @@ export function Brand({
       disabled={disabled}
       aria-label={product + " home"}
       onClick={home}
+      onFocus={(e) => {
+        if (e.currentTarget.matches(":focus-visible")) replay((n) => n + 1);
+      }}
       onPointerEnter={(e) => {
         if (e.pointerType === "mouse") replay((n) => n + 1);
       }}
     >
-      <strong key={play} aria-hidden>
-        {Array.from(product).map((letter, i) => (
-          <span key={i} style={{ "--i": i } as CSSProperties}>
-            <b>{letter}</b>
-            <svg
-              viewBox="0 0 24 24"
-              stroke="#492f32"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              {stamps[i]}
-            </svg>
-          </span>
-        ))}
-      </strong>
+      <span className="taplet-lockup" key={play} aria-hidden>
+        <svg viewBox="0 0 32 32">
+          <rect width="32" height="32" rx="8" fill="#161513" />
+          <rect x="18" y="4" width="10" height="10" rx="3" fill="#f09eb0" />
+          <rect x="4" y="18" width="10" height="10" rx="3" fill="#96b9f2" />
+          <rect x="4" y="4" width="10" height="10" rx="3" fill="#ffbf61" />
+          <g className="taplet-window">
+            <rect x="4" y="4" width="24" height="24" rx="4" fill="#ffbf61" />
+            <path
+              fill="#fffaf0"
+              d="M4 11h24v13a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4Z"
+            />
+            <g fill="#161513">
+              <circle cx="8" cy="7.5" r="1.2" />
+              <circle cx="12" cy="7.5" r="1.2" />
+              <rect x="8" y="15" width="14" height="2.5" rx="1.25" />
+              <rect x="8" y="20" width="9" height="2.5" rx="1.25" />
+            </g>
+          </g>
+          <path
+            className="taplet-pointer"
+            fill="#fffaf0"
+            d="M14 14 29 19.5 23.6 21.7 28.6 26.7 26 29.3 21 24.3 19 29Z"
+          />
+        </svg>
+        <strong>
+          {Array.from(product).map((letter, i) => (
+            <b key={i} style={{ "--i": i } as CSSProperties}>
+              {letter}
+            </b>
+          ))}
+        </strong>
+      </span>
     </button>
   );
 }
