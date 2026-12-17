@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useRef, useEffect, type CSSProperties } from "react";
-import { flushSync } from "react-dom";
-import { ArrowUpRight } from "lucide-react";
+import { memo, useState, type CSSProperties } from "react";
+import { positions, slot, useWheel, pitch } from "./use-wheel";
+import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import type { RecentDockApp } from "./desktop";
 import { product } from "./identity";
 import { TaskIcon } from "./lazy-icons";
@@ -123,243 +123,141 @@ export function Dock(props: RecentProps & { ready: boolean; active: number }) {
   );
 }
 
-const cards = [
-  ["create", "Describe a task"],
-  ["shelf", "Open library"],
-  ["search", "Explore tools"],
-  ["log", "View account"],
-  ["voice", "Voice input"],
-] as const;
-const positions = [0, 1, -1, 2, -2];
-// Keep the five visible positions in the closed range -2 through 2.
-const slot = (n: number) => ((((n + 2) % 5) + 5) % 5) - 2;
-export function RecentWheel(
-  props: RecentProps & {
-    disabled: boolean;
-    actions: Record<(typeof cards)[number][0], () => void>;
-  },
-) {
-  const [offset, setOffset] = useState(0);
-  const wheel = useRef<HTMLDivElement>(null);
-  const touch = useRef<{ x: number; y: number } | null>(null);
-  const moved = useRef(false);
-  const ordered = preview(props);
-  const rotate = useRef((_direction: number, _absolute = false) => {});
-  useEffect(() => {
-    const root = wheel.current!;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    const rotor = root.querySelector<HTMLElement>(".wheel-rotor")!;
-    let motion: Animation | undefined;
-    let settled = 0,
-      target = 0,
-      from = 0,
-      to = 0;
-
-    // Spin one composited layer. Recycle the edge prints only at a detent.
-    function settle(next: number) {
-      settled = next;
-      flushSync(() => setOffset(slot(settled)));
-    }
-    function move(start: number) {
-      from = start;
-      to = settled + Math.sign(target - settled);
-      if (Math.abs(to - start) < 0.001) {
-        settle(to);
-        return;
-      }
-      const angle = (position: number) => ({
-        transform: "rotate(calc(" + (position - settled) + " * var(--pitch)))",
-      });
-      const turn = rotor.animate([angle(from), angle(to)], {
-        duration: 260,
-        easing: "cubic-bezier(.2,.66,.28,1)",
-        fill: "forwards",
-      });
-      motion = turn;
-      turn.onfinish = () => {
-        if (motion !== turn) return;
-        motion = undefined;
-        turn.cancel();
-        settle(to);
-        if (target !== settled) move(settled);
-      };
-    }
-    rotate.current = (direction, absolute = false) => {
-      const progress = motion?.effect?.getComputedTiming().progress ?? 0;
-      const position = motion ? from + (to - from) * progress : settled;
-      const nearest = Math.round(position);
-      target = absolute
-        ? nearest + slot(direction - nearest)
-        : target + direction;
-      if (!absolute)
-        target = Math.max(nearest - 1, Math.min(nearest + 1, target));
-      motion?.cancel();
-      motion = undefined;
-      if (reduced.matches) {
-        settle(target);
-        return;
-      }
-      if (nearest !== settled) settle(nearest);
-      move(position);
-    };
-    let sum = 0,
-      previous = -Infinity,
-      consumed = false;
-    function scroll(e: WheelEvent) {
-      if (
-        !wheel.current ||
-        e.ctrlKey ||
-        e.metaKey ||
-        !e.deltaY ||
-        document.querySelector("dialog[open]") ||
-        !(e.target instanceof Element) ||
-        e.target.closest(".open-windows-list,.action-card,.error") ||
-        (e.target instanceof HTMLTextAreaElement &&
-          e.target.scrollHeight > e.target.clientHeight) ||
-        wheel.current.querySelector(".action-card:hover")
-      )
-        return;
-      // A trackpad keeps emitting smaller deltas after the fingers lift.
-      // Count the whole burst once, but accept a deliberate reversal at once.
-      if (e.timeStamp - previous > 145 || sum * e.deltaY < 0) {
-        sum = 0;
-        consumed = false;
-      }
-      previous = e.timeStamp;
-      if (consumed) return;
-      sum += e.deltaY * (e.deltaMode ? 36 : 1);
-      if (Math.abs(sum) < 24) return;
-      consumed = true;
-      rotate.current(Math.sign(sum));
-    }
-    window.addEventListener("wheel", scroll, { passive: true });
-    return () => {
-      window.removeEventListener("wheel", scroll);
-      motion?.cancel();
-    };
-  }, []);
+const prints = ["create", "shelf", "search", "log", "voice"];
+const Cover = memo(function Cover({
+  app,
+  edge,
+  opening,
+}: {
+  app: RecentDockApp;
+  edge: boolean;
+  opening: boolean;
+}) {
   return (
-    <div
-      className={"workspace-actions" + (ordered.length ? " dock" : "")}
-      ref={wheel}
-      role="group"
-      aria-label={ordered.length ? "Recent apps" : "Quick actions"}
-      onTouchStart={(e) => {
-        const p = e.touches[0];
-        moved.current = false;
-        touch.current =
-          e.touches.length === 1 ? { x: p.clientX, y: p.clientY } : null;
-      }}
-      onTouchEnd={(e) => {
-        const p = e.changedTouches[0],
-          start = touch.current;
-        touch.current = null;
-        if (!start) return;
-        const x = p.clientX - start.x,
-          y = start.y - p.clientY;
-        const change = Math.abs(x) > Math.abs(y) ? x : y;
-        if (Math.abs(change) > 28) {
-          moved.current = true;
-          rotate.current(Math.sign(change));
-        }
-      }}
-      onTouchCancel={() => {
-        touch.current = null;
-      }}
-    >
-      <div className="wheel-rotor">
-        {[...positions, -3, 3].map((initial, i) => {
-          const edge = i >= positions.length;
-          const position = edge ? initial : slot(initial + offset);
-          const index = edge ? positions.indexOf(slot(initial - offset)) : i;
-          const [kind, title] = cards[index];
-          const app = ordered[index];
-          const style = { "--position": position } as CSSProperties;
-          const caption = (
-            <span className="print-label" aria-hidden>
-              {app ? (
-                <>
-                  <TaskIcon app={app} />
-                  <span className="recent-caption">
-                    <small>{app.saved ? "Saved app" : "Recently used"}</small>
-                    <span className={edge ? "edge-label" : "dock-label"}>
-                      {app.title}
-                    </span>
-                  </span>
-                </>
-              ) : (
-                title
-              )}
-              {app && app === props.restoring ? (
-                <small>Opening…</small>
-              ) : (
-                <ArrowUpRight size={14} />
-              )}
-            </span>
-          );
-          if (edge)
+    <span className="app-cover" aria-hidden>
+      <span className="cover-meta">
+        {edge ? <span className="tile" /> : <TaskIcon app={app} />}
+        <span>
+          {opening ? "Opening…" : app.saved ? "Saved app" : "In this tab"}
+        </span>
+        <ArrowUpRight size={16} />
+      </span>
+      <span className={edge ? "edge-label" : "dock-label"}>{app.title}</span>
+    </span>
+  );
+});
+export function RecentWheel(props: RecentProps & { disabled: boolean }) {
+  const { root, offset, turn } = useWheel();
+  const apps = props.apps;
+  const current = apps[positions.indexOf(slot(-offset))];
+  return (
+    <section className="recent-wheel" aria-label="Recently used apps">
+      <div className="wheel-nav">
+        <button
+          type="button"
+          aria-label="Previous card"
+          disabled={props.disabled}
+          onClick={() => turn.current(1)}
+        >
+          <ChevronLeft size={16} />
+        </button>
+        <h2>Recent apps</h2>
+        <button
+          type="button"
+          aria-label="Next card"
+          disabled={props.disabled}
+          onClick={() => turn.current(-1)}
+        >
+          <ChevronRight size={16} />
+        </button>
+        <span className="sr-only" aria-live="polite">
+          {current?.title ?? "Empty slot"}
+        </span>
+      </div>
+      <div
+        className={"workspace-actions" + (apps.length ? " dock" : "")}
+        style={{ "--pitch": pitch + "deg" } as CSSProperties}
+        ref={root}
+        role="group"
+        aria-label={apps.length ? "Recent apps" : "No recent apps yet"}
+      >
+        <div className="wheel-rotor">
+          {[...positions, -3, 3].map((initial, i) => {
+            const edge = i >= positions.length;
+            const position = edge ? initial : slot(initial + offset);
+            const index = edge ? positions.indexOf(slot(initial - offset)) : i;
+            const app = apps[index];
+            const style = { "--position": position } as CSSProperties;
+            const kind = prints[index];
+            const caption = app ? (
+              <Cover app={app} edge={edge} opening={app === props.restoring} />
+            ) : null;
+            const classes =
+              "wheel-print " + kind + (app ? " used-print" : " empty-print");
+            if (edge || !app)
+              return (
+                <div
+                  key={initial}
+                  aria-hidden
+                  className={classes + (edge ? " edge-print" : "")}
+                  data-slot={edge ? undefined : position}
+                  style={style}
+                >
+                  {caption}
+                </div>
+              );
             return (
-              <div
+              <button
                 key={initial}
-                className={"wheel-print edge-print " + kind}
+                className={classes + " action-card"}
+                data-slot={position}
                 style={style}
-                aria-hidden
+                data-app={app.id}
+                data-reopen={app.id === undefined ? "" : undefined}
+                aria-busy={app === props.restoring || undefined}
+                aria-label={label(app)}
+                title={app.title}
+                disabled={props.disabled}
+                onClick={() => props.open(app)}
+                onFocus={(e) => {
+                  if (e.currentTarget.matches(":focus-visible"))
+                    turn.current(-initial, true);
+                }}
+                onKeyDown={(e) => {
+                  if (
+                    ![
+                      "ArrowLeft",
+                      "ArrowRight",
+                      "ArrowDown",
+                      "ArrowUp",
+                    ].includes(e.key)
+                  )
+                    return;
+                  e.preventDefault();
+                  const direction = ["ArrowRight", "ArrowUp"].includes(e.key)
+                    ? 1
+                    : -1;
+                  for (let d = 1; d <= 5; d++) {
+                    const next = positions.indexOf(
+                      slot(initial + direction * d),
+                    );
+                    if (!apps[next]) continue;
+                    root.current
+                      ?.querySelectorAll("button")
+                      [next]?.focus({ preventScroll: true });
+                    break;
+                  }
+                }}
               >
                 {caption}
-              </div>
+              </button>
             );
-          return (
-            <button
-              type="button"
-              key={kind}
-              className={"wheel-print action-card " + kind}
-              data-slot={position}
-              style={style}
-              data-app={app?.id}
-              data-reopen={app && app.id === undefined ? "" : undefined}
-              aria-busy={(app && app === props.restoring) || undefined}
-              aria-label={app ? label(app) : title}
-              title={app?.title ?? title}
-              disabled={props.disabled}
-              onPointerDown={() => {
-                moved.current = false;
-              }}
-              onClick={(e) => {
-                if (moved.current && e.detail) {
-                  moved.current = false;
-                  return;
-                }
-                if (app) props.open(app);
-                else props.actions[kind]();
-              }}
-              onFocus={(e) => {
-                if (e.currentTarget.matches(":focus-visible"))
-                  rotate.current(-positions[index], true);
-              }}
-              onKeyDown={(e) => {
-                if (
-                  !["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp"].includes(
-                    e.key,
-                  )
-                )
-                  return;
-                e.preventDefault();
-                const next = positions.indexOf(
-                  slot(
-                    positions[index] +
-                      (["ArrowRight", "ArrowUp"].includes(e.key) ? 1 : -1),
-                  ),
-                );
-                wheel.current
-                  ?.querySelectorAll("button")
-                  [next].focus({ preventScroll: true });
-              }}
-            >
-              {caption}
-            </button>
-          );
-        })}
+          })}
+        </div>
+        {!apps.length && (
+          <p className="empty-recents">Your apps will appear here</p>
+        )}
       </div>
-    </div>
+    </section>
   );
 }

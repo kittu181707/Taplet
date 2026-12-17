@@ -227,6 +227,35 @@ export async function openApp(
     };
   });
 }
+// Home only needs the latest name and icon for each saved app. Do not read
+// receipt inputs or send full versions when loading the launcher.
+export async function recentApps(owner: string, dir = directory) {
+  return shared(dir, (db) =>
+    db
+      .prepare(
+        `
+SELECT v.app AS appId,v.version,json_extract(v.data,'$.name') AS name,
+coalesce(json_extract(r.data,'$.ticket.icon'),json_extract(r.data,'$.result.icon')) AS icon
+FROM versions v
+LEFT JOIN runs r ON r.owner=v.owner AND
+ r.id=json_extract(v.data,'$.steps[' || json_extract(v.data,'$.index') || '].id')
+WHERE v.owner=? AND v.version=(SELECT max(version) FROM versions WHERE owner=v.owner AND app=v.app)
+ORDER BY json_extract(v.data,'$.savedAt') DESC,v.app
+`,
+      )
+      .all(owner)
+      .map((row) => ({
+        appId: String(row.appId),
+        version: Number(row.version),
+        name: String(row.name),
+        icon: resolveIcon(
+          String(row.name),
+          row.icon ? JSON.parse(String(row.icon)) : undefined,
+        ),
+      })),
+  );
+}
+
 export async function listApps(
   owner: string,
   dir = directory,

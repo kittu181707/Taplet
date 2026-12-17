@@ -105,10 +105,10 @@ try {
     .waitFor();
   const tab = await context.newPage();
   const tabCalls = [];
-  await tab.route("**/api/**", (route) => {
-    const { action } = route.request().postDataJSON();
+  await tab.route("**/recent-apps", (route) => {
+    const action = route.request().method();
     tabCalls.push(action);
-    if (action === "list")
+    if (action === "GET")
       return route.fulfill({
         json: [
           {
@@ -126,7 +126,7 @@ try {
   await tab
     .getByRole("button", { name: "Reopen Kept transcripts" })
     .waitFor({ timeout: 6000 });
-  assert.deepEqual(tabCalls, ["list"]);
+  assert.deepEqual(tabCalls, ["GET"]);
   assert.ok(
     !(await tab.evaluate(() =>
       localStorage

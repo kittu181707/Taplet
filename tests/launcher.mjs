@@ -115,7 +115,7 @@ try {
     await fits();
     assert.equal(await page.locator(".recents").count(), 0);
     assert.equal(
-      await page.locator(".workspace-actions .action-card").count(),
+      await page.locator(".workspace-actions .empty-print[data-slot]").count(),
       5,
     );
     assert.equal(await page.getByText("Find by format").count(), 0);
@@ -147,11 +147,8 @@ try {
     assert.equal(await build.isEnabled(), true);
     await input.fill("");
     assert.equal(previews, 1);
-    await press(button("Describe a task"));
-    assert.equal(
-      await input.evaluate((el) => document.activeElement === el),
-      true,
-    );
+    assert.equal(await page.locator(".workspace-actions button").count(), 0);
+    await page.getByText("Your apps will appear here").waitFor();
     assert.deepEqual(requests, []);
     const saved = button("Saved apps");
     await press(saved);
@@ -165,7 +162,7 @@ try {
       await page.evaluate(() => document.documentElement.scrollHeight),
       page.viewportSize().height,
     );
-    const center = page.locator(".action-card.create");
+    const center = page.locator(".wheel-print.create[data-slot]");
     if (touch) {
       const client = await page.context().newCDPSession(page);
       for (const dir of [1, -1]) {
@@ -217,13 +214,15 @@ try {
           direction > 0 ? "1" : "0",
         );
       }
-      await center.hover();
+      await page.mouse.move(683, 608);
       await page.mouse.wheel(0, 110);
       await page.waitForTimeout(330);
-      assert.equal(await center.getAttribute("data-slot"), "0");
+      assert.equal(await center.getAttribute("data-slot"), "1");
+      await press(button("Next card"));
+      await page.locator('.create[data-slot="0"]').waitFor();
       assert.equal(await page.evaluate(() => window.scrollY), 0);
     }
-    await press(button("Explore tools"));
+    await press(button("Search tools"));
     const query = page.getByLabel("Tool search");
     await query.waitFor();
     if (touch)

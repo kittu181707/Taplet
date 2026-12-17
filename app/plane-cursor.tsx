@@ -25,41 +25,47 @@ export function PlaneCursor() {
     function dialogChanged(e: Event) {
       if (!node.hidden && e.target instanceof HTMLDialogElement) layer();
     }
+    let previous: EventTarget | null = null;
+    let bank = 0;
     function hide() {
+      previous = null;
       node.hidden = true;
       document.documentElement.removeAttribute("data-plane");
     }
     function follow(e: PointerEvent) {
-      if (
-        e.pointerType !== "mouse" ||
-        !(e.target instanceof Element) ||
-        e.target.closest(
-          "input:not([type=checkbox],[type=radio]),textarea,[contenteditable],video,audio,iframe,[role=slider]",
-        )
-      ) {
-        if (!node.hidden) hide();
-        return;
-      }
-      if (node.hidden) {
-        layer();
-        node.hidden = false;
-        document.documentElement.setAttribute("data-plane", "");
-      }
-      if (node.hasAttribute("popover") !== !!e.target.closest("dialog"))
-        layer();
-      if (node.hasAttribute("popover")) {
-        node.classList.toggle(
-          "inverse",
-          !!e.target.closest('.primary,.resume-open,[aria-pressed="true"]'),
-        );
+      if (e.target !== previous || e.pointerType !== "mouse") {
+        if (
+          e.pointerType !== "mouse" ||
+          !(e.target instanceof Element) ||
+          e.target.closest(
+            "input:not([type=checkbox],[type=radio]),textarea,[contenteditable],video,audio,iframe,[role=slider]",
+          )
+        ) {
+          if (!node.hidden) hide();
+          return;
+        }
+        if (node.hidden) {
+          layer();
+          node.hidden = false;
+          document.documentElement.setAttribute("data-plane", "");
+        }
+        if (node.hasAttribute("popover") !== !!e.target.closest("dialog"))
+          layer();
+        if (node.hasAttribute("popover")) {
+          node.classList.toggle(
+            "inverse",
+            !!e.target.closest('.primary,.resume-open,[aria-pressed="true"]'),
+          );
+        }
+        previous = e.target;
       }
       node.style.transform =
         "translate3d(" + (e.clientX - 1) + "px," + (e.clientY - 1) + "px,0)";
-      if (e.movementX)
-        node.style.setProperty(
-          "--bank",
-          Math.max(-14, Math.min(e.movementX, 14)) + "deg",
-        );
+      const angle = Math.max(-14, Math.min(e.movementX, 14));
+      if (bank !== angle) {
+        bank = angle;
+        node.style.setProperty("--bank", angle + "deg");
+      }
     }
     function configure() {
       hide();

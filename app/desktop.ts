@@ -7,8 +7,8 @@ import {
   useState,
   useLayoutEffect,
 } from "react";
-import { post, reference } from "./use-flow";
-import type { Opened, Summary } from "@/lib/library";
+import { reference } from "./use-flow";
+import type { Opened } from "@/lib/library";
 import type { VersionRef } from "@/lib/workspace";
 
 export type DockApp = {
@@ -100,24 +100,46 @@ export function useDesktop() {
   useLayoutEffect(() => {
     const controller = new AbortController();
     try {
-      // A fresh tab only has opaque version references. Recover names and icons
-      // from this browser's authenticated library, never from another session.
-      if (sessionStorage.getItem(recentKey) === null) {
-        const order: unknown = JSON.parse(
+      const initial = savedEntries(
+        JSON.parse(sessionStorage.getItem(recentKey) ?? "[]"),
+      );
+      if (initial.length)
+        setRecent((live) =>
+          [
+            ...live,
+            ...initial.filter(
+              (saved) =>
+                !live.some(
+                  (entry) => entry.saved?.appId === saved.saved?.appId,
+                ),
+            ),
+          ].slice(0, dockLimit),
+        );
+      if (initial.length < dockLimit) {
+        // Older saves may predate local shortcuts. Resolve names against the
+        // current browser's library even with no local ordering information.
+        const stored: unknown = JSON.parse(
           localStorage.getItem(savedOrderKey) ?? "[]",
         );
-        if (Array.isArray(order) && order.length) {
-          post<Summary[]>({ action: "list" }, controller.signal)
-            .then((items) => {
-              if (controller.signal.aborted) return;
-              const restored = order.slice(0, dockLimit).flatMap((ref) => {
-                const match = items.find(
-                  (a) => a.appId === ref?.appId && a.version === ref?.version,
-                );
-                if (!match || removedSaved.current.has(match.appId)) return [];
-                const { name, icon, version, appId } = match;
-                return [{ title: name, icon, saved: { appId, version, name } }];
-              });
+        const order = Array.isArray(stored)
+          ? stored.map((ref) => ref?.appId)
+          : [];
+        fetch("/recent-apps", { signal: controller.signal, cache: "no-store" })
+          .then(async (res) => (res.ok ? await res.json() : []))
+          .then((items: (VersionRef & Pick<RecentDockApp, "icon">)[]) => {
+            if (controller.signal.aborted || !Array.isArray(items)) return;
+            const rank = (id: string) =>
+              order.includes(id) ? order.indexOf(id) : Infinity;
+            const restored = items
+              .filter((a) => !removedSaved.current.has(a.appId))
+              .sort((a, b) => rank(a.appId) - rank(b.appId))
+              .slice(0, dockLimit)
+              .map(({ name, version, appId, icon }) => ({
+                title: name,
+                icon,
+                saved: { appId, version, name },
+              }));
+            if (restored.length)
               setRecent((live) =>
                 [
                   ...live,
@@ -126,26 +148,13 @@ export function useDesktop() {
                   ),
                 ].slice(0, dockLimit),
               );
-            })
-            .catch(() => {})
-            .finally(() => {
-              if (!controller.signal.aborted) setHistoryReady(true);
-            });
-          return () => controller.abort();
-        }
+          })
+          .catch(() => {})
+          .finally(() => {
+            if (!controller.signal.aborted) setHistoryReady(true);
+          });
+        return () => controller.abort();
       }
-      const initial = savedEntries(
-        JSON.parse(sessionStorage.getItem(recentKey) ?? "[]"),
-      );
-      setRecent((live) =>
-        [
-          ...live,
-          ...initial.filter(
-            (saved) =>
-              !live.some((entry) => entry.saved?.appId === saved.saved?.appId),
-          ),
-        ].slice(0, dockLimit),
-      );
     } catch {
       // The current tab still keeps live workspaces when storage is unavailable.
     }

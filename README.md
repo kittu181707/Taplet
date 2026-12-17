@@ -10,7 +10,7 @@ A job that takes five minutes can come with a monthly subscription. Taplet lets 
 2. Compare up to three matches by provider and rate. Select a tool to open its controls, even when only one matches. The form comes from its live input schema.
 3. Tap a suggestion to reuse text, a date, a color or a link from your request. Available controls follow the selected tool’s schema. Review the quote. Each operation needs approval. The demo pays from a shared Monid wallet. A metered tool may need a higher authorization than the estimated usage. The receipt shows the reported charge.
 4. Work directly with the result. Edit text, compare media, or filter, rank and export records. For records, **Customize view** lets you choose fields, a category filter and quick picks from the returned data without a new request. Open **Use this … in another tool** to continue with a compatible input.
-5. Enter a name beside **Save app** and confirm the save, or minimize the app to keep working in this tab. **Account** shows this session’s charges and the available shared demo balance. Session totals clear on refresh. The illustrated cards on Home reopen your five most recent apps. Scroll away from a card, swipe the deck or use the arrow keys to rotate it. The same apps appear in the switcher while you work. Use **Open windows** for older live windows. A new tab checks your saved shortcuts against the library before displaying them. Use **Saved apps** to reopen saved versions in this browser. **Run again** lets you change inputs and review a new quote.
+5. Enter a name beside **Save app** and confirm the save, or minimize the app to keep working in this tab. **Account** shows this session’s charges and the available shared demo balance. Session totals clear on refresh. The illustrated cards on Home reopen your five most recent apps. Scroll over Home, swipe or drag the cards, or use the arrows beside **Recent apps**. Unused spots are decorative until you open an app. The same apps appear in the switcher while you work. Use **Open windows** for older live windows. A new tab checks your saved shortcuts against the library before displaying them. Use **Saved apps** to reopen saved versions in this browser. **Run again** lets you change inputs and review a new quote.
 
 For a quick walkthrough, ask for narration from a paragraph. Compare the voices and rates available, generate a short clip, then use the audio in a transcription tool. For a different experience, ask to compare US Census indicator codes about commuting. Available tools, prices and results depend on the live catalog.
 
@@ -56,7 +56,7 @@ npm.cmd run build
 The default tests use synthetic contracts. With a local server running, run the browser checks in Microsoft Edge or set `BROWSER_CHANNEL` to `chrome`. Set `PORT` if the app uses a port other than 3000.
 
 ```powershell
-foreach ($suite in 'studio','tap','handoff','desktop','workspace','interface','flow','dictation','launcher','recent-dock') {
+foreach ($suite in 'studio','tap','handoff','desktop','workspace','interface','flow','dictation','launcher','wheel','recent-dock') {
   node "tests/$suite.mjs"
   if ($LASTEXITCODE -ne 0) { throw "Failed $suite" }
 }

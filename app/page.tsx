@@ -1,7 +1,14 @@
 "use client";
 import dynamic from "next/dynamic";
 import { isTemporary } from "@/lib/studio";
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  memo,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { Opened } from "@/lib/library";
 import {
   Bookmark,
@@ -144,7 +151,14 @@ export default function Home() {
   );
 }
 
-function Session({
+// Parked windows retain their state. Skip unrelated desktop updates until they return.
+const Session = memo(
+  Workspace,
+  (previous, next) =>
+    previous.desktop.front.id !== previous.id &&
+    next.desktop.front.id !== next.id,
+);
+function Workspace({
   id,
   initialGoal,
   initialBudget,
@@ -192,7 +206,7 @@ function Session({
   const voice = useDictation(goal, setGoal);
   useLayoutEffect(() => {
     const bar = input.current;
-    if (!bar) return;
+    if (!bar || CSS.supports("field-sizing", "content")) return;
     function fit() {
       if (!bar) return;
       bar.style.height = "auto";
@@ -270,7 +284,7 @@ function Session({
     dockIcon,
     saved,
     id,
-    first,
+    !!first,
     desktop.remember,
     desktop.detach,
   ]);
@@ -296,7 +310,9 @@ function Session({
       return;
     }
     void desktop.change(
-      current ? { ...current, saved } : undefined,
+      current
+        ? { ...current, title: dockTitle ?? current.title, saved }
+        : undefined,
       { goal, budget: flow.budget },
       target,
       starter,
@@ -329,7 +345,9 @@ function Session({
       return;
     }
     await desktop.change(
-      current ? { ...current, saved } : undefined,
+      current
+        ? { ...current, title: dockTitle ?? current.title, saved }
+        : undefined,
       { goal, budget: flow.budget },
       undefined,
       undefined,
@@ -620,16 +638,6 @@ function Session({
                 restoring={restoring}
                 open={restoreDock}
                 disabled={!flow.ready || opening || voice.active}
-                actions={{
-                  create: () => input.current?.focus(),
-                  shelf: showSaved,
-                  search: searchTools,
-                  log: () => showAccount(true),
-                  voice: () => {
-                    setError("");
-                    voice.toggle();
-                  },
-                }}
               />
             )}
           </div>

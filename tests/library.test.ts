@@ -13,6 +13,7 @@ import {
   rerun,
   saveApp,
   listApps,
+  recentApps,
   saveRequest,
   bindDraft,
 } from "../server/library";
@@ -247,6 +248,7 @@ test("signed guest, saved results and restored view permissions survive reopenin
   const other = guest("x" + cookie, dir).owner;
   assert.notEqual(other, owner);
   assert.deepEqual(await listApps(other, dir), []);
+  assert.deepEqual(await recentApps(other, dir), []);
   await assert.rejects(openApp(other, ref, dir));
   await assert.rejects(deleteApp(other, ref, dir));
   assert.deepEqual((await listApps(owner, dir))[0].icon, ticket.icon);
@@ -276,6 +278,14 @@ test("two concurrent tabs and independent workers share an approval, preserve ea
   assert.equal(calls.length, 2);
   const [latest, original] = await listApps(owner, dir);
   assert.equal(latest.version, 2);
+  assert.deepEqual(await recentApps(owner, dir), [
+    {
+      appId: latest.appId,
+      name: latest.name,
+      version: latest.version,
+      icon: latest.icon,
+    },
+  ]);
   assert.deepEqual(latest.receipts[0].input, changed);
   assert.deepEqual(original.receipts[0].input, input);
   assert.equal(

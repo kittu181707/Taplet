@@ -103,9 +103,12 @@ function useDeskState(result: Result, onView: (view: View) => void) {
   const [message, setMessage] = useState("");
   const [history, setHistory] = useState<Row[][]>([]);
   const p = useMemo(() => profile(result.rows), [result.rows]);
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  const selected = ids.map((id) => byId.get(id)!).filter(Boolean);
-  const fields = p.fields.filter((f) => f.key !== "title");
+  const byId = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
+  const selected = useMemo(
+    () => ids.map((id) => byId.get(id)!).filter(Boolean),
+    [ids, byId],
+  );
+  const fields = useMemo(() => p.fields.filter((f) => f.key !== "title"), [p]);
   function columns(arg?: string) {
     return arg
       ? arg
@@ -115,19 +118,29 @@ function useDeskState(result: Result, onView: (view: View) => void) {
       : [];
   }
   const facet = columns(/Facet\("(f\d+)"\)/.exec(result.program)?.[1])[0];
-  const order = readRecordSort(fields, sort);
-  const visible = orderRecords(
-    rows.filter(
-      (r) =>
-        (!onlyPicked || ids.includes(r.id)) &&
-        (!facet || !group || String(value(r, facet.key) ?? "") === group) &&
+  const order = useMemo(() => readRecordSort(fields, sort), [fields, sort]);
+  const searchText = useMemo(
+    () =>
+      rows.map((r) =>
         [r.title, r.byline, ...Object.values(r.fields ?? {})]
           .join(" ")
-          .toLowerCase()
-          .includes(filter.trim().toLowerCase()),
-    ),
-    order,
+          .toLowerCase(),
+      ),
+    [rows],
   );
+  const visible = useMemo(() => {
+    const needle = filter.trim().toLowerCase();
+    const picked = onlyPicked ? new Set(ids) : undefined;
+    return orderRecords(
+      rows.filter(
+        (r, i) =>
+          (!picked || picked.has(r.id)) &&
+          (!facet || !group || String(value(r, facet.key) ?? "") === group) &&
+          (!needle || searchText[i].includes(needle)),
+      ),
+      order,
+    );
+  }, [rows, ids, onlyPicked, filter, searchText, group, facet, order]);
   function pick(next: Row[]) {
     setRestoreIds(null);
     setIds(next.map((r) => r.id));

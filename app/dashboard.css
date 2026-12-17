@@ -295,12 +295,12 @@ body:has([data-front] .launchpad) {
 }
 .workspace-actions {
   --print: min(19.5vw, 36dvh, 380px);
-  --pitch: 18deg;
+
   position: relative;
   flex: 1;
   min-height: 0;
   overflow: clip;
-  margin-top: clamp(6px, 2vh, 28px);
+  margin-top: 0;
   touch-action: pinch-zoom;
   user-select: none;
   animation: micro-slide 0.42s var(--ease);
@@ -308,13 +308,17 @@ body:has([data-front] .launchpad) {
 .wheel-rotor {
   position: absolute;
   left: 50%;
-  top: min(6.6dvh, 17%);
+  top: min(5dvh, 14%);
   margin-left: calc(-0.5 * var(--print));
   width: var(--print);
   aspect-ratio: 3/4;
   transform-origin: 50% 289%;
+  will-change: transform;
 }
 .workspace-actions .wheel-print {
+  /* Keep each illustrated face rasterized as its slot changes. */
+  contain: layout style;
+  will-change: transform;
   --angle: calc(var(--position) * var(--pitch));
   --lift: 0px;
   position: absolute;
@@ -334,9 +338,7 @@ body:has([data-front] .launchpad) {
   transform-origin: 50% 289%;
   translate: 0 var(--lift);
   transform: rotate(var(--angle));
-  transition:
-    translate 0.32s var(--ease),
-    box-shadow 0.22s;
+  transition: translate 0.22s var(--ease);
 }
 .workspace-actions .edge-print {
   pointer-events: none;
@@ -368,51 +370,180 @@ body:has([data-front] .launchpad) {
   --paper: #d298ad;
   --art: url(/prints/log.svg);
 }
-.print-label {
-  font-size: clamp(12px, 1.05vw, 17px);
-  color: var(--ink);
-  max-width: 85%;
+.recent-wheel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: clamp(10px, 3.4dvh, 42px);
+}
+.wheel-nav {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+}
+.wheel-nav h2 {
+  font-size: clamp(14px, 1.15vw, 18px);
+  margin: 0;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+}
+.wheel-nav button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transition:
+    transform 0.18s var(--ease),
+    background-color 0.15s;
+}
+.wheel-nav button:hover {
+  background: var(--soft);
+}
+.wheel-nav button:active {
+  transform: scale(0.92);
+}
+.workspace-actions {
+  contain: layout paint;
+  cursor: grab;
+}
+.workspace-actions[data-turning] {
+  cursor: grabbing;
+}
+.workspace-actions[data-turning] .wheel-print {
+  pointer-events: none;
+}
+.workspace-actions .empty-print {
+  pointer-events: none;
+}
+.workspace-actions .used-print {
+  text-align: left;
+  cursor: pointer;
+  isolation: isolate;
+}
+.used-print::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    to bottom,
+    #141627b5,
+    #14162773 28%,
+    transparent 64%
+  );
+  z-index: -1;
+}
+.app-cover {
+  width: 100%;
+  padding: 7%;
+  display: grid;
+  gap: clamp(4px, 1vh, 14px);
+  color: white;
+  min-width: 0;
+}
+.cover-meta {
   display: flex;
   align-items: center;
   gap: 7px;
-  text-align: left;
-  background: var(--surface);
+  min-width: 0;
+  font-size: clamp(11px, 1vw, 16px);
+  font-weight: 500;
+}
+.cover-meta > svg {
+  margin-left: auto;
+}
+.workspace-actions .cover-meta .tile {
+  font-size: clamp(20px, 2.1vw, 38px);
+}
+.app-cover :is(.dock-label, .edge-label) {
+  font: 650 clamp(17px, 1.85vw, 34px)/1.08 var(--head);
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  text-shadow: 0 1px 4px #17131b50;
+}
+.empty-recents {
+  z-index: 3;
+  pointer-events: none;
+  position: absolute;
+  top: calc(min(5dvh, 14%) + 2dvh);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  margin: 0;
+  padding: 7px 12px;
+  background: #fffdf7;
   border-radius: 9px;
-  padding: 7px 9px;
-  margin: 7% auto 0;
-  box-shadow: 0 4px 12px #26142529;
-  transition:
-    transform 0.42s var(--spring),
-    opacity 0.18s;
+  font-size: clamp(11px, 1vw, 15px);
+  box-shadow: 0 2px 8px #2614251f;
+  color: #494236;
 }
-.workspace-actions .print-label .tile {
-  font-size: 22px;
-}
-.workspace-actions .action-card:is(:focus-visible, :hover):enabled {
-  --lift: max(-4.5dvh, -40px);
+.workspace-actions:not([data-turning]) .action-card:focus-visible:enabled {
+  --lift: max(-3.5dvh, -30px);
   z-index: 4;
-  box-shadow: 0 28px 48px -10px #40251445;
+}
+@media (hover: hover) {
+  .workspace-actions:not([data-turning]) .action-card:hover:enabled {
+    --lift: max(-3.5dvh, -30px);
+    z-index: 4;
+  }
 }
 .workspace-actions .action-card:active:enabled {
-  --lift: -8px;
+  --lift: -5px;
   transform: rotate(var(--angle));
   transition-duration: 0.09s;
 }
-.workspace-actions button[aria-busy="true"] .print-label {
-  animation: tap-in 0.4s var(--spring);
-}
-@media (hover: hover) {
-  .wheel-print:not(:hover, :focus-visible)
-    .print-label:not(:has(.dock-label, .edge-label)) {
-    opacity: 0;
-    transform: translateY(9px);
+@media (max-width: 760px) {
+  .recent-wheel {
+    margin-top: clamp(10px, 3vh, 24px);
+  }
+  .cover-meta {
+    font-size: 10px;
+    gap: 4px;
+  }
+  .app-cover :is(.dock-label, .edge-label) {
+    font-size: clamp(14px, 4.1vw, 20px);
+  }
+  .cover-meta > svg {
+    width: 13px;
+  }
+  .empty-recents {
+    top: calc(10% + 1dvh);
+    font-size: 11px;
+    padding: 6px 8px;
   }
 }
-@media (hover: none) {
-  .workspace-actions .action-card:is(:hover):enabled {
-    --lift: 0px;
+@media (max-height: 640px) {
+  .recent-wheel {
+    margin-top: 6px;
+  }
+  .wheel-nav button {
+    width: 29px;
+    height: 29px;
   }
 }
+@media (max-height: 500px) {
+  .recent-wheel {
+    margin-top: 2px;
+  }
+  .empty-recents,
+  .cover-meta {
+    display: none;
+  }
+  .app-cover :is(.dock-label, .edge-label) {
+    font-size: 14px;
+  }
+}
+
 .voice-stage {
   width: 100%;
   padding-bottom: 16px;
@@ -606,9 +737,6 @@ body:has([data-front] .launchpad) {
     justify-content: flex-end;
     gap: 8px;
   }
-  .print-label {
-    font-size: 12px;
-  }
 }
 @media (max-width: 760px) {
   .masthead {
@@ -647,25 +775,11 @@ body:has([data-front] .launchpad) {
     margin-top: 18px;
   }
   .workspace-actions {
-    --print: min(32vw, 32dvh);
+    --print: min(37vw, 31dvh);
     margin-top: 1.4dvh;
   }
   .wheel-rotor {
-    top: 12%;
-  }
-  .print-label {
-    max-width: 85%;
-    font-size: clamp(10px, 2.7vw, 13px);
-    gap: 3px;
-    padding: 5px 6px;
-    border-radius: 6px;
-  }
-  .print-label svg {
-    width: 11px;
-    height: 11px;
-  }
-  .workspace-actions .print-label .tile {
-    font-size: 16px;
+    top: 10%;
   }
   .composer {
     width: min(91%, 550px);
@@ -718,8 +832,7 @@ body:has([data-front] .launchpad) {
   }
 }
 @media (max-width: 374px) {
-  .session .composer .launch svg,
-  .print-label > svg {
+  .session .composer .launch svg {
     display: none;
   }
   .task-actions {
@@ -791,9 +904,6 @@ body:has([data-front] .launchpad) {
   .workspace-actions {
     --print: min(20vw, 37dvh);
   }
-  .print-label {
-    font-size: 11px;
-  }
 }
 @media (max-height: 415px) and (max-width: 570px) {
   .launch-intro {
@@ -812,19 +922,6 @@ body:has([data-front] .launchpad) {
   }
 }
 
-@media (max-width: 760px) {
-  .workspace-actions [data-slot="0"] .dock-label {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    line-height: 1.2;
-  }
-  .workspace-actions .print-label:has(.dock-label) > svg {
-    display: none;
-  }
-}
 @media (max-height: 420px) {
   .launchpad:has(.voice-stage) .voice-stage {
     display: none;
@@ -1184,41 +1281,6 @@ html[data-plane]
     margin-left: auto;
   }
 }
-.recent-caption {
-  display: grid;
-  min-width: 0;
-  line-height: 1.25;
-  gap: 2px;
-}
-.recent-caption small {
-  font-size: clamp(10px, 0.8vw, 12px);
-  color: var(--muted);
-  font-weight: 500;
-  letter-spacing: 0;
-}
-.recent-caption :is(.dock-label, .edge-label) {
-  font-weight: 650;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.workspace-actions .print-label:has(.recent-caption) {
-  width: 88%;
-  max-width: 88%;
-  margin-top: 5%;
-  padding: 8px;
-  gap: 8px;
-}
-@media (max-width: 640px) {
-  .workspace-actions .print-label:has(.recent-caption) {
-    padding: 5px;
-    gap: 4px;
-  }
-  .recent-caption small {
-    font-size: 9px;
-  }
-}
-
 @media (max-height: 670px) {
   .guided.instrument .studio-review strong {
     display: none;
@@ -1285,4 +1347,9 @@ html[data-plane]
   scrollbar-width: thin;
   padding: 4px;
   margin-inline: -4px;
+}
+
+.composer textarea {
+  field-sizing: content;
+  height: auto;
 }
