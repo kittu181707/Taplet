@@ -6,7 +6,7 @@ A job that takes five minutes can come with a monthly subscription. Taplet lets 
 
 ## Try it
 
-1. Type or dictate a task, choose **Browse tools**, or use **Find by format** to pick an input and output. Select **Free tools only** to exclude paid tools from any search.
+1. Type or dictate a task, choose **Search tools**, or use **Find by format** to pick an input and output. Select **Free tools only** to exclude paid tools from any search.
 2. Pick a matching tool if there are alternatives. Check the provider and rate. The form comes from its live input schema.
 3. Tap a suggestion to reuse text, a date, a color or a link from your request. Available controls follow the selected tool’s schema. Review the quote. Each operation needs approval. The demo pays from a shared Monid wallet. A metered tool may need a higher authorization than the estimated usage. The receipt shows the reported charge.
 4. Work directly with the result. Edit text, compare media, or filter, rank and export records. For records, **Customize view** lets you choose fields, a category filter and quick picks from the returned data without a new request. Open **Use this … in another tool** to continue with a compatible input.

@@ -115,7 +115,7 @@ try {
     }
     await free.press("Space");
     assert.ok(await free.isChecked());
-    await press(button("Browse tools"));
+    await press(button("Search tools"));
     const query = page.getByLabel("Tool search");
     await query.waitFor();
 
@@ -177,7 +177,7 @@ try {
     }
     // Start a new catalog lookup without any task description.
     await input.fill("");
-    await press(button("Browse tools"));
+    await press(button("Search tools"));
     await query.fill("item lookup");
     await press(button("Find tools"));
     await press(page.locator(".option"));

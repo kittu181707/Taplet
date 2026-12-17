@@ -214,7 +214,9 @@ function FileControl({
   const [link, toggle] = useState(!!value);
   const [over, hover] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const limit = Math.min(uploadLimit, f.maxBytes ?? uploadLimit);
+  // A staging cap is not a promise that this provider will accept the file.
+  const limit =
+    f.maxBytes == null ? undefined : Math.min(uploadLimit, f.maxBytes);
   const accept =
     f.accept?.join(",") ??
     (f.file === "document"
@@ -347,8 +349,10 @@ function FileControl({
                   : "Choose " + (f.file === "file" ? "a file" : f.file)}
               </b>
               <small>
-                {f.many ? "Drop files" : "Drop a file"} here · up to{" "}
-                {limit / 1e6} MB{f.many ? " each" : ""}
+                {f.many ? "Drop files" : "Drop a file"} here ·{" "}
+                {limit === undefined
+                  ? "Provider limits apply"
+                  : `up to ${limit / 1e6} MB${f.many ? " each" : ""}`}
               </small>
             </span>
             <Upload size={16} />
@@ -850,6 +854,11 @@ const Controls = defineComponent({
     );
     const controlsFor = (indexes: number[]) =>
       render(indexes.map((i) => props.children[i]));
+    // Preserve the planner order within each group, but ask for required settings first.
+    const rail = [
+      ...side.filter((i) => !bindings[i].field.optional),
+      ...side.filter((i) => bindings[i].field.optional),
+    ];
     const split = layout === "canvas" && !!side.length;
     return (
       <div className="studio-controls" data-layout={layout} data-split={split}>
@@ -863,7 +872,7 @@ const Controls = defineComponent({
                   settings
                 </p>
               )}
-              {controlsFor(side)}
+              {controlsFor(rail)}
             </div>
           )}
         </div>
@@ -974,12 +983,24 @@ export function StudioForm({
       fail("");
       const limit = Math.min(uploadLimit, field.maxBytes ?? uploadLimit);
       if (selected.length > (field.many ? (field.maxItems ?? Infinity) : 1)) {
-        fail("Choose up to " + (field.many ? field.maxItems : 1) + " file(s).");
+        fail(
+          "Choose up to " + (field.many ? field.maxItems : 1) + " file(s).",
+          i,
+        );
         return;
       }
-      if (selected.some((f) => !f.size || f.size > limit)) {
+      if (selected.some((f) => !f.size)) {
+        fail("Choose a file that isn't empty.", i);
+        return;
+      }
+      if (selected.some((f) => f.size > limit)) {
         fail(
-          "Choose a file up to " + limit / 1e6 + " MB or use an HTTPS link.",
+          field.maxBytes == null
+            ? "Taplet uploads are limited to " +
+                limit / 1e6 +
+                " MB. Provider limits may be lower."
+            : "Choose a file up to " + limit / 1e6 + " MB.",
+          i,
         );
         return;
       }
@@ -994,7 +1015,7 @@ export function StudioForm({
             ),
         )
       ) {
-        fail("Choose a supported format: " + field.accept.join(", "));
+        fail("Choose a supported format: " + field.accept.join(", "), i);
         return;
       }
       invalidDuration.current.delete(i);

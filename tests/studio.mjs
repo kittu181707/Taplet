@@ -19,13 +19,19 @@ try {
     provider: "generic",
     endpoint: "/transform",
     program:
-      'root = Controls([Attachment("0"), Entry("1"), Quantity("2"), Choices("3"), Collection("4"), Group("5"), Calendar("6"), Swatches("7"), Frames("8")], "canvas", "1,0")',
+      'root = Controls([Attachment("0"), Entry("1"), Quantity("2"), Choices("3"), Collection("4"), Group("5"), Calendar("6"), Swatches("7"), Frames("8")], "canvas", "1,0,3")',
     layout: "canvas",
-    lead: [1, 0],
+    lead: [1, 0, 3],
     rate: "$0.20 / minute",
     metered: true,
     fields: [
-      { key: "file_url", file: "document", kind: "string", section: "body" },
+      {
+        key: "file_url",
+        file: "document",
+        kind: "string",
+        section: "body",
+        help: "Provider accepts PDFs up to 20 MB.",
+      },
       { key: "prompt", kind: "string", section: "body" },
       { key: "count", kind: "integer", section: "body", min: 1, max: 20 },
       { key: "watermark", kind: "boolean", section: "body", optional: true },
@@ -135,6 +141,17 @@ try {
   });
   await p.getByLabel("Describe your task").fill("new operation");
   await click("Build my app");
+  const drop = p.locator(".file-drop small");
+  await drop.waitFor();
+  assert.match(await drop.innerText(), /Provider limits apply/);
+  assert.doesNotMatch(await drop.innerText(), /40 MB/);
+  assert.equal(
+    await p
+      .locator(".studio-rail .studio-field")
+      .first()
+      .getAttribute("data-field-index"),
+    "2",
+  );
   await p.locator("input[type=file]").setInputFiles({
     name: "example.pdf",
     mimeType: "application/pdf",
@@ -229,6 +246,24 @@ try {
   assert.ok(
     await p.evaluate(() => document.documentElement.scrollWidth <= 390),
   );
+  // When a structured cap exists, show it and reject oversize files in place.
+  studio.fields[0].maxBytes = 1_000_000;
+  studio.fields[0].help = "Provider accepts PDFs up to 1 MB.";
+  await click("Minimize window");
+  await p.getByLabel("Describe your task").fill("new operation");
+  await click("Build my app");
+  await drop.waitFor();
+  assert.match(await drop.innerText(), /up to 1 MB/);
+  await p.locator("input[type=file]").setInputFiles({
+    name: "large.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.alloc(1_000_001),
+  });
+  await p
+    .locator(".studio-field [role=alert]")
+    .filter({ hasText: "Choose a file up to 1 MB." })
+    .waitFor();
+  assert.deepEqual(requests, ["plan", "upload", "plan", "approve", "plan"]);
   assert.deepEqual(failures, []);
   console.log(
     "Passed schema-generated OpenUI controls, deferred upload, approval, mixed outputs and dock restoration.",

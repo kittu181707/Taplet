@@ -123,6 +123,19 @@ try {
     await p.locator('[data-step="2"] .bill').innerText(),
     /Task total \$0.05/,
   );
+  const bill = p.locator('[data-step="2"] .bill');
+  const before = calls.length;
+  await bill.locator("summary").click();
+  assert.equal(await bill.locator("dd:visible").count(), 2);
+  assert.match(
+    await bill.innerText(),
+    /Approved max \$0\.00 · Charged \$0\.00/,
+  );
+  assert.match(
+    await bill.innerText(),
+    /Approved max \$0\.05 · Charged \$0\.05/,
+  );
+  assert.equal(calls.length, before);
   assert.ok(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );

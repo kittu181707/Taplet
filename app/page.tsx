@@ -23,6 +23,7 @@ import { AppWindow } from "./window";
 import { Library, type Panel } from "./library";
 import { post, reference, Rejected, useFlow } from "./use-flow";
 import { Progress, Origin, Handoff } from "./chain";
+import { JobReceipt, isReportedCost } from "./job-receipt";
 
 import { useDictation } from "./use-dictation";
 
@@ -100,7 +101,9 @@ function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
           <>
             <dt>Monid charge</dt>
             <dd>
-              {result.cost === null ? "Unreported" : dollars(result.cost)}
+              {isReportedCost(result.cost)
+                ? dollars(result.cost)
+                : "Unreported"}
             </dd>
             {result.receiptId && (
               <>
@@ -469,7 +472,10 @@ function Session({
                   </b>
                 </span>
               </h1>
-              <p>Choose a tool. Pay per use. No subscription.</p>
+              <p>
+                Pick a tool for this job. Pay per run. Save the app for next
+                time.
+              </p>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -585,7 +591,7 @@ function Session({
                   })
                 }
               >
-                <Search size={17} /> Browse tools <ArrowRight size={15} />
+                <Search size={17} /> Search tools <ArrowRight size={15} />
               </button>
             </div>
             {voice.active ? (
@@ -859,39 +865,7 @@ function Session({
                   minimize={() => switchApp()}
                 >
                   <Origin quote={quote} />
-                  {steps.some(
-                    (s) => s.quote.price > 0 && s.phase === "done",
-                  ) && (
-                    <div className="bill" role="status">
-                      <b>
-                        <ReceiptText size={16} aria-hidden="true" />
-                        {result.cost === null
-                          ? "Charge unconfirmed"
-                          : "Charged " + dollars(result.cost)}
-                      </b>
-                      <span>
-                        Approved {dollars(quote.price)} · Step {quote.step}
-                      </span>
-                      {steps.length > 1 && (
-                        <span>
-                          {steps.some(
-                            (s) =>
-                              s.result?.cost === null ||
-                              s.phase === "waiting" ||
-                              (s.phase === "failed" && s.quote.price > 0),
-                          )
-                            ? "Total pending"
-                            : "Task total " +
-                              dollars(
-                                steps.reduce(
-                                  (sum, s) => sum + (s.result?.cost ?? 0),
-                                  0,
-                                ),
-                              )}
-                        </span>
-                      )}
-                    </div>
-                  )}
+                  <JobReceipt steps={steps} />
                   {result.notice && <p className="notice">{result.notice}</p>}
                   {result.assets?.length ? (
                     <StudioResults
