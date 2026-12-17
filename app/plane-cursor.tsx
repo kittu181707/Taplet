@@ -58,7 +58,7 @@ export function PlaneCursor() {
       if (e.movementX)
         node.style.setProperty(
           "--bank",
-          Math.max(-10, Math.min(e.movementX, 10)) + "deg",
+          Math.max(-14, Math.min(e.movementX, 14)) + "deg",
         );
     }
     function configure() {
@@ -81,17 +81,5 @@ export function PlaneCursor() {
       window.removeEventListener("blur", hide);
     };
   }, []);
-  return (
-    <div className="plane-cursor" ref={plane} aria-hidden hidden>
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="currentColor"
-        shapeRendering="crispEdges"
-      >
-        <path d="M0 0H4V1H7V2H10V4H15V6H20V8H24V10H20V11H17V12H15V11H13V9H10V7H8V6H6V8H8V11H10V14H12V16H13V19H12V22H11V24H9V21H8V18H6V13H4V9H2V5H1V3H0Z" />
-      </svg>
-    </div>
-  );
+  return <div className="plane-cursor" ref={plane} aria-hidden hidden />;
 }

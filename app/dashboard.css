@@ -943,8 +943,8 @@ body:has([data-front] .launchpad) {
 .plane-cursor {
   position: fixed;
   inset: 0 auto auto 0;
-  width: 24px;
-  height: 24px;
+  width: 21px;
+  height: 21px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -968,10 +968,16 @@ body:has([data-front] .launchpad) {
   color: white;
   filter: drop-shadow(1px 1px 0 black);
 }
-.plane-cursor svg {
+.plane-cursor::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 38%, 64% 52%, 28% 23%, 54% 63%, 42% 100%);
   transform-origin: 0 0;
   transform: rotate(var(--bank, 0deg));
-  transition: transform 0.14s steps(3);
+  transition: transform 0.15s var(--ease);
 }
 html[data-plane],
 html[data-plane] dialog::backdrop,
