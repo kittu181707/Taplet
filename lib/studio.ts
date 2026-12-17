@@ -1,3 +1,4 @@
+import { textView } from "./text-workspace";
 import type { ToolInput } from "./workspace";
 
 export type Control = {
@@ -337,9 +338,12 @@ export function resultLayout(files: Asset[], source?: Control["file"]) {
     let name = kinds[kind];
     if (i === captions) name = "CaptionStudio";
     else if (paired && files.length === 1) name = "SourceEditor";
-    else if (kind === "text" && passages(file.text ?? "").length)
-      name = "PassageEditor";
-    else if (
+    else if (kind === "text") {
+      const text = file.text ?? "";
+      name =
+        textView(text)?.kind ??
+        (passages(text).length ? "PassageEditor" : kinds.text);
+    } else if (
       (kind === "audio" || kind === "video" || kind === "image") &&
       (source === kind || gallery)
     )

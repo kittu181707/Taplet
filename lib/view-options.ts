@@ -1,6 +1,12 @@
-import { rules, validateView, type Block, type Profile } from "./layout";
+import {
+  primaryViews,
+  rules,
+  validateView,
+  type Block,
+  type Profile,
+} from "./layout";
 
-export type MainView = "Results" | "Compare" | "Timeline" | "Editor";
+export type MainView = (typeof primaryViews)[number];
 export type Mode = MainView | "Bars";
 export type Display = {
   main: MainView;
@@ -19,10 +25,7 @@ export function displayOptions(program: string): Display {
     /([A-Za-z]+)\((?:"(f\d+(?:,f\d+)*)")?\)/g,
   ))
     blocks.set(name, ids ? ids.split(",") : []);
-  const main =
-    (["Compare", "Timeline", "Editor", "Results"] as const).find((name) =>
-      blocks.has(name),
-    ) ?? "Results";
+  const main = primaryViews.find((name) => blocks.has(name)) ?? "Results";
   return {
     main,
     columns: blocks.get(main) ?? [],
@@ -46,7 +49,12 @@ export function changeMode(p: Profile, previous: Display, mode: Mode): Display {
   const main = mode === "Bars" ? "Results" : mode;
   const limits = rules(p);
   const preferred = [
-    ...new Set([previous.chart, ...previous.columns, previous.ranking]),
+    ...new Set([
+      mode === "Groups" ? previous.facet : undefined,
+      previous.chart,
+      ...previous.columns,
+      previous.ranking,
+    ]),
   ];
   const chart =
     mode === "Bars"
@@ -69,7 +77,16 @@ export function changeMode(p: Profile, previous: Display, mode: Mode): Display {
               .map((f) => f.id),
           ]),
         ].slice(0, limits[main].max);
-  return { ...previous, main, columns, chart };
+  return {
+    ...previous,
+    main,
+    columns,
+    chart,
+    facet:
+      main === "Groups" && previous.facet === columns[0]
+        ? undefined
+        : previous.facet,
+  };
 }
 
 export function localView(

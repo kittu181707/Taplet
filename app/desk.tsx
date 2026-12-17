@@ -25,6 +25,9 @@ import {
   ArrowRight,
   Columns3,
   ChartNoAxesColumn,
+  ChartScatter,
+  Layers,
+  ChevronRight,
   PencilLine,
   Undo2,
   History,
@@ -49,6 +52,7 @@ import {
 
 import {
   catalog,
+  primaryViews,
   profile,
   rules,
   validateView,
@@ -267,6 +271,10 @@ function useDeskState(result: Result, onView: (view: View) => void) {
     undo,
     canUndo: history.length > 0,
     changeView,
+    setAxes(columns: string[]) {
+      const display = displayOptions(result.program);
+      onView(localView(p, { ...display, columns }, limit));
+    },
     setMetric(key: "ranking" | "chart", id: string) {
       onView(
         localView(p, { ...displayOptions(result.program), [key]: id }, limit),
@@ -676,6 +684,283 @@ function Empty() {
   return <p className="empty">No matches for this filter.</p>;
 }
 
+function BatchPick({ rows }: { rows: Row[] }) {
+  const { limit, quickPick } = useDesk();
+  const picks = fit(rows, limit);
+  return (
+    <button
+      type="button"
+      className={workbench.batch}
+      disabled={!picks.length}
+      onClick={() => quickPick(picks)}
+    >
+      Shortlist {picks.length}
+    </button>
+  );
+}
+function DrillRows({ rows, fields }: { rows: Row[]; fields: Field[] }) {
+  return (
+    <div className={workbench.drill}>
+      {rows.map((row) => (
+        <div key={row.id}>
+          <SelectRow row={row} />
+          <div>
+            <Source row={row} />
+            {row.byline && <small>{row.byline}</small>}
+            <div className="pills">
+              {fields.map((f) => (
+                <span key={f.id}>
+                  {f.label} <b>{display(row, f)}</b>
+                </span>
+              ))}
+            </div>
+            <RecordFields row={row} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const Groups = defineComponent({
+  name: "Groups",
+  description: catalog.Groups,
+  props: binding(),
+  component: function Groups({ props }) {
+    const { columns, visible, fields, selected } = useDesk();
+    const [field] = columns(props.fields);
+    if (!visible.length) return <Empty />;
+    const buckets = new Map<ReturnType<typeof value>, Row[]>();
+    for (const row of visible) {
+      const key = value(row, field.key);
+      const bucket = buckets.get(key);
+      if (bucket) bucket.push(row);
+      else buckets.set(key, [row]);
+    }
+    const metrics = fields
+      .filter((f) => f.canRank && f.id !== field.id)
+      .slice(0, 2);
+    const picked = new Set(selected);
+    return (
+      <div className={workbench.groups}>
+        <strong>By {field.label}</strong>
+        {[...buckets]
+          .sort((a, b) => b[1].length - a[1].length)
+          .map(([key, rows]) => {
+            const share = rows.length / visible.length;
+            return (
+              <details key={JSON.stringify([typeof key, key])}>
+                <summary>
+                  <ChevronRight size={16} />
+                  <span>{display(rows[0], field)}</span>
+                  <span className={workbench.meter}>
+                    <i style={{ width: share * 100 + "%" }} />
+                  </span>
+                  <b>{rows.length}</b>
+                  <small>{Math.round(share * 100)}%</small>
+                </summary>
+                <div className={workbench.brushActions}>
+                  <small>
+                    {rows.filter((row) => picked.has(row)).length} selected
+                  </small>
+                  <BatchPick rows={rows} />
+                </div>
+                <DrillRows rows={rows} fields={metrics} />
+              </details>
+            );
+          })}
+      </div>
+    );
+  },
+});
+
+type Point = { x: number; y: number };
+function axisPosition(n: number, low: number, high: number) {
+  if (low === high) return 50;
+  const scale = Math.max(Math.abs(low), Math.abs(high));
+  return 5 + 90 * ((n / scale - low / scale) / (high / scale - low / scale));
+}
+function plotPoint(e: React.PointerEvent<HTMLDivElement>): Point {
+  const box = e.currentTarget.getBoundingClientRect();
+  const bound = (n: number) => Math.max(0, Math.min(100, n * 100));
+  return {
+    x: bound((e.clientX - box.left) / box.width),
+    y: bound((e.clientY - box.top) / box.height),
+  };
+}
+const Plot = defineComponent({
+  name: "Plot",
+  description: catalog.Plot,
+  props: binding(),
+  component: function Plot({ props }) {
+    const { columns, visible, profile, selected, setAxes } = useDesk();
+    const axes = columns(props.fields);
+    const options = eligibleColumns(profile, "Plot");
+    const [first, last] = axes;
+    const [area, mark] = useState<[Point, Point]>();
+    const [focus, inspect] = useState<string>();
+    const [hover, highlight] = useState<string>();
+    useEffect(() => {
+      mark(undefined);
+      inspect(undefined);
+      highlight(undefined);
+    }, [visible]);
+    if (!visible.length) return <Empty />;
+    const coordinates = axes.map((f) =>
+      visible.map((row) => Number(value(row, f.key))),
+    );
+    const bounds = coordinates.map(
+      (values) => [Math.min(...values), Math.max(...values)] as const,
+    );
+    const points = visible.map((row, i) => ({
+      row,
+      x: axisPosition(coordinates[0][i], ...bounds[0]),
+      y: 100 - axisPosition(coordinates[1][i], ...bounds[1]),
+    }));
+    const spot = points.find((p) => p.row.id === focus);
+    const preview = points.find((p) => p.row.id === hover) ?? spot;
+    const left = area ? Math.min(area[0].x, area[1].x) : 0,
+      top = area ? Math.min(area[0].y, area[1].y) : 0;
+    const width = area ? Math.abs(area[0].x - area[1].x) : 100,
+      height = area ? Math.abs(area[0].y - area[1].y) : 100;
+    const inside = ({ x, y }: Point) =>
+      spot
+        ? spot.x === x && spot.y === y
+        : x >= left && x <= left + width && y >= top && y <= top + height;
+    const hits = points.filter(inside).map((p) => p.row);
+    const picked = new Set(selected);
+    const tick = (i: number, end: 0 | 1) =>
+      display(visible[coordinates[i].indexOf(bounds[i][end])], axes[i]);
+    return (
+      <div className={workbench.plot}>
+        <div className={workbench.axes}>
+          {axes.map((f, i) => (
+            <label key={i}>
+              {i === 0 ? "Horizontal" : "Vertical"}
+              <select
+                value={f.id}
+                onChange={(e) => {
+                  const next = [first.id, last.id];
+                  if (next[1 - i] === e.target.value) next[1 - i] = f.id;
+                  next[i] = e.target.value;
+                  setAxes(next);
+                }}
+              >
+                {options.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+        <div className={workbench.plotFrame}>
+          <div aria-hidden className={workbench.vertical}>
+            <span>{tick(1, 1)}</span>
+            <span>{tick(1, 0)}</span>
+          </div>
+          <div
+            className={workbench.scatter}
+            role="group"
+            aria-label="Select a point or drag across a region"
+            onPointerDown={(e) => {
+              if (
+                e.button !== 0 ||
+                !e.isPrimary ||
+                (e.target as Element).closest("button")
+              )
+                return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const p = plotPoint(e);
+              inspect(undefined);
+              mark([p, p]);
+            }}
+            onPointerMove={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              const p = plotPoint(e);
+              mark((prev) => (prev ? [prev[0], p] : undefined));
+            }}
+            onPointerCancel={() => mark(undefined)}
+            onPointerUp={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              e.currentTarget.releasePointerCapture(e.pointerId);
+              if (width < 1 && height < 1) mark(undefined);
+            }}
+          >
+            {area && (
+              <div
+                className={workbench.brush}
+                style={{
+                  left: left + "%",
+                  top: top + "%",
+                  width: width + "%",
+                  height: height + "%",
+                }}
+              />
+            )}
+            {points.map((p) => {
+              const description =
+                p.row.title +
+                " · " +
+                axes.map((f) => f.label + " " + display(p.row, f)).join(" · ");
+              return (
+                <button
+                  type="button"
+                  key={p.row.id}
+                  style={{ left: p.x + "%", top: p.y + "%" }}
+                  onPointerEnter={() => highlight(p.row.id)}
+                  onPointerLeave={() => highlight(undefined)}
+                  onFocus={() => highlight(p.row.id)}
+                  onBlur={() => highlight(undefined)}
+                  aria-label={description}
+                  aria-pressed={spot?.row === p.row}
+                  data-selected={picked.has(p.row)}
+                  data-dim={!inside(p)}
+                  onClick={() => {
+                    mark(undefined);
+                    inspect(focus === p.row.id ? undefined : p.row.id);
+                  }}
+                />
+              );
+            })}
+          </div>
+          <div className={workbench.horizontal}>
+            <span>{tick(0, 0)}</span>
+            <span>{tick(0, 1)}</span>
+          </div>
+        </div>
+        <div className={workbench.brushActions}>
+          {preview && (
+            <span className={workbench.pointName}>
+              {preview.row.title} ·{" "}
+              {axes.map((f) => display(preview.row, f)).join(" / ")}
+            </span>
+          )}
+          {area || spot ? (
+            <>
+              <button
+                className="plain"
+                type="button"
+                onClick={() => {
+                  mark(undefined);
+                  inspect(undefined);
+                }}
+              >
+                Show all
+              </button>
+              <small aria-live="polite">{hits.length} in focus</small>
+            </>
+          ) : (
+            !preview && <small>Tap a point or drag across a region</small>
+          )}
+          <BatchPick rows={hits} />
+        </div>
+        <DrillRows rows={hits} fields={axes} />
+      </div>
+    );
+  },
+});
 const Compare = defineComponent({
   name: "Compare",
   description: catalog.Compare,
@@ -948,6 +1233,8 @@ const Shortlist = defineComponent({
   component: function Shortlist() {
     const {
       shortlistId,
+      undoPick,
+      program,
       selected,
       move,
       toggle,
@@ -968,6 +1255,12 @@ const Shortlist = defineComponent({
             {selected.length ? "Clear" : limit ? "Auto-fit" : "Add visible"}
           </button>
         </div>
+        {undoPick && !program.includes("QuickPicks(") && (
+          <button type="button" className="plain" onClick={undoPick}>
+            <Undo2 size={15} />
+            Undo picks
+          </button>
+        )}
         {!selected.length && (
           <p>
             Use + to add a result{limit ? " that fits your time budget" : ""}.
@@ -1059,18 +1352,22 @@ const Workspace = defineComponent({
     const nodes = (names: string[]) =>
       props.children.filter((_, i) => names.includes(blocks[i]));
     const controls = nodes(["Filters", "Facet"]);
-    const results = nodes(["Bars", "Results", "Compare", "Timeline", "Editor"]);
+    const results = nodes(["Bars", ...primaryViews]);
     const selection = nodes(["TimeBudget", "QuickPicks"]);
     const shortlist = nodes(["Shortlist"]);
-    const title = blocks.includes("Bars")
-      ? "Ranked records"
-      : blocks.includes("Timeline")
-        ? "Timeline"
-        : blocks.includes("Compare")
-          ? "Compare records"
-          : blocks.includes("Editor")
-            ? "Working copy"
-            : "Results";
+    const title = blocks.includes("Groups")
+      ? "Explore groups"
+      : blocks.includes("Plot")
+        ? "Compare measures"
+        : blocks.includes("Bars")
+          ? "Ranked records"
+          : blocks.includes("Timeline")
+            ? "Timeline"
+            : blocks.includes("Compare")
+              ? "Compare records"
+              : blocks.includes("Editor")
+                ? "Working copy"
+                : "Results";
     return (
       <div className={"desk " + workbench.layout}>
         <section className={workbench.canvas} aria-labelledby={heading}>
@@ -1123,6 +1420,8 @@ const library = createLibrary({
     Facet,
     QuickPicks,
     Bars,
+    Groups,
+    Plot,
     TimeBudget,
     Results,
     Compare,
@@ -1157,6 +1456,8 @@ function ViewSettings({
     Compare: "Columns",
     Editor: "Editable fields",
     Timeline: "Time axis",
+    Groups: "Group by",
+    Plot: "Axes",
   }[main];
   if (options.length <= min && !groups.length && !measures.length) return null;
   return (
@@ -1166,7 +1467,7 @@ function ViewSettings({
         Customize view
       </summary>
       <div>
-        {options.length > min && (
+        {main !== "Plot" && options.length > min && (
           <div role="group" aria-label={title}>
             <strong>
               {title}{" "}
@@ -1272,6 +1573,8 @@ function Redesign({
     { name: "Compare", title: "Compare", Icon: Columns3 },
     { name: "Bars", title: "Chart", Icon: ChartNoAxesColumn },
     { name: "Timeline", title: "Timeline", Icon: History },
+    { name: "Groups", title: "Groups", Icon: Layers },
+    { name: "Plot", title: "Plot", Icon: ChartScatter },
     { name: "Editor", title: "Edit", Icon: PencilLine },
   ] as const;
   function show(view: View) {

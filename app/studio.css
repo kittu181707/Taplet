@@ -1929,3 +1929,185 @@
     min-height: 220px;
   }
 }
+
+.text-sheet,
+.text-collection {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sheet-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.studio .sheet-bar :is(input, select) {
+  flex: 1 1 125px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 14px;
+}
+.studio .sheet-bar button {
+  font-size: 13px;
+  font-weight: 650;
+  padding: 6px 12px;
+  min-height: 36px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: white;
+}
+.studio .sheet-bar button:disabled {
+  opacity: 0.45;
+}
+.studio .sheet-bar button[aria-pressed="false"] {
+  background: var(--soft);
+  color: var(--ink);
+}
+.studio .sheet-bar progress {
+  min-width: 35px;
+  width: 80px;
+  flex: 1;
+  height: 7px;
+  accent-color: var(--accent);
+}
+.studio :is(.sheet-scroll, .collection-lines, .document-preview pre) {
+  max-height: clamp(180px, 38vh, 440px);
+  overflow: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+  background: var(--surface);
+}
+.studio .document-preview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  font-size: 13px;
+}
+.sheet-scroll table {
+  width: 100%;
+  text-align: left;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-scroll :is(td, th) {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  max-width: 275px;
+  min-width: 82px;
+  overflow-wrap: anywhere;
+}
+.sheet-scroll th {
+  position: sticky;
+  top: 0;
+  background: var(--soft);
+  z-index: 1;
+}
+.studio .sheet-scroll :is(th, td):has(input) {
+  min-width: 36px;
+  width: 36px;
+  padding: 6px;
+}
+.studio .sheet-scroll input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: auto;
+  display: block;
+  accent-color: var(--ink);
+  padding: 0;
+  appearance: auto;
+}
+.studio .sheet-scroll th button {
+  font-size: 13px;
+  font-weight: 650;
+  display: flex;
+  gap: 6px;
+  min-height: 30px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sheet-scroll tr[data-picked="true"],
+.sheet-scroll tbody tr:hover,
+.collection-lines > div:has(button[aria-pressed="true"]) {
+  background: var(--tint);
+}
+.collection-lines > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.studio .collection-lines button,
+.studio .collection-lines summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 38px;
+  padding: 6px 3px;
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.collection-lines button:only-child {
+  width: 100%;
+}
+.collection-lines button span {
+  height: 19px;
+  width: 19px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 1px solid var(--muted);
+}
+.collection-lines button[aria-pressed="true"] span {
+  background: var(--ink);
+  color: white;
+  border-color: var(--ink);
+}
+.studio .collection-lines details {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+}
+.studio .collection-lines details[open] svg {
+  transform: rotate(90deg);
+}
+.collection-lines p {
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  margin: 4px 0 12px;
+}
+.collection-lines > small {
+  display: block;
+  padding: 14px;
+}
+
+.studio .writing > div {
+  flex-wrap: wrap;
+}
+.studio .document-preview summary {
+  font-weight: 650;
+  cursor: pointer;
+  font-size: 13px;
+  min-height: 32px;
+}
+.studio .document-preview {
+  min-width: 0;
+}

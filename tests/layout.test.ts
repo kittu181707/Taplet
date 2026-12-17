@@ -257,3 +257,26 @@ test("result layout cannot inject a total, even in a rewritten operation", async
   assert.equal(trusted.minutes, 25);
   assert.equal(trusted.program, proposed);
 });
+
+test("visual exploration is limited to supported fields and numeric pairs", async () => {
+  const groups = 'root = Workspace([Filters(), Groups("f4"), Shortlist()])';
+  const plot = 'root = Workspace([Filters(), Plot("f1,f2"), Shortlist()])';
+  assert.equal(
+    (await compose("browse", p, null, stub(groups))).program,
+    groups,
+  );
+  assert.equal(validateView(plot, p, null).program, plot);
+  assert.match(fallback(p, null, "region").program, /Groups/);
+  for (const bad of [
+    groups.replace("f4", "f2"),
+    plot.replace("f1,f2", "f1,f1"),
+    plot.replace("f1,f2", "f2,f4"),
+    plot.replace("f1,f2", "f2"),
+  ]) {
+    assert.throws(() => validateView(bad, p, null));
+  }
+  const sparse = profile(
+    rows.map((row, i) => ({ ...row, views: i ? row.views : undefined })),
+  );
+  assert.ok(!instructions(sparse).some((c) => c.name === "Plot"));
+});

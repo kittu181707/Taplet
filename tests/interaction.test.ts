@@ -1,3 +1,4 @@
+import { textView } from "../lib/text-workspace";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { controls } from "../server/controls";
@@ -246,4 +247,41 @@ test("media workspaces follow output relationships without embedding links or co
   assert.deepEqual(timedCues(text.replace("00:06", "00:03")), []);
   assert.deepEqual(timedCues(text.repeat(1000)), []);
   assert.deepEqual(timedCues("one --> two\nText"), []);
+});
+
+test("OpenUI binds and edits structured text without reserializing cells or losing source lines", () => {
+  const csv = 'Item,Zone,Price\r\n"A, B",North,10\r\nC,South,3\r\n';
+  const table = textView(csv);
+  assert.ok(table?.kind === "RowTable");
+  assert.equal(table.cells[0][0], "A, B");
+  assert.equal(
+    table.keep([1, 0]),
+    'Item,Zone,Price\r\nC,South,3\r\n"A, B",North,10\r\n',
+  );
+  const tasks = "- [ ] Review\n- [x] Finished";
+  const list = textView(tasks);
+  assert.ok(list?.kind === "TaskList");
+  assert.equal(list.toggle(0), "- [x] Review\n- [x] Finished");
+  const outline = "# Hello\nFirst part\n## Details\nLast part";
+  assert.equal(textView(outline)?.keep([1]), "## Details\nLast part");
+  assert.equal(
+    resultSurface(
+      [csv, tasks, outline].map((text) => ({ kind: "text", text })),
+    ),
+    'root = Outputs([RowTable("0"), TaskList("1"), Outline("2")])',
+  );
+  assert.equal(textView('a,b\n"unclosed,field\n1,2'), undefined);
+  assert.equal(textView("a,b\n1,2\n3,4,5"), undefined);
+  assert.equal(textView("a,b\n1,2\n".repeat(200)), undefined);
+  assert.equal(textView("|A|B|\n|---|---|\n|1|2|")?.kind, "RowTable");
+});
+
+test("flat JSON rows keep their original values and reject ambiguous or nested objects", () => {
+  const text = '[{"q":"}","value":1.20},{"value":-2,"q":"two"}]';
+  const table = textView(text);
+  assert.ok(table?.kind === "RowTable");
+  assert.equal(table.keep([0]), '[{"q":"}","value":1.20}]');
+  assert.equal(textView('[{"key":1,"key":2}]'), undefined);
+  assert.equal(textView('[{"value":{"x":5}}]'), undefined);
+  assert.equal(textView('[{"q":3},{"other":4}]'), undefined);
 });

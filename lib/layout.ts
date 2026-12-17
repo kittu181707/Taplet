@@ -117,6 +117,14 @@ export function profile(rows: Row[]): Profile {
 }
 
 // Shared component signatures keep the model instructions and validator in sync.
+export const primaryViews = [
+  "Results",
+  "Compare",
+  "Timeline",
+  "Editor",
+  "Groups",
+  "Plot",
+] as const;
 export const catalog = {
   Filters: "Search and sort loaded records",
   QuickPicks:
@@ -124,6 +132,9 @@ export const catalog = {
   Facet: "Filter by one repeated category or boolean field",
   TimeBudget: "Fit selected durations into the requested minutes",
   Bars: "Rank rows by one nonnegative numeric field with proportional bars",
+  Groups:
+    "Browse expandable groups by one category, see counts and shortlist all items in a group",
+  Plot: "Explore a relationship or trade-off between two distinct numeric measures, with selectable points and regions",
   Results: "Browse records with optional supporting fields",
   Compare: "Compare chosen columns across records",
   Timeline: "Explore rows in chronological order using one timestamp or offset",
@@ -158,6 +169,20 @@ export function rules(p: Profile) {
     Bars: rule(
       ids((f) => f.canChart),
       1,
+    ),
+    Groups: rule(
+      ids((f) => f.canGroup),
+      1,
+    ),
+    Plot: rule(
+      ids(
+        (f) =>
+          p.count >= 3 &&
+          f.kind === "number" &&
+          f.canRank &&
+          f.coverage === p.count,
+      ),
+      2,
     ),
     Results: rule(cols, 0, 3),
     Compare: rule(cols, 1, 5),
@@ -240,20 +265,27 @@ export function fallback(
   const facet = fields.find((f) => f.canGroup)?.id;
   const rank = fields.find((f) => f.canRank)?.id;
   const detailIds = details.slice(0, 3).map((f) => f.id);
-  const view = timed
-    ? "Results()"
-    : date && (cols.length < 2 || (score(date) > 0 && cols[0] === date.id))
-      ? 'Timeline("' + date.id + '")'
-      : cols.length >= 2
-        ? 'Compare("' + cols.join(",") + '")'
-        : detailIds.length
-          ? 'Results("' + detailIds.join(",") + '")'
-          : "Results()";
+  const grouped =
+    !timed &&
+    facet &&
+    mentioned[0] === facet &&
+    !cols.some((id) => id !== facet && mentioned.includes(id));
+  const view = grouped
+    ? 'Groups("' + facet + '")'
+    : timed
+      ? "Results()"
+      : date && (cols.length < 2 || (score(date) > 0 && cols[0] === date.id))
+        ? 'Timeline("' + date.id + '")'
+        : cols.length >= 2
+          ? 'Compare("' + cols.join(",") + '")'
+          : detailIds.length
+            ? 'Results("' + detailIds.join(",") + '")'
+            : "Results()";
   return {
     program:
       "root = Workspace([Filters(), " +
       (timed ? 'TimeBudget("' + timed + '"), ' : "") +
-      (!timed && facet ? 'Facet("' + facet + '"), ' : "") +
+      (!timed && !grouped && facet ? 'Facet("' + facet + '"), ' : "") +
       (!timed && rank ? 'QuickPicks("' + rank + '"), ' : "") +
       view +
       ", Shortlist()])",
@@ -305,16 +337,12 @@ export function validateView(
       name + "(" + (ids.length ? JSON.stringify(ids.join(",")) : "") + ")",
     );
   }
-  if (
-    !["Results", "Compare", "Timeline", "Editor"].includes(names.at(-2) ?? "")
-  )
+  if (!primaryViews.some((n) => n === names.at(-2)))
     throw Error("Place optional controls before the primary view.");
   if (
     names[0] !== "Filters" ||
     names.at(-1) !== "Shortlist" ||
-    names.filter((n) =>
-      ["Results", "Compare", "Timeline", "Editor"].includes(n),
-    ).length !== 1
+    names.filter((n) => primaryViews.some((v) => v === n)).length !== 1
   )
     throw Error(
       "Start with Filters, use one primary view, end with Shortlist.",

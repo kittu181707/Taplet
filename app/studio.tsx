@@ -66,6 +66,8 @@ import {
 } from "@/lib/studio";
 import type { ToolInput, Quote, Result } from "@/lib/workspace";
 import { numericStops, requestOptions } from "@/lib/input-options";
+import { textView } from "@/lib/text-workspace";
+import { TextWorkspace, DocumentPreview } from "./text-workspace";
 import { MediaDeck, Picture } from "./media";
 import { stageFile, uploadLimit } from "@/lib/upload";
 import { post } from "./use-flow";
@@ -124,11 +126,23 @@ const outputStyles = {
   document: { icon: Files, item: "Document" },
 };
 
-function AssetHeading({ kind }: { kind: Asset["kind"] }) {
+function workspaceName(view: ReturnType<typeof textView>) {
+  if (view?.kind === "RowTable") return "Table";
+  if (view?.kind === "Outline") return "Outline";
+  if (view?.kind === "TaskList")
+    return view.items.every((i) => i.done !== undefined) ? "Checklist" : "List";
+}
+function AssetHeading({
+  kind,
+  title,
+}: {
+  kind: Asset["kind"];
+  title?: string;
+}) {
   const { icon: Icon, item } = outputStyles[kind];
   return (
     <div className="asset-heading">
-      <Icon size={17} aria-hidden="true" /> <strong>{item}</strong>
+      <Icon size={17} aria-hidden="true" /> <strong>{title ?? item}</strong>
     </div>
   );
 }
@@ -322,6 +336,7 @@ function FileControl({
                   "Original",
                   files.length === 1 ? measure : undefined,
                 )}
+                <DocumentPreview source={file} />
               </div>
             ))}
             {f.many && files.length < (f.maxItems ?? Infinity) && (
@@ -780,6 +795,13 @@ function EntryControl({ field: f, value, set, suggestions }: Binding) {
   const long =
     controlName(f) === "Composer" || ["object", "array"].includes(f.kind);
   const color = controlName(f) === "Swatches";
+  const [working, work] = useState(false);
+  const [undo, remember] = useState<{ before: string; after: string }>();
+  const view = React.useMemo(
+    () => (long && f.kind === "string" ? textView(value) : undefined),
+    [long, f.kind, value],
+  );
+  const canUndo = undo && undo.after === value;
   const attrs = {
     "aria-label": caption(f.key),
     "aria-describedby": f.help ? helpId : undefined,
@@ -804,21 +826,65 @@ function EntryControl({ field: f, value, set, suggestions }: Binding) {
       }
     >
       {long ? (
-        <div className="writing">
-          <textarea rows={4} {...attrs} />
-          <div>
-            <small>
-              <span className="word-count">
-                {value.match(/\S+/g)?.length ?? 0} words ·{" "}
-              </span>
-              {Array.from(value).length}
-              {f.maxLength ? " / " + f.maxLength : " characters"}
-            </small>
-            <button type="button" disabled={!value} onClick={() => set("")}>
-              Clear
-            </button>
+        <>
+          <div className="writing">
+            {(!working || !view) && <textarea rows={4} {...attrs} />}
+            <div>
+              <small>
+                <span className="word-count">
+                  {value.match(/\S+/g)?.length ?? 0} words ·{" "}
+                </span>
+                {Array.from(value).length}
+                {f.maxLength ? " / " + f.maxLength : " characters"}
+              </small>
+              {view && (
+                <button type="button" onClick={() => work(!working)}>
+                  {working
+                    ? "Edit source"
+                    : view.kind === "RowTable"
+                      ? "Choose rows"
+                      : view.kind === "Outline"
+                        ? "Choose sections"
+                        : "View list"}
+                </button>
+              )}
+              {canUndo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    set(undo.before);
+                    remember(undefined);
+                  }}
+                >
+                  Undo
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!value}
+                onClick={() => {
+                  set("");
+                  work(false);
+                  remember(undefined);
+                }}
+              >
+                Clear
+              </button>
+            </div>
           </div>
-        </div>
+          {working && view && (
+            <TextWorkspace
+              view={view}
+              key={
+                view.kind === "RowTable" ? value : view.kind + view.items.length
+              }
+              apply={(after) => {
+                remember({ before: value, after });
+                set(after);
+              }}
+            />
+          )}
+        </>
       ) : color ? (
         <div className="studio-color">
           <input
@@ -1593,6 +1659,19 @@ function Player({
     () => (captioned ? timedCues(text) : []),
     [captioned, text],
   );
+
+  const [raw, showRaw] = useState(false);
+  const view = React.useMemo(
+    () =>
+      component === "SourceEditor" ||
+      component === "TaskList" ||
+      component === "Outline" ||
+      component === "RowTable"
+        ? textView(text)
+        : undefined,
+    [component, text],
+  );
+  const visual = view && !raw;
   if (asset.kind === "text") {
     function replaceText(next: string) {
       storePrevious(text);
@@ -1614,7 +1693,7 @@ function Player({
     }
     return (
       <div className="asset text-asset" data-kind={asset.kind}>
-        <AssetHeading kind={asset.kind} />
+        <AssetHeading kind={asset.kind} title={workspaceName(view)} />
         <div className={paired ? "source-editor" : "text-workbench"}>
           {paired &&
             original.url &&
@@ -1639,7 +1718,22 @@ function Player({
             ) : (
               <>
                 <div className="editor-tools">
-                  {parts.length > 0 && (
+                  {view && (
+                    <button
+                      type="button"
+                      className="text-action"
+                      onClick={() => showRaw(!raw)}
+                    >
+                      {visual
+                        ? "Edit source"
+                        : view.kind === "RowTable"
+                          ? "View table"
+                          : view.kind === "Outline"
+                            ? "View outline"
+                            : "View list"}
+                    </button>
+                  )}
+                  {!visual && parts.length > 0 && (
                     <button
                       type="button"
                       className="text-action"
@@ -1660,55 +1754,61 @@ function Player({
                       Undo
                     </button>
                   )}
-                  <div className="text-find">
-                    <Search size={14} />
-                    <input
-                      type="search"
-                      aria-label="Find in result"
-                      placeholder="Find text"
-                      value={query}
-                      onChange={(e) => {
-                        find(e.target.value);
-                        select(-1);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          go(
-                            e.shiftKey
-                              ? match < 0
-                                ? count - 1
-                                : match - 1
-                              : match + 1,
-                          );
-                        }
-                        if (e.key === "Escape") find("");
-                      }}
-                    />
-                    {query && (
-                      <small role="status">
-                        {Math.max(0, match + 1)} / {count}
-                      </small>
-                    )}
-                  </div>
-                  {query && (
+                  {!visual && (
                     <>
-                      <button
-                        type="button"
-                        aria-label="Previous match"
-                        disabled={!count}
-                        onClick={() => go(match < 0 ? count - 1 : match - 1)}
-                      >
-                        <ArrowUp size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Next match"
-                        disabled={!count}
-                        onClick={() => go(match + 1)}
-                      >
-                        <ArrowDown size={15} />
-                      </button>
+                      <div className="text-find">
+                        <Search size={14} />
+                        <input
+                          type="search"
+                          aria-label="Find in result"
+                          placeholder="Find text"
+                          value={query}
+                          onChange={(e) => {
+                            find(e.target.value);
+                            select(-1);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              go(
+                                e.shiftKey
+                                  ? match < 0
+                                    ? count - 1
+                                    : match - 1
+                                  : match + 1,
+                              );
+                            }
+                            if (e.key === "Escape") find("");
+                          }}
+                        />
+                        {query && (
+                          <small role="status">
+                            {Math.max(0, match + 1)} / {count}
+                          </small>
+                        )}
+                      </div>
+                      {query && (
+                        <>
+                          <button
+                            type="button"
+                            aria-label="Previous match"
+                            disabled={!count}
+                            onClick={() =>
+                              go(match < 0 ? count - 1 : match - 1)
+                            }
+                          >
+                            <ArrowUp size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Next match"
+                            disabled={!count}
+                            onClick={() => go(match + 1)}
+                          >
+                            <ArrowDown size={15} />
+                          </button>
+                        </>
+                      )}
                     </>
                   )}
                   <button
@@ -1723,29 +1823,43 @@ function Player({
                     <RotateCcw size={15} />
                   </button>
                 </div>
-                <textarea
-                  ref={editor}
-                  aria-label="Editable result"
-                  rows={Math.min(
-                    14,
-                    Math.max(
-                      5,
-                      text.split("\n").length,
-                      Math.ceil(text.length / 80),
-                    ),
-                  )}
-                  value={text}
-                  onChange={(e) => {
-                    storePrevious(undefined);
-                    setCopied(false);
-                    update(index, e.target.value);
-                    select(-1);
-                  }}
-                />
-                <small>
-                  {words} {words === 1 ? "word" : "words"} ·{" "}
-                  {Array.from(text).length} characters
-                </small>
+                {visual ? (
+                  <TextWorkspace
+                    key={
+                      view.kind === "RowTable"
+                        ? text
+                        : view.kind + view.items.length
+                    }
+                    view={view}
+                    apply={replaceText}
+                  />
+                ) : (
+                  <>
+                    <textarea
+                      ref={editor}
+                      aria-label="Editable result"
+                      rows={Math.min(
+                        14,
+                        Math.max(
+                          5,
+                          text.split("\n").length,
+                          Math.ceil(text.length / 80),
+                        ),
+                      )}
+                      value={text}
+                      onChange={(e) => {
+                        storePrevious(undefined);
+                        setCopied(false);
+                        update(index, e.target.value);
+                        select(-1);
+                      }}
+                    />
+                    <small>
+                      {words} {words === 1 ? "word" : "words"} ·{" "}
+                      {Array.from(text).length} characters
+                    </small>
+                  </>
+                )}
                 <div className="file-row">
                   <button
                     onClick={async () => {
@@ -1846,6 +1960,9 @@ function Player({
           original={before}
         />
       )}
+      {asset.kind === "document" && (
+        <DocumentPreview key={asset.url} source={asset.url} mime={asset.mime} />
+      )}
       <a
         className="primary"
         href={asset.url}
@@ -1887,6 +2004,16 @@ const Results = defineComponent({
     const render = useRenderNode(),
       assets = useContext(output);
     const [active, pick] = useState(0);
+    const titles = React.useMemo(
+      () =>
+        assets.map(
+          (asset) =>
+            workspaceName(
+              asset.kind === "text" ? textView(asset.text ?? "") : undefined,
+            ) ?? outputStyles[asset.kind].item,
+        ),
+      [assets],
+    );
     const indexPrefix = useId();
     const targets = useRef<(HTMLDivElement | null)[]>([]);
     const gallery =
@@ -1897,7 +2024,7 @@ const Results = defineComponent({
         {!gallery && assets.length > 1 && (
           <nav className="studio-output-index" aria-label="Jump to an output">
             {assets.map((asset, i) => {
-              const { icon: Icon, item } = outputStyles[asset.kind];
+              const { icon: Icon } = outputStyles[asset.kind];
               return (
                 <button
                   type="button"
@@ -1910,7 +2037,7 @@ const Results = defineComponent({
                   }}
                 >
                   <Icon size={14} aria-hidden="true" />
-                  {i + 1}. {item}
+                  {i + 1}. {titles[i]}
                 </button>
               );
             })}
@@ -1994,6 +2121,9 @@ const players = createLibrary({
   components: [
     Results,
     preview("PassageEditor"),
+    preview("TaskList"),
+    preview("RowTable"),
+    preview("Outline"),
     preview("CaptionStudio"),
     preview("SourceEditor"),
     ...Object.values(reviewKinds).map(preview),
@@ -2058,6 +2188,13 @@ export function StudioResults({
       wait(false);
     }
   }
+  const singleTitle = React.useMemo(
+    () =>
+      files.length === 1 && files[0].text
+        ? workspaceName(textView(files[0].text))
+        : undefined,
+    [files],
+  );
   const resultTone =
     files.length && files.every((file) => file.kind === files[0].kind)
       ? files[0].kind
@@ -2077,7 +2214,9 @@ export function StudioResults({
                 : resultTone === "mixed"
                   ? "Results"
                   : resultTone === "text"
-                    ? "Edit text"
+                    ? singleTitle
+                      ? "Review " + singleTitle.toLowerCase()
+                      : "Edit text"
                     : resultTone === "audio"
                       ? "Listen"
                       : resultTone === "video"

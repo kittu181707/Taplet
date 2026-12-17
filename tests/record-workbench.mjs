@@ -20,25 +20,40 @@ const rows = [
     id: "1",
     title: "Amber",
     byline: "",
-    fields: { temperature: 3, observed: "2026-05-01", district: "North" },
+    fields: {
+      temperature: 3,
+      observed: "2026-05-01",
+      district: "North",
+      score: 776,
+    },
   },
   {
     id: "2",
     title: "Birch",
     byline: "",
-    fields: { temperature: 4, observed: "2026-05-01", district: "South" },
+    fields: {
+      temperature: 4,
+      observed: "2026-05-01",
+      district: "South",
+      score: 909,
+    },
   },
   {
     id: "3",
     title: "Coral",
     byline: "",
-    fields: { temperature: 6, observed: "2026-05-12", district: "South" },
+    fields: {
+      temperature: 6,
+      observed: "2026-05-12",
+      district: "South",
+      score: 1042,
+    },
   },
   {
     id: "4",
     title: "Dune",
     byline: "",
-    fields: { temperature: 2, district: "North" },
+    fields: { temperature: 2, district: "North", score: 1150 },
   },
 ];
 const quote = {
@@ -165,6 +180,35 @@ try {
   );
   assert.deepEqual(await rail.locator(".queued").allTextContents(), shortlist);
 
+  const modes = page.getByRole("group", { name: "Local views" });
+  await modes.getByRole("button", { name: "Groups", exact: true }).click();
+  await canvas.locator("details summary").filter({ hasText: "North" }).click();
+  await canvas
+    .getByRole("button", { name: "Shortlist 2", exact: true })
+    .click();
+  await rail.getByText("Shortlist (2)", { exact: true }).waitFor();
+  await rail.getByRole("button", { name: "Undo picks" }).click();
+  await modes.getByRole("button", { name: "Plot", exact: true }).click();
+  const scatter = canvas.getByRole("group", { name: /Select a point/ });
+  await scatter.getByRole("button", { name: /Amber/ }).press("Enter");
+  await canvas.getByText("1 in focus").waitFor();
+  await canvas.getByText("Show all", { exact: true }).click();
+  await scatter.evaluate((el) =>
+    el.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  const bounds = await scatter.boundingBox();
+  await page.mouse.move(bounds.x + bounds.width * 0.2, bounds.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(
+    bounds.x + bounds.width * 0.79,
+    bounds.y + bounds.height - 5,
+    { steps: 5 },
+  );
+  await page.mouse.up();
+  await canvas
+    .getByText("2 in focus", { exact: true })
+    .waitFor({ timeout: 4000 });
+  await canvas.getByRole("button", { name: "Show all" }).click();
   await page.setViewportSize({ width: 320, height: 800 });
   await page.waitForFunction(() => {
     const canvasEl = document.querySelector(".desk > section[aria-labelledby]");
