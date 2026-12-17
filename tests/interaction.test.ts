@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { controls } from "../server/controls";
-import { surface, type Control } from "../lib/studio";
+import { withRequest, reusePlan } from "../server/presentation";
+import { surface, resultSurface, passages, type Control } from "../lib/studio";
 import { numericStops, requestOptions } from "../lib/input-options";
 import { profile, validateView, relevantFields } from "../lib/layout";
 import { changeMode, displayOptions, localView } from "../lib/view-options";
@@ -152,4 +153,53 @@ test("local mode changes retain compatible measures, facets and time budgets, re
     localView(p, { ...display, columns: ['f2"), Run("f2'] }, 12),
   );
   assert.throws(() => localView(p, { ...display, time: undefined }, 12));
+});
+
+test("the planner can offer real request fragments but cannot inject controls or change inputs", () => {
+  const fields: Control[] = [
+    entry,
+    { ...entry, kind: "integer", min: 1, max: 9, step: 2 },
+    { ...entry, choices: ["square", "wide"] },
+    { ...entry, file: "image" },
+    { ...entry, kind: "boolean" },
+  ];
+  const question = 'Make 5 wide copies of "Water"';
+  const chosen = withRequest(
+    fields,
+    question,
+    reusePlan.parse([
+      { field: 0, text: "Water" },
+      { field: 1, text: "5" },
+      { field: 2, text: "wide", choice: 1 },
+      { field: 3, text: "Water" },
+      { field: 4, text: "imagined", choice: 0 },
+    ]),
+  );
+  assert.deepEqual(
+    chosen.map((f) => f.reuse),
+    ["Water", undefined, "wide", undefined, undefined],
+  );
+  assert.ok(surface(chosen).includes("RequestFit()"));
+  assert.ok(!surface(chosen).includes("Water"));
+  assert.ok(!fields.some((f) => f.reuse || f.initial));
+  assert.deepEqual(
+    withRequest(fields, question, [{ field: 2, text: "wide", choice: 99 }]),
+    fields,
+  );
+  assert.deepEqual(
+    withRequest(fields, "24", [{ field: 1, text: "2" }]),
+    fields,
+  );
+});
+test("passage screens are chosen from content and preserve separators", () => {
+  const text = "one\r\ntwo\n\nthree";
+  assert.equal(passages(text).join(""), text);
+  assert.equal(
+    resultSurface([
+      { kind: "text", text },
+      { kind: "text", text: "Short" },
+    ]),
+    'root = Outputs([PassageEditor("0"), TextEditor("1")])',
+  );
+  assert.deepEqual(passages("line\n".repeat(121)), []);
 });

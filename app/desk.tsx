@@ -423,6 +423,89 @@ const Facet = defineComponent({
   },
 });
 
+// Slide across observed values, so the cutoff is always a real datum.
+// Preview locally, then commit through the existing undoable shortlist.
+function Cutoff({
+  field,
+  ranked,
+}: {
+  field: Field;
+  ranked: { row: Row; score: number }[];
+}) {
+  const { quickPick, limit } = useDesk();
+  const [minimum, flip] = useState(true);
+  const [threshold, adjust] = useState<number>();
+  const sorted = [...ranked].sort((a, b) => a.score - b.score);
+  const ticks = sorted.filter(
+    (entry, i) => entry.score !== sorted[i - 1]?.score,
+  );
+  if (ticks.length < 4) return null;
+  const current = ticks.findIndex((t) => t.score === threshold);
+  const index = current < 0 ? Math.floor((ticks.length - 1) / 2) : current;
+  const cutoff = ticks[index];
+  const matches = sorted.filter((t) =>
+    minimum ? t.score >= cutoff.score : t.score <= cutoff.score,
+  );
+  const next = fit(
+    (minimum ? matches.reverse() : matches).map((t) => t.row),
+    limit,
+  );
+  const date = field.kind === "date" || field.kind === "offset";
+  const readout = display(cutoff.row, field);
+  const low = ticks[0].score,
+    high = ticks[ticks.length - 1].score;
+  return (
+    <section
+      className={workbench.cutoff}
+      aria-label={"Shortlist by " + field.label}
+    >
+      <div className={workbench.direction}>
+        <button type="button" aria-pressed={minimum} onClick={() => flip(true)}>
+          {date ? "Since" : "At least"}
+        </button>
+        <button
+          type="button"
+          aria-pressed={!minimum}
+          onClick={() => flip(false)}
+        >
+          {date ? "Through" : "At most"}
+        </button>
+      </div>
+      <strong>{readout}</strong>
+      <div className={workbench.distribution} aria-hidden>
+        {ticks.map((t, i) => (
+          <i
+            key={t.score}
+            data-match={minimum ? i >= index : i <= index}
+            style={{ height: 12 + (88 * (t.score - low)) / (high - low) + "%" }}
+          />
+        ))}
+      </div>
+      <input
+        type="range"
+        min={0}
+        max={ticks.length - 1}
+        step={1}
+        value={index}
+        aria-label={field.label + " cutoff"}
+        aria-valuetext={readout}
+        onChange={(e) => adjust(ticks[e.currentTarget.valueAsNumber].score)}
+      />
+      <div className={workbench.rangeAction}>
+        <small role="status">
+          {matches.length} of {ranked.length} match
+        </small>
+        <button
+          type="button"
+          disabled={!next.length}
+          onClick={() => quickPick(next)}
+        >
+          Shortlist {next.length}
+        </button>
+      </div>
+    </section>
+  );
+}
 const QuickPicks = defineComponent({
   name: "QuickPicks",
   description: catalog.QuickPicks,
@@ -510,6 +593,7 @@ const QuickPicks = defineComponent({
             </button>
           )}
         </div>
+        <Cutoff field={field} ranked={ranked} key={field.id} />
         <span role="status" className="sr-only">
           {undoPick &&
             selected.length +

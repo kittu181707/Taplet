@@ -298,3 +298,62 @@
     grid-column: auto;
   }
 }
+
+.cutoff {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--record-line);
+}
+.direction,
+.rangeAction {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cutoff .direction button {
+  flex: auto;
+}
+.selectionTools .cutoff .direction button[aria-pressed="true"],
+.selectionTools .rangeAction button {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+.cutoff strong {
+  font-size: 18px;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.distribution {
+  display: flex;
+  gap: 1px;
+  height: 42px;
+  padding: 0 6px;
+  align-items: end;
+}
+.distribution i {
+  min-width: 0;
+  flex: 1;
+  border-radius: 4px 4px 1px 1px;
+  background: var(--record-line);
+}
+.distribution i[data-match="true"] {
+  background: #bc6b30;
+}
+.cutoff input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  cursor: pointer;
+  margin: -6px 0 0;
+  height: 25px;
+}
+.rangeAction small {
+  color: var(--muted);
+  font-size: 12px;
+}

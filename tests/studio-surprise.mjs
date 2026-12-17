@@ -7,7 +7,7 @@ const require = createRequire(new URL("../package.json", import.meta.url));
 const { recommend } = require("./server/discovery.ts");
 const { studioTicket } = require("./server/studio.ts");
 const task =
-  "Render a PDF sheet of greenhouse bench labels from https://fixture.example.org/benches.csv for 2027-03-05.";
+  "Render a PDF sheet of greenhouse bench labels from https://fixture.example.org/benches.csv for 2027-03-05 on laminated stock.";
 const url = "https://fixture.example.org/benches.csv";
 const date = "2027-03-05";
 const endpoint = {
@@ -83,7 +83,26 @@ const infer = async (prompt, data, shape) =>
   shape.parse({
     matches: [0],
     forms: [
-      { index: 0, layout: "canvas", lead: [0], featured: [], expanded: [] },
+      {
+        index: 0,
+        layout: "canvas",
+        lead: [0],
+        featured: [],
+        expanded: [],
+        reuse: [
+          {
+            field: data.records[0].fields.find((f) => f.key === "plant_date")
+              .index,
+            text: date,
+          },
+          {
+            field: data.records[0].fields.find((f) => f.key === "surface")
+              .index,
+            text: "laminated",
+            choice: 0,
+          },
+        ],
+      },
     ],
   });
 const guide = await recommend(task, 0, send, infer);
@@ -177,6 +196,8 @@ try {
         unexpected.push(u.href);
       return route.abort();
     }
+    if (u.pathname === "/recent-apps" || u.pathname === "/catalog-preview")
+      return route.fulfill({ json: [] });
     if (!u.pathname.startsWith("/api/")) return route.continue();
     const d = req.postDataJSON();
     calls.push(d);
@@ -197,7 +218,7 @@ try {
   await p
     .getByRole("heading", { name: endpoint.displayName, exact: true })
     .waitFor();
-  await p.getByRole("heading", { name: "Set up your run" }).waitFor();
+  await p.getByRole("heading", { name: /Add your (file|document)/ }).waitFor();
   const readiness = p.getByRole("progressbar", {
     name: "Required inputs filled",
   });
@@ -216,7 +237,8 @@ try {
     await p.getByLabel("Manifest url", { exact: true }).inputValue(),
     url,
   );
-  await button(date).click();
+  await button("Use all 2").click();
+  assert.equal(await button("Laminated").getAttribute("aria-pressed"), "true");
   assert.equal(
     await p.getByLabel("Plant date", { exact: true }).inputValue(),
     date,
@@ -239,7 +261,7 @@ try {
     await p.evaluate(() => document.documentElement.scrollWidth),
     320,
   );
-  await button("Laminated").click();
+  assert.equal(await button("Laminated").getAttribute("aria-pressed"), "true");
   await button("Eng").click();
   await button("Fra").click();
   assert.equal(await button("Spa").isDisabled(), true);

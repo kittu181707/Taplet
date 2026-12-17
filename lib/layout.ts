@@ -120,7 +120,7 @@ export function profile(rows: Row[]): Profile {
 export const catalog = {
   Filters: "Search and sort loaded records",
   QuickPicks:
-    "One-click shortlist by highest or lowest value, newest or earliest date",
+    "Shortlist by highest or lowest values, dates or a user-adjustable cutoff for numeric and date comparisons",
   Facet: "Filter by one repeated category or boolean field",
   TimeBudget: "Fit selected durations into the requested minutes",
   Bars: "Rank rows by one nonnegative numeric field with proportional bars",

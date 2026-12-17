@@ -54,6 +54,7 @@ import {
   durationInput,
   kinds,
   resultSurface,
+  passages,
   durationScale,
   isTemporary,
   type Control,
@@ -189,11 +190,19 @@ function Field({
         </small>
       )}
       {after}
-      {field.help && (
-        <small id={helpId} className="field-help">
-          {field.help}
-        </small>
-      )}
+      {field.help &&
+        (field.help.length > 100 && !field.file ? (
+          <details className="field-info">
+            <summary>About {inputLabel(field)}</summary>
+            <small id={helpId} className="field-help">
+              {field.help}
+            </small>
+          </details>
+        ) : (
+          <small id={helpId} className="field-help">
+            {field.help}
+          </small>
+        ))}
     </div>
   );
 }
@@ -906,6 +915,83 @@ const controls = Object.entries(widgets).map(([name, Widget]) =>
   }),
 );
 
+// The generated node has no free-text props. Every change goes through
+// the same field bindings as a manual edit, never an upload or a run.
+const RequestFit = defineComponent({
+  name: "RequestFit",
+  description:
+    "Apply verified details from the request, individually or together",
+  props: z.object({}),
+  component: function RequestFit() {
+    const bindings = useContext(form);
+    const [before, remember] = useState<Record<number, string>>({});
+    const choices = bindings.flatMap(({ field, value }, i) => {
+      const target = field.reuse;
+      if (!target) return [];
+      const active = value === target;
+      const fresh = !value || value === field.initial;
+      if (!active && !fresh) return [];
+      return [{ field, i, target, active, value }];
+    });
+    if (!choices.length) return null;
+    const waiting = choices.filter((c) => !c.active);
+    const applied = choices.filter(
+      (c) => c.active && Object.hasOwn(before, c.i),
+    );
+    function apply(items: typeof choices) {
+      const next = { ...before };
+      for (const c of items) {
+        if (c.active) {
+          if (!Object.hasOwn(before, c.i)) continue;
+          bindings[c.i].set(before[c.i]);
+          delete next[c.i];
+        } else {
+          next[c.i] = c.value;
+          bindings[c.i].set(c.target);
+        }
+      }
+      remember(next);
+    }
+    return (
+      <div className="request-fit" role="group" aria-label="From your request">
+        <div className="request-actions">
+          <strong>From your request</strong>
+          {waiting.length > 1 && (
+            <button type="button" onClick={() => apply(waiting)}>
+              Use all {waiting.length}
+            </button>
+          )}
+          {!!applied.length && (
+            <button type="button" onClick={() => apply(applied)}>
+              <RotateCcw size={13} /> Undo
+            </button>
+          )}
+        </div>
+        <div className="request-options">
+          {choices.map((c) => (
+            <button
+              type="button"
+              key={c.i}
+              aria-pressed={c.active}
+              disabled={c.active && !Object.hasOwn(before, c.i)}
+              onClick={() => apply([c])}
+            >
+              {c.active ? <Check size={15} /> : <Plus size={15} />}
+              <span>
+                <small>{inputLabel(c.field)}</small>{" "}
+                {c.field.kind === "boolean"
+                  ? c.target === "true"
+                    ? "On"
+                    : "Off"
+                  : c.target}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  },
+});
 const Controls = defineComponent({
   name: "Controls",
   description:
@@ -930,11 +1016,15 @@ const Controls = defineComponent({
     const primary = [...hero.filter(need), ...hero.filter((i) => !need(i))];
     const required = side.filter(need);
     const optional = side.filter((i) => !need(i));
-    const featured = optional.slice(0, 2);
-    const more = [...optional.slice(2), ...extra];
+    const featured = optional.filter(
+      (i, k) => k < 2 || bindings[i].field.reuse,
+    );
+    const more = [...optional.filter((i) => !featured.includes(i)), ...extra];
     const split = layout === "canvas" && required.length + featured.length > 0;
     return (
       <div className="studio-controls" data-layout={layout} data-split={split}>
+        {props.children.length > bindings.length &&
+          render(props.children[bindings.length])}
         <div className="studio-main">
           <div className="studio-lead">
             {split && <h4 className="studio-rail-heading">Main inputs</h4>}
@@ -980,7 +1070,7 @@ const Controls = defineComponent({
   },
 });
 const inputs = createLibrary({
-  components: [Controls, ...controls],
+  components: [Controls, RequestFit, ...controls],
   root: "Controls",
 });
 export function StudioForm({
@@ -1053,7 +1143,7 @@ export function StudioForm({
   const bindings = fields.map((field, i) => ({
     field,
     value: values[i],
-    suggestions: hints[i],
+    suggestions: field.reuse ? undefined : hints[i],
     issue: i === invalidField ? error : undefined,
     files: files[i],
     set: (s: string) => {
@@ -1292,7 +1382,14 @@ export function StudioForm({
           <p className="studio-kicker">
             <span>01</span> Configure
           </p>
-          <h3>Set up your run</h3>
+          <h3>
+            {inputTone === "controls"
+              ? "Choose settings"
+              : inputTone === "text"
+                ? "Compose"
+                : "Add " +
+                  (inputTone === "file" ? "your file" : "your " + inputTone)}
+          </h3>
         </div>
         {required.length > 0 && (
           <div className="studio-readiness">
@@ -1336,11 +1433,8 @@ export function StudioForm({
       {error && invalidField === undefined && <p role="alert">{error}</p>}
       <div className="studio-review">
         <div>
-          <strong>Next, review the price</strong>
-          <small>
-            {studio.rate ? "Listed rate: " + studio.rate + ". " : ""}Nothing
-            runs until you approve.
-          </small>
+          {studio.rate && <strong>{studio.rate}</strong>}
+          <small>Nothing runs until you approve.</small>
         </div>
         <button
           type="button"
@@ -1364,7 +1458,78 @@ export function StudioForm({
   );
 }
 
-function Player({ asset, index }: { asset: Asset; index: number }) {
+function PassagePicker({
+  parts,
+  apply,
+  close,
+}: {
+  parts: string[];
+  apply: (next: string) => void;
+  close: () => void;
+}) {
+  const [picked, choose] = useState<number[]>([]);
+  const excerpt = parts
+    .filter((_, i) => picked.includes(i))
+    .join("")
+    .trim();
+  return (
+    <div className="passage-picker">
+      <div className="passage-actions">
+        <button type="button" onClick={close}>
+          Edit text
+        </button>
+        <button
+          type="button"
+          disabled={!picked.length}
+          onClick={() => choose([])}
+        >
+          Clear
+        </button>
+      </div>
+      <div className="passage-list" role="group" aria-label="Pick passages">
+        {parts.map((part, i) => {
+          const on = picked.includes(i);
+          return (
+            <button
+              key={i}
+              type="button"
+              aria-pressed={on}
+              onClick={() =>
+                choose((list) =>
+                  on ? list.filter((n) => n !== i) : [...list, i],
+                )
+              }
+            >
+              <span aria-hidden>{on ? <Check size={14} /> : i + 1}</span>
+              {part.trim()}
+            </button>
+          );
+        })}
+      </div>
+      <div className="passage-actions">
+        <small role="status">
+          {picked.length} selected · {excerpt.match(/\S+/g)?.length ?? 0} words
+        </small>
+        <button
+          type="button"
+          disabled={!excerpt || picked.length === parts.length}
+          onClick={() => apply(excerpt)}
+        >
+          Keep selected
+        </button>
+      </div>
+    </div>
+  );
+}
+function Player({
+  asset,
+  index,
+  pickable,
+}: {
+  asset: Asset;
+  index: number;
+  pickable: boolean;
+}) {
   const original = useContext(originalMedia);
   const before = original.kind === asset.kind ? original.url : undefined;
   const next = useContext(handoff);
@@ -1374,9 +1539,23 @@ function Player({ asset, index }: { asset: Asset; index: number }) {
   const [failed, fail] = useState(false);
   const [copied, setCopied] = useState(false);
   const { edits, update } = useContext(textEditor);
+  const [picking, setPicking] = useState(false);
+  const [previous, storePrevious] = useState<string>();
   const originalText = asset.text ?? "";
   const text = edits?.find((e) => e.index === index)?.text ?? originalText;
+  const parts = React.useMemo(
+    () => (pickable ? passages(text) : []),
+    [pickable, text],
+  );
   if (asset.kind === "text") {
+    function replaceText(next: string) {
+      storePrevious(text);
+      update(index, next);
+      setPicking(false);
+      find("");
+      select(-1);
+      setCopied(false);
+    }
     const count = query ? text.split(query).length - 1 : 0;
     const words = text.match(/\S+/g)?.length ?? 0;
     function go(i: number) {
@@ -1390,128 +1569,163 @@ function Player({ asset, index }: { asset: Asset; index: number }) {
     return (
       <div className="asset text-asset" data-kind={asset.kind}>
         <AssetHeading kind={asset.kind} />
-        <div className="editor-tools">
-          <div className="text-find">
-            <Search size={14} />
-            <input
-              type="search"
-              aria-label="Find in result"
-              placeholder="Find text"
-              value={query}
+        {picking && parts.length ? (
+          <PassagePicker
+            parts={parts}
+            close={() => setPicking(false)}
+            apply={replaceText}
+          />
+        ) : (
+          <>
+            <div className="editor-tools">
+              {parts.length > 0 && (
+                <button
+                  type="button"
+                  className="text-action"
+                  onClick={() => setPicking(true)}
+                >
+                  Pick passages
+                </button>
+              )}
+              {previous !== undefined && (
+                <button
+                  type="button"
+                  className="text-action"
+                  onClick={() => {
+                    replaceText(previous);
+                    storePrevious(undefined);
+                  }}
+                >
+                  Undo
+                </button>
+              )}
+              <div className="text-find">
+                <Search size={14} />
+                <input
+                  type="search"
+                  aria-label="Find in result"
+                  placeholder="Find text"
+                  value={query}
+                  onChange={(e) => {
+                    find(e.target.value);
+                    select(-1);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      go(
+                        e.shiftKey
+                          ? match < 0
+                            ? count - 1
+                            : match - 1
+                          : match + 1,
+                      );
+                    }
+                    if (e.key === "Escape") find("");
+                  }}
+                />
+                {query && (
+                  <small role="status">
+                    {Math.max(0, match + 1)} / {count}
+                  </small>
+                )}
+              </div>
+              {query && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous match"
+                    disabled={!count}
+                    onClick={() => go(match < 0 ? count - 1 : match - 1)}
+                  >
+                    <ArrowUp size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next match"
+                    disabled={!count}
+                    onClick={() => go(match + 1)}
+                  >
+                    <ArrowDown size={15} />
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                aria-label="Restore original text"
+                title="Restore original text"
+                disabled={text === originalText}
+                onClick={() => {
+                  replaceText(originalText);
+                }}
+              >
+                <RotateCcw size={15} />
+              </button>
+            </div>
+            <textarea
+              ref={editor}
+              aria-label="Editable result"
+              rows={Math.min(
+                14,
+                Math.max(
+                  5,
+                  text.split("\n").length,
+                  Math.ceil(text.length / 80),
+                ),
+              )}
+              value={text}
               onChange={(e) => {
-                find(e.target.value);
+                storePrevious(undefined);
+                setCopied(false);
+                update(index, e.target.value);
                 select(-1);
               }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  go(
-                    e.shiftKey
-                      ? match < 0
-                        ? count - 1
-                        : match - 1
-                      : match + 1,
-                  );
-                }
-                if (e.key === "Escape") find("");
-              }}
             />
-            {query && (
-              <small role="status">
-                {Math.max(0, match + 1)} / {count}
+            <small>
+              {words} {words === 1 ? "word" : "words"} ·{" "}
+              {Array.from(text).length} characters
+            </small>
+            <div className="file-row">
+              <button
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(text);
+                    fail(false);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  } catch {
+                    fail(true);
+                    setCopied(false);
+                  }
+                }}
+              >
+                {copied ? <Check size={16} /> : <Copy size={16} />}
+                {copied ? "Copied" : "Copy text"}
+              </button>
+              <button
+                onClick={() => {
+                  const url = URL.createObjectURL(
+                    new Blob([text], { type: "text/plain" }),
+                  );
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = "result.txt";
+                  a.click();
+                  setTimeout(() => URL.revokeObjectURL(url), 5000);
+                }}
+              >
+                <Download size={16} />
+                Save text
+              </button>
+            </div>
+            {failed && (
+              <small role="alert">
+                Clipboard unavailable. Select the text to copy it manually.
               </small>
             )}
-          </div>
-          {query && (
-            <>
-              <button
-                type="button"
-                aria-label="Previous match"
-                disabled={!count}
-                onClick={() => go(match < 0 ? count - 1 : match - 1)}
-              >
-                <ArrowUp size={15} />
-              </button>
-              <button
-                type="button"
-                aria-label="Next match"
-                disabled={!count}
-                onClick={() => go(match + 1)}
-              >
-                <ArrowDown size={15} />
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            aria-label="Restore original text"
-            title="Restore original text"
-            disabled={text === originalText}
-            onClick={() => {
-              update(index, originalText);
-              select(-1);
-              find("");
-            }}
-          >
-            <RotateCcw size={15} />
-          </button>
-        </div>
-        <textarea
-          ref={editor}
-          aria-label="Editable result"
-          rows={Math.min(
-            14,
-            Math.max(5, text.split("\n").length, Math.ceil(text.length / 80)),
-          )}
-          value={text}
-          onChange={(e) => {
-            update(index, e.target.value);
-            select(-1);
-          }}
-        />
-        <small>
-          {words} {words === 1 ? "word" : "words"} · {Array.from(text).length}{" "}
-          characters
-        </small>
-        <div className="file-row">
-          <button
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(text);
-                fail(false);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
-              } catch {
-                fail(true);
-                setCopied(false);
-              }
-            }}
-          >
-            {copied ? <Check size={16} /> : <Copy size={16} />}
-            {copied ? "Copied" : "Copy text"}
-          </button>
-          <button
-            onClick={() => {
-              const url = URL.createObjectURL(
-                new Blob([text], { type: "text/plain" }),
-              );
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = "result.txt";
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(url), 5000);
-            }}
-          >
-            <Download size={16} />
-            Save text
-          </button>
-        </div>
-        {failed && (
-          <small role="alert">
-            Clipboard unavailable. Select the text to copy it manually.
-          </small>
+            {next?.({ ...asset, text }, index)}
+          </>
         )}
-        {next?.({ ...asset, text }, index)}
       </div>
     );
   }
@@ -1583,6 +1797,7 @@ const preview = (name: string) =>
     props: position(),
     component: ({ props }) => (
       <Player
+        pickable={name === "PassageEditor"}
         asset={useContext(output)[Number(props.index)]}
         index={Number(props.index)}
       />
@@ -1700,7 +1915,11 @@ const Results = defineComponent({
   },
 });
 const players = createLibrary({
-  components: [Results, ...Object.values(kinds).map(preview)],
+  components: [
+    Results,
+    preview("PassageEditor"),
+    ...Object.values(kinds).map(preview),
+  ],
   root: "Outputs",
 });
 export function StudioResults({
@@ -1723,7 +1942,7 @@ export function StudioResults({
   const src = original
     ? String(quote.input[original.section]?.[original.key])
     : "";
-  const program = resultSurface(files);
+  const program = React.useMemo(() => resultSurface(files), [files]);
   async function refresh() {
     wait(true);
     set("");
@@ -1761,7 +1980,19 @@ export function StudioResults({
           <p className="studio-kicker">
             <span>03</span> Output
           </p>
-          <h3>Work with your {files.length === 1 ? "result" : "results"}</h3>
+          <h3>
+            {resultTone === "mixed"
+              ? "Results"
+              : resultTone === "text"
+                ? "Edit text"
+                : resultTone === "audio"
+                  ? "Listen"
+                  : resultTone === "video"
+                    ? "Watch"
+                    : resultTone === "image"
+                      ? "Inspect images"
+                      : "Documents"}
+          </h3>
         </div>
         <small className="studio-output-count">
           {files.length} {files.length === 1 ? "output" : "outputs"}

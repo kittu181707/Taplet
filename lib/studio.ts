@@ -24,6 +24,8 @@ export type Control = {
   accept?: string[];
   maxBytes?: number;
   maxDuration?: number;
+  // Optional, verified suggestion. Never a provider default.
+  reuse?: string;
   featured?: boolean;
   expanded?: boolean;
   measurement?: boolean;
@@ -136,6 +138,7 @@ export function composition(
   const important = (i: number) =>
     !fields[i].optional ||
     fields[i].featured ||
+    !!fields[i].reuse ||
     chosen.includes(i) ||
     durationScale(fields[i].key);
   const editors = order.filter(
@@ -189,9 +192,9 @@ export function composition(
 // program. Provider descriptions, links and inputs stay in React bindings.
 export function surface(fields: Control[], layout?: Layout, lead?: number[]) {
   const plan = composition(fields, layout, lead);
-  const nodes = fields
-    .map((f, i) => controlName(f) + '("' + i + '")')
-    .join(", ");
+  const parts = fields.map((f, i) => controlName(f) + '("' + i + '")');
+  if (fields.some((f) => f.reuse)) parts.push("RequestFit()");
+  const nodes = parts.join(", ");
   const args =
     layout || lead?.length
       ? ', "' + plan.layout + '", "' + plan.lead.join(",") + '"'
@@ -245,10 +248,42 @@ export const kinds = {
   document: "DocumentLink",
   text: "TextEditor",
 };
+// Bound the interactive view and retain the original separators and order.
+// Very large or structured documents stay in the plain editor.
+export function passages(text: string) {
+  if (
+    text.length > maxStudioTextEditLength ||
+    !text.trim() ||
+    /^\s*(?:[\[{]|\x60\x60\x60|<\?xml)/.test(text)
+  )
+    return [];
+  const lines = text.split(/(?<=\n)(?=\S)/u);
+  if (lines.length >= 3 && lines.every((line) => line.length <= 600))
+    return lines.length <= 120 ? lines : [];
+  if (typeof Intl.Segmenter !== "function" || text.length < 100) return [];
+  const parts: string[] = [];
+  for (const { segment } of new Intl.Segmenter(undefined, {
+    granularity: "sentence",
+  }).segment(text)) {
+    if (parts.length === 120 || segment.length > 600) return [];
+    parts.push(segment);
+  }
+  return parts.length >= 3 ? parts : [];
+}
 export function resultSurface(files: Asset[]) {
   return (
     "root = Outputs([" +
-    files.map((a, i) => kinds[a.kind] + '("' + i + '")').join(", ") +
+    files
+      .map(
+        (a, i) =>
+          (a.kind === "text" && passages(a.text ?? "").length
+            ? "PassageEditor"
+            : kinds[a.kind]) +
+          '("' +
+          i +
+          '")',
+      )
+      .join(", ") +
     "])"
   );
 }

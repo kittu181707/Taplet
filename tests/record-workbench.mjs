@@ -75,6 +75,10 @@ await page.route("**/*", (route) => {
 });
 
 try {
+  await page.route("**/catalog-preview", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route("**/recent-apps*", (route) => route.fulfill({ json: [] }));
   await page.goto(origin);
   await page
     .getByLabel("Describe your task")
@@ -87,6 +91,14 @@ try {
   assert.equal(await canvas.locator("table tbody tr").count(), 4);
   assert.equal(await rail.getByLabel("Shortlist measure").count(), 1);
   assert.equal(await canvas.getByLabel("Shortlist measure").count(), 0);
+  const cutoff = rail.getByRole("slider", { name: /cutoff/ });
+  await cutoff.press("End");
+  await rail.getByRole("button", { name: "Shortlist 1", exact: true }).click();
+  await rail.getByRole("button", { name: "Undo picks" }).click();
+  await rail.getByRole("button", { name: "At most" }).click();
+  await rail
+    .getByRole("button", { name: "Shortlist 4", exact: true })
+    .waitFor();
   const assertRailStack = async () => {
     const tools = await rail.locator(":scope > div").first().boundingBox();
     const picks = rail.locator(":scope > aside");

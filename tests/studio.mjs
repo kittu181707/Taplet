@@ -85,7 +85,7 @@ try {
     rows: [],
     assets: [
       { kind: "audio", url: "https://media.example.org/sample.mp3" },
-      { kind: "text", text: "New text" },
+      { kind: "text", text: "New text\nSecond line\nLast line" },
       { kind: "document", url: "https://media.example.org/download.pdf" },
       { kind: "image", url: "https://media.example.org/output.jpg" },
       { kind: "video", url: "https://media.example.org/output.mp4" },
@@ -137,6 +137,8 @@ try {
     });
   });
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
+  await p.route("**/catalog-preview", (route) => route.fulfill({ json: [] }));
+  await p.route("**/recent-apps*", (route) => route.fulfill({ json: [] }));
   await p.goto("http://127.0.0.1:" + (process.env.PORT || 3000), {
     timeout: 60000,
   });
@@ -238,7 +240,7 @@ try {
   await p.keyboard.press("Escape");
   await p.locator("dialog[open]").waitFor({ state: "hidden" });
   await click("Approve $0.20 & run");
-  await p.getByRole("heading", { name: "Work with your results" }).waitFor();
+  await p.getByRole("heading", { name: "Results", exact: true }).waitFor();
   const outputs = p.getByRole("navigation", { name: "Jump to an output" });
   assert.equal(await outputs.getByRole("button").count(), 5);
   await outputs
@@ -249,6 +251,17 @@ try {
     .and(p.locator(":focus"))
     .waitFor();
   const edited = p.getByLabel("Editable result");
+  await click("Pick passages");
+  const passages = p.locator(".passage-list button");
+  await passages.nth(2).click();
+  await passages.nth(0).click();
+  await click("Keep selected");
+  assert.equal(await edited.inputValue(), "New text\nLast line");
+  await p
+    .locator(".editor-tools")
+    .getByRole("button", { name: "Undo" })
+    .click();
+  assert.equal(await edited.inputValue(), "New text\nSecond line\nLast line");
   await edited.fill("Changed text");
   await p.getByLabel("Find in result").fill("text");
   await click("Next match");
@@ -259,7 +272,7 @@ try {
     "text",
   );
   await click("Restore original text");
-  assert.equal(await edited.inputValue(), "New text");
+  assert.equal(await edited.inputValue(), "New text\nSecond line\nLast line");
   await edited.fill("Changed text");
   await p.locator(".asset video").waitFor();
   assert.equal(await p.locator(".asset").count(), 5);

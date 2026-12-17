@@ -5,6 +5,8 @@ import {
   arrange,
   describeOptions,
   formInstructions,
+  reusePlan,
+  withRequest,
   presentation,
   type Infer,
 } from "./presentation";
@@ -77,7 +79,7 @@ const verdict = z.object({
     .array(
       presentation
         .omit({ remaining: true })
-        .extend({ index: z.number().int().nonnegative() }),
+        .extend({ index: z.number().int().nonnegative(), reuse: reusePlan }),
     )
     .max(3)
     .catch([]),
@@ -168,7 +170,10 @@ export async function recommend(
           const choice = {
             ...o,
             query: o.query ?? query,
-            studio: o.studio && arrange(o.studio, style),
+            studio: o.studio && arrange(o.studio, style, goal, style?.reuse),
+            parameters: o.studio
+              ? o.parameters
+              : withRequest(o.parameters, goal, style?.reuse),
           };
           const remaining = review.remaining;
           if (remaining && choice.studio) {

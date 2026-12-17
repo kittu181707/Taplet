@@ -639,7 +639,7 @@ export function Library({
         data-panel={panel ?? undefined}
         aria-labelledby="library-title"
         ref={dialog}
-        onKeyDown={(event) => {
+        onKeyDownCapture={(event) => {
           if (event.key === "Escape" && !pending) {
             event.preventDefault();
             setPanel(null);

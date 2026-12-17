@@ -9,7 +9,7 @@ const browser = await chromium.launch({
 const key = "b".repeat(64);
 const fields = [
   { key: "content", kind: "string" },
-  { key: "copies", kind: "integer", min: 1, max: 4 },
+  { key: "copies", reuse: "3", kind: "integer", min: 1, max: 4 },
   {
     key: "channels",
     kind: "array",
@@ -26,6 +26,7 @@ const fields = [
   },
   {
     key: "palette",
+    reuse: "#28bf84",
     kind: "string",
     choices: ["#173258", "#28bf84", "#FFAE42"],
   },
@@ -48,7 +49,8 @@ const option = {
   parameters: [],
   price: 0,
 };
-const goal = "Prepare “Spring collection” for 2028-04-18";
+const goal =
+  "Prepare 3 copies of “Spring collection” for 2028-04-18 in #28bf84";
 try {
   const p = await browser.newPage({
     viewport: { width: 390, height: 844 },
@@ -86,6 +88,8 @@ try {
         : { tools: { options: [option] }, query: "short search" },
     });
   });
+  await p.route("**/catalog-preview", (route) => route.fulfill({ json: [] }));
+  await p.route("**/recent-apps*", (route) => route.fulfill({ json: [] }));
   await p.goto(
     process.env.LIVE_URL || "http://127.0.0.1:" + (process.env.PORT || 3000),
     { timeout: 60000 },
@@ -120,6 +124,12 @@ try {
       });
   };
   await checkSize(1280);
+  await tap("Use all 2");
+  assert.equal(await button("3").getAttribute("aria-pressed"), "true");
+  assert.equal(await button("#28bf84").getAttribute("aria-pressed"), "true");
+  await p.locator(".request-fit").getByRole("button", { name: "Undo" }).tap();
+  assert.equal(await button("3").getAttribute("aria-pressed"), "false");
+  assert.equal(await button("#28bf84").getAttribute("aria-pressed"), "false");
   await checkSize(320);
   await tap("Review fresh quote");
   await p.getByRole("alert").filter({ hasText: "Add Content." }).waitFor();

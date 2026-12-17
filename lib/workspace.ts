@@ -91,6 +91,7 @@ export type DeskState = {
   edits: { id: string; key: string; text: string }[];
 };
 export type ParamHint = {
+  reuse?: string;
   format?: string;
   section: keyof ToolInput;
   key: string;
