@@ -69,10 +69,10 @@ export function useWheel() {
       } else destination = slot(settled + delta);
       if (!motion && destination !== settled) animate();
     };
-    let sum = 0,
-      previous = -Infinity,
-      consumed = false,
-      lastMagnitude = 0;
+    let sum = 0;
+    let previous = -Infinity;
+    let lastTurn = -Infinity;
+    let direction = 0;
     function wheel(e: WheelEvent) {
       if (
         e.ctrlKey ||
@@ -89,24 +89,26 @@ export function useWheel() {
         (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? -e.deltaX : e.deltaY) *
         (e.deltaMode ? 36 : 1);
       if (!delta) return;
-      const gap = e.timeStamp - previous;
-      const magnitude = Math.abs(delta);
-      // Distinguish a fresh wheel tick or swipe from a trackpad's decreasing tail.
-      if (
-        gap > 155 ||
-        (delta * sum < 0 && magnitude >= 4) ||
-        (consumed && gap > 55 && magnitude >= 45 && magnitude >= lastMagnitude)
-      ) {
+      const now = e.timeStamp;
+      const sign = Math.sign(delta);
+      const fresh = now - previous > 100 || sign !== direction;
+      previous = now;
+      if (fresh) {
         sum = 0;
-        consumed = false;
+        lastTurn = -Infinity;
+        direction = sign;
       }
-      previous = e.timeStamp;
-      lastMagnitude = magnitude;
-      if (consumed) return;
-      sum += delta;
-      if (Math.abs(sum) < 20) return;
-      consumed = true;
-      turn.current(Math.sign(sum));
+
+      // Time the repeat interval from the last accepted turn. A continuous
+      // stream of wheel events must never keep extending the lockout.
+      const elapsed = now - lastTurn;
+      const tick = e.deltaMode !== 0 || Math.abs(delta) >= 80;
+      if (elapsed < (tick ? 95 : 180)) return;
+      sum += Math.abs(delta);
+      if (sum < (lastTurn === -Infinity ? 20 : 64)) return;
+      sum = 0;
+      lastTurn = now;
+      turn.current(sign);
     }
     function down(e: PointerEvent) {
       suppressClick = false;
