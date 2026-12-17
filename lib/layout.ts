@@ -341,35 +341,63 @@ export function validateView(
   };
 }
 
-// Preserve one explicit total across the planning and presentation calls.
-// Leave ranges, mixed units and per-item filters to the planner.
-export function durationBudget(text: string, proposed: number | null) {
-  if (
-    !/\b(?:hours?|hrs?|minutes?|mins?|duration|time limit)\b|\d\s*[hm]\b/i.test(
-      text,
+// Only an explicit aggregate limit in the original user request can set a
+// budget. A duration field, a range or an individual item limit is not one.
+export function durationBudget(text: string): number | null {
+  const totals = [];
+  for (const match of text.matchAll(
+    /\b(\d+(?:\.\d+)?)\s*[- ]?\s*(?:(hours?|hrs?)\b(?:[\s,]+(?:and\s+)?(\d+(?:\.\d+)?)\s*[- ]?\s*(?:minutes?|mins?)\b)?|(?:minutes?|mins?)\b)/gi,
+  )) {
+    const [span, count, hours, extraMinutes] = match;
+    const before =
+      text
+        .slice(0, match.index)
+        .split(/[;.!?\n]/)
+        .at(-1) ?? "";
+    const after = text.slice(match.index + span.length);
+    const following = after.replace(
+      /^\s*(?:(?:or less|at most|maximum|max|long|in length)\b[\s,]*)+/i,
+      "",
+    );
+    const scope = before.split(/,|\b(?:and|but|then)\b/i).at(-1) ?? "";
+    if (
+      /\d(?:\s*(?:minutes?|mins?|hours?|hrs?))?\s*(?:[-–—]|to|or)\s*$/i.test(
+        before,
+      ) ||
+      /^\s*(?:[-–—]|to|or)\s*\d/i.test(after) ||
+      /\b(?:each|every|per|apiece)\b/i.test(scope) ||
+      /^\s*(?:each|per|apiece|for\s+(?:each|every))\b/i.test(following)
     )
-  )
-    return null;
-  const amounts = [
-    ...text.matchAll(
-      /\b(\d+(?:\.\d+)?)\s*[- ]?\s*(minutes?|mins?|hours?|hrs?)\b/gi,
-    ),
-  ];
-  if (
-    amounts.length !== 1 ||
-    /\b(each|per item|per video)\b|\d\s*(?:[-–]|to)\s*\d/i.test(text)
-  )
-    return proposed;
-  if (
-    !proposed &&
-    !/\b(fit|total|watch|watchlist|listen|playback|playlist|budget)\b/i.test(
-      text,
-    )
-  )
-    return proposed;
-  const [, amount, unit] = amounts[0];
-  const minutes = Number(amount) * (/^h/i.test(unit) ? 60 : 1);
-  return Number.isInteger(minutes) && minutes > 0 && minutes <= 720
-    ? minutes
-    : proposed;
+      continue;
+    const aggregate =
+      /\b(?:total|combined|overall)(?:\s+(?:time|duration|budget|limit))?\s*(?:(?:of|is|within|under|up to|at most)\s*)?[:=]?\s*$/i.test(
+        before,
+      ) ||
+      /\b(?:time|duration|playback)\s+(?:limit|budget)\s*(?:of|is|:|=)?\s*$/i.test(
+        before,
+      ) ||
+      /^\s*(?:in total|total|combined|altogether|overall|watchlist|playlist|queue)\b/i.test(
+        following,
+      ) ||
+      /\b(?:watchlist|playlist|queue)\s+(?:of|within|under|up to)\s*$/i.test(
+        before,
+      ) ||
+      /\b(?:fit|squeeze)\b.{0,90}\b(?:in|into|within|under)\s*(?:(?:exactly|at most|no more than)\s+)?$/i.test(
+        before,
+      ) ||
+      /\b(?:watch|listen|read|play|finish|complete)\b.{0,90}\b(?:in|within)\s*(?:(?:exactly|at most|no more than)\s+)?$/i.test(
+        before,
+      ) ||
+      (/\bhave\s+(?:(?:just|only)\s+)?$/i.test(before) &&
+        /^\s*(?:to|for)\s+(?:watch|listen|read|play|finish|complete)\b/i.test(
+          after,
+        ));
+    if (aggregate) {
+      const minutes =
+        Number(count) * (hours ? 60 : 1) + Number(extraMinutes ?? 0);
+      if (Number.isInteger(minutes) && minutes > 0 && minutes <= 720)
+        totals.push(minutes);
+    }
+  }
+  return totals.length === 1 ? totals[0] : null;
 }

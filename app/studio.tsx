@@ -758,6 +758,8 @@ function Structured(binding: Binding) {
       <div className="studio-group">
         {fields.map((child, i) => {
           const key = list ? i : child.key;
+          // Nested schema defaults are metadata, not values in the object.
+          const unset = data[key] == null;
           const render = widgets[controlName(child)];
           const update = (text: string) => {
             const copy = list ? [...data] : { ...data };
@@ -777,9 +779,12 @@ function Structured(binding: Binding) {
                 ...binding,
                 field: child,
                 suggestions: undefined,
-                value: encodeControl(child, data[key]),
+                value: unset ? "" : encodeControl(child, data[key]),
                 set: update,
               })}
+              {unset && !child.optional && child.initial !== undefined && (
+                <small>Not set</small>
+              )}
               {list && (
                 <button
                   type="button"

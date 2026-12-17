@@ -313,7 +313,7 @@ export async function POST(request: NextRequest) {
           return success({
             guided: true,
             query,
-            tools: dataGuide(query, tools),
+            tools: { ...dataGuide(query, tools), unverified: true },
           });
       }
       return reply({ error: error.message, guided: true }, 503);

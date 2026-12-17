@@ -151,13 +151,109 @@ test("OpenUI can bind shortlist buttons only to meaningful sortable data", async
   assert.throws(() => validateView(program.replace("f3", "f3,f6"), data, null));
   assert.match(fallback(data).program, /QuickPicks/);
 });
-test("explicit playback totals override inferred counts without treating ranges as budgets", () => {
-  assert.equal(durationBudget("watch within 35 minutes", 5), 35);
-  assert.equal(durationBudget("show comments on a video", 3), null);
-  assert.equal(durationBudget("Fit this into 2 hours", null), 120);
-  assert.equal(
-    durationBudget("compare values from 3 to 20 minutes", null),
+test("visible limits come only from an explicit total, not individual durations or comparisons", () => {
+  for (const [request, minutes] of [
+    ["watch within 35 minutes", 35],
+    ["Fit this into 2 hours", 120],
+    [
+      "Build a queue of tutorial videos I can watch in 2 hours and 30 minutes",
+      150,
+    ],
+    ["Fit these into 1 hour 15 minutes", 75],
+    ["Fit these into 1 hour, 15 minutes", 75],
+    ["Fit these into 2 hours or 30 minutes", null],
+    ["Build a 45 minute watchlist from the results", 45],
+    ["I have 15 minutes to read these items", 15],
+    ["Read these for no more than 15 minutes in total", 15],
+    ["Each item under 5 minutes, and fit the set into 20 minutes total", 20],
+    ["Compare clips by duration", null],
+    ["Each clip should be under 5 minutes", null],
+    ["Find short clips that fit within 10 minutes or less each", null],
+    ["Find short clips that fit within 10 minutes at most per clip", null],
+    ["Find short clips that fit within 10 minutes for every clip", null],
+    [
+      "Fit into 2 hours and 30 minutes total, but cap clips at 10 minutes or less each",
+      150,
+    ],
+    ["Find sources that take 5 minutes per item", null],
+    ["Find a 20-minute tutorial about getting fit", null],
+    ["Compare values from 3 to 20 minutes", null],
+    ["Fit into 20–30 minutes", null],
+    ["Fit into 20 minutes or 30 minutes", null],
+    ["Show comments on a video", null],
+  ] as const)
+    assert.equal(durationBudget(request), minutes, request);
+});
+
+test("result layout cannot inject a total, even in a rewritten operation", async () => {
+  const mixed = profile([
+    {
+      id: "one",
+      title: "Amber",
+      byline: "",
+      seconds: 60,
+      fields: { temperature: 2, zone: "north" },
+    },
+    {
+      id: "two",
+      title: "Birch",
+      byline: "",
+      fields: { temperature: 5, zone: "south", observed: "2026-12-15" },
+    },
+    {
+      id: "three",
+      title: "Coral",
+      byline: "",
+      seconds: 110,
+      fields: { temperature: 4, zone: "north" },
+    },
+  ]);
+  const timeId = mixed.fields.find((f) => f.key === "seconds")!.id;
+  const proposed = timed.replace("f1", timeId);
+  const suggestion = <T>(
+    _prompt: string,
+    _data: unknown,
+    schema: z.ZodType<T>,
+  ) => Promise.resolve(schema.parse({ program: proposed, minutes: 15 }));
+  for (const goal of [
+    "Compare observations by duration",
+    "Filter to observations under 5 minutes each",
+  ]) {
+    const view = await compose(goal, mixed, null, suggestion);
+    assert.equal(view.minutes, null);
+    assert.doesNotMatch(view.program, /TimeBudget/);
+    assert.ok(view.adapted);
+  }
+  const rewritten = await compose(
+    "Fit the set into 15 minutes total",
+    mixed,
     null,
+    suggestion,
+    undefined,
+    false,
+    "planner",
   );
-  assert.equal(durationBudget("each video lasts 5 minutes", null), null);
+  assert.equal(rewritten.minutes, null);
+  assert.doesNotMatch(rewritten.program, /TimeBudget/);
+
+  const explicit = await compose(
+    "Fit the set into 20 minutes total",
+    mixed,
+    null,
+    suggestion,
+  );
+  assert.equal(explicit.minutes, 20);
+  assert.equal(explicit.program, proposed);
+
+  const trusted = await compose(
+    "Compare the selected records",
+    mixed,
+    25,
+    suggestion,
+    undefined,
+    false,
+    "planner",
+  );
+  assert.equal(trusted.minutes, 25);
+  assert.equal(trusted.program, proposed);
 });

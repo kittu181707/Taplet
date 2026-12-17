@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Guide } from "@/lib/workspace";
+import { catalogQuery, type Guide } from "@/lib/workspace";
 import type { Transport } from "./engine";
 import { designGuide, type Infer } from "./presentation";
 import { findStudios, relevance } from "./studio";
@@ -8,23 +8,7 @@ import { Problem } from "./contracts";
 
 type Option = Guide["options"][number];
 type ReadCatalog = (query: string, budget: number) => Promise<Guide>;
-export function catalogQuery(goal: string) {
-  const text = goal.trim().replace(/\s+/g, " ");
-  if (text.length <= 120) return text;
-  // Keep both ends. Task descriptions often finish with the desired output.
-  const points = Array.from(text);
-  const head = points
-    .slice(0, 60)
-    .join("")
-    .replace(/\s+\S*$/, "");
-  const tail = points
-    .slice(-59)
-    .join("")
-    .replace(/^\S*\s+/, "");
-  return Array.from(head + " " + tail)
-    .reduce((s, c) => (s.length + c.length <= 120 ? s + c : s), "")
-    .trim();
-}
+export { catalogQuery } from "@/lib/workspace";
 export function uniqueOptions(items: Option[]) {
   const seen = new Set<string>();
   return items.filter((o) => {

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { candidates, sign, verify, execute } from "../server/engine";
+import { candidates, discover, sign, verify, execute } from "../server/engine";
+import type { z } from "zod";
 import { normalize } from "../server/contracts";
 import { fingerprint, detail as spec } from "../server/schema";
 import { fit, csv } from "../lib/workspace";
@@ -77,6 +78,41 @@ test("only inspect eligible public tools from read-only discovery", async () => 
   assert.equal(result.considered, 3);
   assert.equal(result.inspected, 1);
   assert.equal(result.options.length, 1);
+});
+test("discovery binds a time budget only from the original request", async () => {
+  const send = async (path: string) => {
+    if (path === "discover/endpoints") return { items: [card] };
+    assert.equal(path, "inspect");
+    return detail;
+  };
+  const infer = async <T>(
+    prompt: string,
+    _data: unknown,
+    schema: z.ZodType<T>,
+  ) =>
+    schema.parse(
+      prompt.startsWith("Plan public")
+        ? {
+            title: "Search public records",
+            operation: "Fit the set into 15 minutes total",
+            discovery: "article search",
+            alternative: "search articles",
+            minutes: 15,
+          }
+        : {
+            index: 0,
+            reason: "Matches the records requested",
+            input: { body: { query: "example" } },
+          },
+    );
+  for (const [request, expected] of [
+    ["Compare the records by duration", null],
+    ["Find records less than 5 minutes per item", null],
+    ["Fit this set into 20 minutes total", 20],
+  ] as const) {
+    const result = await discover(request, 0, send, infer);
+    assert.equal(result.quote.minutes, expected);
+  }
 });
 test("expired, altered and wrong-session approvals fail", () => {
   const token = sign(ticket, "a");

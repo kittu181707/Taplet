@@ -53,6 +53,31 @@ export type Origin = {
   bindings: { from: string; to: string }[];
 };
 export const maxSteps = 5;
+export function plannedFollowUps(step: number, upcoming: readonly string[]) {
+  const [remaining, ...followUps] = upcoming.slice(
+    0,
+    Math.max(0, maxSteps - step),
+  );
+  return { remaining, followUps: followUps.length ? followUps : undefined };
+}
+
+export function catalogQuery(goal: string) {
+  const text = goal.trim().replace(/\s+/g, " ");
+  if (text.length <= 120) return text;
+  // Keep both ends. Task descriptions often finish with the desired output.
+  const points = Array.from(text);
+  const head = points
+    .slice(0, 60)
+    .join("")
+    .replace(/\s+\S*$/, "");
+  const tail = points
+    .slice(-59)
+    .join("")
+    .replace(/^\S*\s+/, "");
+  return Array.from(head + " " + tail)
+    .reduce((s, c) => (s.length + c.length <= 120 ? s + c : s), "")
+    .trim();
+}
 export const maxWorkspaceRequestBytes = 512_000;
 export type VersionRef = { appId: string; version: number; name: string };
 export type DeskState = {
@@ -86,6 +111,8 @@ export type Quote = {
   step: number;
   operation: string;
   remaining?: string;
+  // Saved operations after `remaining`, in order, without tool identities or inputs.
+  followUps?: string[];
   origin?: Origin;
   token: string;
   title: string;

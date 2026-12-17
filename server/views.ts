@@ -30,7 +30,7 @@ const direction = `You are composing an interactive OpenUI Lang application for 
 Return {"program":"root = Workspace([...])","minutes":null}. Inside the array use a comma-separated sequence of component calls. Each call is Name() or Name("f1,f2") with ONE quoted comma-separated string of field IDs using exactly the supplied min/max and allowed ids. No other syntax.
 Start with Filters(), then useful optional controls, then exactly ONE primary view from Results, Compare, Timeline, Editor. Finish with Shortlist(). Never repeat controls.
 Prefer one-click controls over instructions. If the goal involves choosing or ranking, include QuickPicks bound to the most decision-relevant eligible field. It replaces the shortlist with up to three matches from the visible rows. Prefer a meaningful measure or date. Use only controls that advance the task, avoid redundant rankings and keep the primary view compact.
-Use Compare with the requested columns for comparing alternatives. For visual rankings add Bars on the most relevant measure before the primary view. Use Facet for meaningful grouping. Favor Timeline when chronology matters. Use Editor when the person needs to correct or rename items. For reading or choosing, Results with up to three informative fields is best. Titles are always visible. Avoid identifiers, links and duplicate fields. When an explicit total duration is specified and TimeBudget is available, you MUST include TimeBudget with the eligible seconds field before the main view and set minutes to the requested total. Otherwise leave it out. Do not invent a limit.
+Use Compare with the requested columns for comparing alternatives. For visual rankings add Bars on the most relevant measure before the primary view. Use Facet for meaningful grouping. Favor Timeline when chronology matters. Use Editor when the person needs to correct or rename items. For reading or choosing, Results with up to three informative fields is best. Titles are always visible. Avoid identifiers, links and duplicate fields. If requiredMinutes is provided and TimeBudget is available, you MUST include TimeBudget with the eligible seconds field before the main view. Otherwise omit TimeBudget. The server sets the limit, so always return minutes:null.
 Use mentionedFields as hints, in request order, only when eligible. If the user cares about a specific measure, keep that measure consistent across the primary view, chart and quick picks. Avoid showing the same ranked data twice. A single item usually needs only Results with its most useful details. The current request takes priority over the previous view. Reuse only the controls still useful for this decision.`;
 
 type Infer = typeof model;
@@ -41,9 +41,12 @@ export async function compose(
   infer: Infer = model,
   previous?: string,
   needsIcon = !previous,
+  goalSource: "user" | "planner" = "user",
 ): Promise<View> {
   checkData(goal);
-  requiredMinutes = durationBudget(goal, requiredMinutes) ?? requiredMinutes;
+  // A planned operation is model-written; only its signed quote can supply a limit.
+  requiredMinutes =
+    (goalSource === "user" ? durationBudget(goal) : null) ?? requiredMinutes;
   const context = {
     goal,
     requiredMinutes,
@@ -57,7 +60,9 @@ export async function compose(
       coverage,
       distinct,
     })),
-    components: instructions(p),
+    components: instructions(p).filter(
+      ({ name }) => name !== "TimeBudget" || requiredMinutes !== null,
+    ),
   };
   let feedback = "";
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -71,7 +76,7 @@ export async function compose(
         const result = validateView(
           draft.program,
           p,
-          durationBudget(goal, draft.minutes ?? null),
+          requiredMinutes,
           requiredMinutes,
         );
         return {
@@ -154,6 +159,14 @@ export async function present(
     };
   const p = profile(artifact.rows);
   if (!p.count) return { ...artifact, ...fallback(p), viewToken: "" };
-  const view = await compose(goal, p, minutes, model, undefined, needsIcon);
+  const view = await compose(
+    goal,
+    p,
+    minutes,
+    model,
+    undefined,
+    needsIcon,
+    "planner",
+  );
   return { ...artifact, ...view, viewToken: issueView(p, session) };
 }

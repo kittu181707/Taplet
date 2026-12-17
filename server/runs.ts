@@ -96,10 +96,16 @@ export function journal({ send, render, directory: dir }: Dependencies) {
               JSON.stringify(data.fields.map((f) => [f.id, f.key, f.kind]));
             if (shape(p) !== shape(profile(original.result.rows))) return;
             try {
+              const limit = ticket.minutes ?? null;
+              const program = previous.program ?? original.result.program;
+              // Reuse the user's layout, not an unmarked limit from a legacy result.
               const view = validateView(
-                previous.program ?? original.result.program,
+                limit === null
+                  ? program.replace(/TimeBudget\("f\d+"\),\s*/, "")
+                  : program,
                 p,
-                previous.desk?.limit ?? original.result.minutes,
+                limit,
+                limit,
               );
               return {
                 ...artifact,
@@ -168,7 +174,14 @@ export function journal({ send, render, directory: dir }: Dependencies) {
     const { ticket, result } = await get(session, id);
     const row = result.rows.find((r) => r.id === rowId);
     if (!row) throw new Problem("Choose an existing record from this step.");
-    return { id: ticket.id, step: ticket.step, source: ticket.source, row };
+    return {
+      id: ticket.id,
+      step: ticket.step,
+      source: ticket.source,
+      row,
+      remaining: ticket.remaining,
+      followUps: ticket.followUps,
+    };
   }
   return { run, completed: get, parent };
 }
@@ -183,9 +196,15 @@ export async function continueFrom(
   saved?: Pick<VersionRef, "appId" | "version">,
   selection?: Selection,
 ) {
-  const parent = await runs.parent(session, id, rowId);
+  const { remaining, followUps, ...parent } = await runs.parent(
+    session,
+    id,
+    rowId,
+  );
   const library = await continuationLibrary(session, id, parent.step, saved);
-  return plan(request, session, budget, parent, library, selection);
+  const savedPath =
+    request.trim() === remaining?.trim() ? followUps : undefined;
+  return plan(request, session, budget, parent, library, selection, savedPath);
 }
 export async function continuationLibrary(
   session: string,

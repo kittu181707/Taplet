@@ -1,6 +1,11 @@
 import { canReceive, needsCopy, type Transfer } from "@/lib/handoff";
 import { isTemporary, inputLabel, type Asset } from "@/lib/studio";
-import { maxSteps, type Selection } from "@/lib/workspace";
+import {
+  maxSteps,
+  plannedFollowUps,
+  type Quote,
+  type Selection,
+} from "@/lib/workspace";
 import type { Transport } from "./engine";
 import { Problem } from "./contracts";
 import { studioTicket } from "./studio";
@@ -8,7 +13,7 @@ import { studioTicket } from "./studio";
 // Resolve lineage against the owner's completed journal record. No model or
 // upstream discovery request receives the previous output or the entered data.
 export async function handoffTicket(
-  parent: { id: string; source: string; step: number },
+  parent: Pick<Quote, "id" | "source" | "step" | "remaining" | "followUps">,
   asset: Asset | undefined,
   transfer: Transfer,
   selection: Selection,
@@ -61,5 +66,8 @@ export async function handoffTicket(
     title: parent.source,
     bindings: [{ from: label + " · " + (index + 1), to: inputLabel(target) }],
   };
-  return ticket;
+  // Reuse the saved path only if the user kept the saved next operation.
+  return parent.followUps?.length && goal.trim() === parent.remaining?.trim()
+    ? { ...ticket, ...plannedFollowUps(ticket.step, parent.followUps) }
+    : ticket;
 }

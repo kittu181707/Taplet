@@ -2,10 +2,11 @@ import { randomUUID, createHash } from "node:crypto";
 import { refreshStudio } from "./studio";
 import { resolveIcon } from "@/lib/dock-icon";
 import { z } from "zod";
-import { profile, value, validateView } from "@/lib/layout";
+import { durationBudget, profile, value, validateView } from "@/lib/layout";
 import { canSaveStudioText, maxStudioTextEditLength } from "@/lib/studio";
 import {
   maxSteps,
+  plannedFollowUps,
   type Quote,
   type Result,
   type ToolInput,
@@ -108,7 +109,9 @@ function checked(step: SavedStep, result: Result) {
       result.assets?.[index]?.kind !== "text" ||
       !canSaveStudioText(text)
     )
-      throw new Problem("These text edits no longer match the original result.");
+      throw new Problem(
+        "These text edits no longer match the original result.",
+      );
     edited.add(index);
   }
   const p = profile(result.rows),
@@ -365,22 +368,24 @@ export async function rerun(
     const { ticket, result } = completed(db, owner, v.steps[0].id);
     const first = {
       ...ticket,
+      // Older tickets could carry a model-proposed cap; only the saved request
+      // can ground a limit for this new quote.
+      minutes: durationBudget(v.goal),
       icon: resolveIcon(ticket.title, ticket.icon ?? result.icon),
     };
     const later = v.steps
       .slice(1)
       .map((s) => completed(db, owner, s.id).ticket);
+    const last = later.at(-1) ?? first;
     return {
       first,
       base,
       name: v.name,
-      follow: later.length
-        ? later
-            .map((t) => t.operation)
-            .concat(later.at(-1)?.remaining ?? [])
-            .join(" Then ")
-            .slice(0, 500)
-        : first.remaining,
+      follow: [
+        ...later.map((t) => t.operation),
+        ...(last.remaining ? [last.remaining] : []),
+        ...(last.followUps ?? []),
+      ],
     };
   });
   // Reinspect the original capability. Never trust a browser-supplied provider,
@@ -411,7 +416,7 @@ export async function rerun(
         first.source +
         ". Check the new inputs before running.",
       offer: current.offer ?? undefined,
-      remaining: follow,
+      ...plannedFollowUps(1, follow),
       expires: Date.now() + 300000,
     },
     dir,

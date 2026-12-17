@@ -17,7 +17,7 @@ import {
   type Measurements,
 } from "@/lib/handoff";
 import { uploadLimit, stageFile } from "@/lib/upload";
-import { maxSteps } from "@/lib/workspace";
+import { catalogQuery, maxSteps } from "@/lib/workspace";
 import { post, type Stage, type useFlow } from "./use-flow";
 import { StudioForm } from "./studio";
 
@@ -110,7 +110,8 @@ export function AssetHandoff({
   const next = active
     ? (child.task ?? child.quote.operation)
     : parent.remaining;
-  const [query, write] = useState((next ?? "").slice(0, 120));
+  const plannedQuery = catalogQuery(next ?? "");
+  const [query, write] = useState(plannedQuery);
   const [matches, list] = useState<{
     options: Match[];
     unverified?: boolean;
@@ -190,7 +191,7 @@ export function AssetHandoff({
       (data[target.section] ??= {})[target.key] = target.many ? [value] : value;
       await transfer(
         parent.id,
-        query.trim(),
+        next && query.trim() === plannedQuery ? next : query.trim(),
         { index: position, section: target.section, field: target.key },
         {
           query: selected.query ?? query.trim(),
@@ -231,6 +232,9 @@ export function AssetHandoff({
         <ChevronDown size={14} />
       </summary>
       <fieldset disabled={disabled || pending} className="relay">
+        {next && next.length > 120 && query.trim() === plannedQuery && (
+          <small>Planned next step: {next}</small>
+        )}
         {!chosen ? (
           <>
             <form

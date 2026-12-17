@@ -138,7 +138,10 @@ function setup(t: TestContext, textResult = false) {
           ? {
               assets: [
                 { kind: "text", text: "Original transcript" },
-                { kind: "audio", url: "https://output.example.test/result.wav?sig=fixture" },
+                {
+                  kind: "audio",
+                  url: "https://output.example.test/result.wav?sig=fixture",
+                },
               ],
               rows: [],
               sourceJSON: '{"transcript":"Original transcript"}',
@@ -176,6 +179,66 @@ test("saved apps without a supplied icon keep the window monogram after renaming
   const next = await rerun(owner, ref, changed, send, dir);
   assert.deepEqual(next.icon, app.icon);
 });
+test("reruns re-ground legacy time budgets without rewriting saved results", async (t) => {
+  const timed =
+    'root = Workspace([Filters(), TimeBudget("f1"), Results(), Shortlist()])';
+  for (const [goal, expected] of [
+    ["Compare stock by duration", null],
+    ["Fit all records into 25 minutes total", 25],
+  ] as const) {
+    const { dir, owner, ticket, send } = setup(t);
+    Object.assign(ticket, {
+      goal,
+      operation: "Fit these records into 15 minutes total",
+      minutes: 15,
+    });
+    const transport: Transport = async (path, body, key) =>
+      path === "run"
+        ? {
+            status: "COMPLETED",
+            output: {
+              items: [{ title: "Inventory", durationSeconds: 60, stock: 50 }],
+            },
+          }
+        : send(path, body, key);
+    let renders = 0;
+    const runs = journal({
+      directory: dir,
+      send: transport,
+      render: async (artifact, _goal, minutes) => {
+        renders++;
+        return {
+          ...artifact,
+          program: minutes === null ? program : timed,
+          minutes,
+          viewToken: "stub",
+          repaired: false,
+          adapted: false,
+        };
+      },
+    });
+    await runs.run(owner, ticket.id, ticket);
+    const ref = await saveApp(
+      owner,
+      {
+        action: "save",
+        name: "Inventory",
+        index: 0,
+        steps: [{ id: ticket.id, program: timed }],
+      },
+      dir,
+    );
+    const next = await rerun(owner, ref, changed, transport, dir);
+    assert.equal(next.minutes, expected);
+    const replay = await runs.run(owner, next.id, verify(next.token!, owner));
+    assert.ok(!("status" in replay));
+    assert.equal(replay.minutes, expected);
+    assert.equal(replay.program, expected === null ? program : timed);
+    assert.equal(renders, 1, "reuse the layout without another model call");
+    assert.equal((await openApp(owner, ref, dir)).steps[0].result.minutes, 15);
+  }
+});
+
 test("signed guest, saved results and restored view permissions survive reopening the database", async (t) => {
   const { dir, owner, cookie, ticket, calls, start } = setup(t);
   const ref = await start();
@@ -342,7 +405,9 @@ test("edited views and multi-step history stay isolated from original execution 
 test("studio text edits reopen as private view state, without changing provider artifacts or reruns", async (t) => {
   const { dir, owner, ticket, process, calls, send, start } = setup(t, true);
   const first = await start();
-  const textEdits = [{ index: 0, text: "Corrected transcript\n<script>literal</script>" }];
+  const textEdits = [
+    { index: 0, text: "Corrected transcript\n<script>literal</script>" },
+  ];
   const request = {
     action: "save",
     name: "Transcript",
@@ -426,11 +491,66 @@ test("studio text edits reopen as private view state, without changing provider 
   assert.deepEqual(calls, [ticket.id, next.id]);
   await process().run(owner, rerunQuote.id, verify(rerunQuote.token, owner));
   const fresh = (await listApps(owner, dir))[0];
-  assert.equal((await openApp(owner, fresh, dir)).steps[0].result.textEdits, undefined);
+  assert.equal(
+    (await openApp(owner, fresh, dir)).steps[0].result.textEdits,
+    undefined,
+  );
   assert.deepEqual(
     (await openApp(owner, current, dir)).steps[0].result.textEdits,
     textEdits,
   );
+});
+test("a saved five-step app reruns with full ordered next operations, not a truncated catalog query", async (t) => {
+  const { dir, owner, ticket, process, calls, send, start } = setup(t);
+  let ref = await start();
+  let parent = ticket.id;
+  const goals = ["acacia", "bracken", "cattail", "dogwood"].map(
+    (label) =>
+      "Classify the " +
+      label +
+      " observations and preserve each original category while excluding unconfirmed records and carrying the source annotations through to the final summary.",
+  );
+  assert.ok(goals.join(" Then ").length > 500);
+  for (const [i, goal] of goals.entries()) {
+    const prepared = await bindDraft(
+      owner,
+      {
+        ...ticket,
+        id: randomUUID(),
+        step: i + 2,
+        goal,
+        operation: goal,
+        library: { base: ref.version, from: ref.version, appId: ref.appId },
+        origin: {
+          parent,
+          row: "1",
+          title: "Dynamic source " + (i + 1),
+          bindings: [{ from: "Title", to: "Region" }],
+        },
+      },
+      dir,
+    );
+    await process().run(owner, prepared.id, verify(prepared.token, owner));
+    parent = prepared.id;
+    ref = (await listApps(owner, dir))[0];
+  }
+  const before = calls.length;
+  const rerunQuote = await rerun(owner, ref, changed, send, dir);
+  assert.equal(rerunQuote.remaining, goals[0]);
+  assert.deepEqual(rerunQuote.followUps, goals.slice(1));
+  assert.deepEqual(verify(rerunQuote.token, owner).followUps, goals.slice(1));
+  assert.deepEqual(rerunQuote.input, changed);
+  assert.equal(calls.length, before);
+  await process().run(owner, rerunQuote.id, verify(rerunQuote.token, owner));
+  const current = (await listApps(owner, dir))[0];
+  const reopened = await openApp(owner, current, dir);
+  assert.equal(reopened.steps.length, 1);
+  assert.equal(reopened.steps[0].quote.remaining, goals[0]);
+  assert.deepEqual(reopened.steps[0].quote.followUps, goals.slice(1));
+  const again = await rerun(owner, current, changed, send, dir);
+  assert.equal(again.remaining, goals[0]);
+  assert.deepEqual(again.followUps, goals.slice(1));
+  assert.equal((await openApp(owner, ref, dir)).steps.length, 5);
 });
 test("new published catalog entries are ranked by metadata and restricted to public reads", () => {
   const items = listings(

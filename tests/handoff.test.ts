@@ -167,6 +167,112 @@ test("handoff binds a media result to a freshly inspected quote and preserves pr
     /expired/,
   );
 });
+test("a new handoff quote carries the other saved operations without executing or extending the chain", async () => {
+  const { requests, send, query, key } = setup();
+  const [option] = (await findStudios(query, Infinity, send)).options;
+  const goal =
+    "Generate audio from these field recordings and preserve each named source while separating the original speaker tracks from longer pauses and recording noise.";
+  const followUps = [
+    "Compare waveform boundaries",
+    "Translate the descriptions",
+    "Export the annotated list",
+  ];
+  const selection = {
+    query,
+    studio: option.studio,
+    key: option.key,
+    input: { body: { [key]: asset.url } },
+  };
+  let parent = { ...source, remaining: goal, followUps };
+  for (const [i, upcoming] of followUps.entries()) {
+    const next = await handoffTicket(
+      parent,
+      asset,
+      transfer,
+      selection,
+      parent.remaining,
+      Infinity,
+      send,
+    );
+    assert.equal(next.operation, parent.remaining);
+    assert.equal(next.origin?.parent, parent.id);
+    assert.equal(next.price, 0.01);
+    assert.equal(next.step, i + 2);
+    assert.equal(next.remaining, upcoming);
+    assert.deepEqual(
+      next.followUps,
+      i + 1 < followUps.length ? followUps.slice(i + 1) : undefined,
+    );
+    parent = {
+      id: next.id,
+      step: next.step,
+      source: next.source,
+      remaining: next.remaining ?? goal,
+      followUps: next.followUps ?? [],
+    };
+  }
+  const last = await handoffTicket(
+    { ...parent, followUps: ["Never offer a sixth step"] },
+    asset,
+    transfer,
+    selection,
+    parent.remaining,
+    Infinity,
+    send,
+  );
+  assert.equal(last.step, maxSteps);
+  assert.equal(last.remaining, undefined);
+  assert.equal(last.followUps, undefined);
+  assert.ok(!JSON.stringify(requests).includes(goal));
+});
+test("an explicitly edited next operation replaces the old saved continuation", async () => {
+  const { requests, send, query, key } = setup();
+  const [option] = (await findStudios(query, Infinity, send)).options;
+  const parent = {
+    ...source,
+    remaining: "Generate audio from the result",
+    followUps: ["Translate the transcript"],
+  };
+  const selection = {
+    query,
+    studio: {
+      ...option.studio!,
+      presentation: {
+        remaining: "Remove personal names from the transcript",
+        featured: [],
+        expanded: [],
+      },
+    },
+    key: option.key,
+    input: { body: { [key]: asset.url } },
+  };
+  const unchanged = await handoffTicket(
+    parent,
+    asset,
+    transfer,
+    selection,
+    parent.remaining,
+    Infinity,
+    send,
+  );
+  assert.equal(unchanged.remaining, "Translate the transcript");
+  const edited = "Generate audio from the result, then remove personal names";
+  const fresh = await handoffTicket(
+    parent,
+    asset,
+    transfer,
+    selection,
+    edited,
+    Infinity,
+    send,
+  );
+  assert.equal(fresh.operation, edited);
+  assert.equal(fresh.remaining, "Remove personal names from the transcript");
+  assert.equal(fresh.followUps, undefined);
+  assert.equal(fresh.price, unchanged.price);
+  assert.equal(fresh.origin?.parent, parent.id);
+  assert.ok(!JSON.stringify(requests).includes(edited));
+});
 test("text chaining carries explicit edits into the reviewed quote", async () => {
   const { requests, send, query, key } = setup(true);
   const [option] = (await findStudios(query, Infinity, send)).options;

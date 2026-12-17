@@ -20,6 +20,8 @@ try {
     rejected: [],
     attempts: [],
   };
+  const longNext =
+    "Classify this transcript by recurring themes, preserving each speaker label and original timestamps even when some sections are marked unclear in the final notes.";
   const result = {
     assets: [{ kind: "text", text: "Source copy" }],
     rows: [],
@@ -82,7 +84,7 @@ try {
       return ok(secondQuote);
     }
     if (d.action === "approve")
-      return ok(d.token === "a" ? result : secondResult);
+      return ok(d.token === "a" || d.token === "fresh" ? result : secondResult);
     if (d.action === "save") {
       savedSteps = d.steps;
       return ok(saved);
@@ -114,7 +116,8 @@ try {
         id: "fresh",
         token: "fresh",
         price: 0.05,
-        remaining: "Classify text",
+        remaining: longNext,
+        followUps: ["Translate the transcript", "Export speaker notes"],
       });
     return r.abort();
   });
@@ -177,7 +180,9 @@ try {
   await p.getByLabel("App name").fill(saved.name);
   await click("Save to library");
   await p.getByText("Saved · Transcript app · V1", { exact: true }).waitFor();
-  assert.deepEqual(savedSteps[0].textEdits, [{ index: 0, text: "Public edit" }]);
+  assert.deepEqual(savedSteps[0].textEdits, [
+    { index: 0, text: "Public edit" },
+  ]);
   assert.equal(savedSteps[1].textEdits, undefined);
   assert.equal(JSON.stringify(savedSteps).includes("Source copy"), false);
   await p.evaluate(() => sessionStorage.clear());
@@ -194,11 +199,36 @@ try {
   assert.equal(calls.length, afterOpen);
   await click("Run again");
   await click("Review fresh quote");
-  await p.getByRole("button", { name: "Approve $0.05 & run", exact: true }).waitFor();
-  assert.deepEqual(calls.at(-1), { action: "rerun", ref: { appId: saved.appId, version: 1 }, input: {} });
+  await p
+    .getByRole("button", { name: "Approve $0.05 & run", exact: true })
+    .waitFor();
+  assert.deepEqual(calls.at(-1), {
+    action: "rerun",
+    ref: { appId: saved.appId, version: 1 },
+    input: {},
+  });
   assert.equal(calls.filter((c) => c.action === "approve").length, 2);
+  await click("Approve $0.05 & run");
+  const planned = p.locator(".asset-link");
+  await planned
+    .getByText("Planned next step: " + longNext, { exact: true })
+    .waitFor();
+  await click("Find tools");
+  await planned.locator(".relay-option").click();
+  const query = calls.at(-1).query;
+  assert.ok(query.length <= 120);
+  assert.match(query, /^Classify this transcript/);
+  assert.match(query, /final notes\.$/);
+  await click("High");
+  await click("Review fresh quote");
+  await p.locator(".quote .origin").waitFor();
+  assert.equal(calls.at(-1).goal, longNext);
+  assert.equal(calls.at(-1).selection.query, "alternate search");
+  assert.equal(calls.filter((c) => c.action === "approve").length, 3);
   assert.deepEqual(errors, []);
-  console.log("Passed edited-text handoff, private save/reopen, restore and fresh rerun approval.");
+  console.log(
+    "Passed edited-text handoff, private save/reopen, restore and fresh rerun approval.",
+  );
 } finally {
   await browser.close();
 }
