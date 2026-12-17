@@ -162,53 +162,60 @@ export function GuidedSearch({
               source.
             </p>
           )}
-          {guide?.options
-            .filter((o) => !active || o.key === key)
-            .map((o, i) => {
-              const design = resolveIcon(
-                o.provider ?? o.studio?.provider ?? o.name,
-                o.studio?.icon,
-              );
-              const rate =
-                o.studio?.rate ??
-                (o.price === 0 ? "Free" : dollars(o.price) + " per run");
-              return (
-                <button
-                  type="button"
-                  key={o.key}
-                  className="option match-card"
-                  style={{ "--match": design.base } as React.CSSProperties}
-                  aria-pressed={key === o.key}
-                  onClick={() => {
-                    pick(active ? "" : o.key);
-                    selected(active ? undefined : o);
-                    flow.setError("");
-                  }}
-                >
-                  <AppMark design={design} title={o.name} />
-                  <span className="match-body">
-                    <span className="match-source">
-                      {o.provider ?? o.studio?.provider ?? "Monid"}
-                      {!i && !active && guide.options.length > 1 && (
-                        <em>Top match</em>
-                      )}
-                      {o.medianMs !== undefined && o.medianMs > 0 && (
-                        <span title="Median run time">
-                          <Timer size={11} />{" "}
-                          {o.medianMs < 1000
-                            ? Math.round(o.medianMs) + " ms"
-                            : (o.medianMs / 1000).toFixed(1) + " s"}
-                        </span>
-                      )}
+          <div
+            className="choices"
+            data-many={
+              (!active && guide && guide.options.length > 1) || undefined
+            }
+          >
+            {guide?.options
+              .filter((o) => !active || o.key === key)
+              .map((o, i) => {
+                const design = resolveIcon(
+                  o.provider ?? o.studio?.provider ?? o.name,
+                  o.studio?.icon,
+                );
+                const rate =
+                  o.studio?.rate ??
+                  (o.price === 0 ? "Free" : dollars(o.price) + " per run");
+                return (
+                  <button
+                    type="button"
+                    key={o.key}
+                    className="option match-card"
+                    style={{ "--match": design.base } as React.CSSProperties}
+                    aria-pressed={key === o.key}
+                    onClick={() => {
+                      pick(active ? "" : o.key);
+                      selected(active ? undefined : o);
+                      flow.setError("");
+                    }}
+                  >
+                    <AppMark design={design} title={o.name} />
+                    <span className="match-body">
+                      <span className="match-source">
+                        {o.provider ?? o.studio?.provider ?? "Monid"}
+                        {!i && !active && guide.options.length > 1 && (
+                          <em>Top match</em>
+                        )}
+                        {o.medianMs !== undefined && o.medianMs > 0 && (
+                          <span title="Median run time">
+                            <Timer size={11} />{" "}
+                            {o.medianMs < 1000
+                              ? Math.round(o.medianMs) + " ms"
+                              : (o.medianMs / 1000).toFixed(1) + " s"}
+                          </span>
+                        )}
+                      </span>
+                      <strong>{o.name}</strong>
+                      <small>{active ? "Change tool" : o.summary}</small>
                     </span>
-                    <strong>{o.name}</strong>
-                    <small>{active ? "Change tool" : o.summary}</small>
-                  </span>
-                  <span className="match-rate">{rate}</span>
-                  {active ? <Check size={17} /> : <ArrowUpRight size={17} />}
-                </button>
-              );
-            })}
+                    <span className="match-rate">{rate}</span>
+                    {active ? <Check size={17} /> : <ArrowUpRight size={17} />}
+                  </button>
+                );
+              })}
+          </div>
         </>
       )}
       {active?.studio ? (

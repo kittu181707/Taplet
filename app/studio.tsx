@@ -108,39 +108,12 @@ function player(
   if (kind === "image") return <Picture key={url} src={url} label={label} />;
   return null;
 }
-function StudioStage({
-  icon: Icon,
-  label,
-  title,
-  detail,
-  tone,
-}: {
-  icon: typeof AudioLines;
-  label: string;
-  title: string;
-  detail: string;
-  tone: string;
-}) {
-  return (
-    <div className="studio-stage" data-tone={tone}>
-      <span className="studio-stage-icon" aria-hidden="true">
-        <Icon size={21} strokeWidth={1.65} />
-      </span>
-      <div>
-        <p>{label}</p>
-        <h3>{title}</h3>
-        <small>{detail}</small>
-      </div>
-    </div>
-  );
-}
-
 const outputStyles = {
-  audio: { icon: AudioLines, title: "Audio listening desk", item: "Audio" },
-  video: { icon: Film, title: "Video screening room", item: "Video" },
-  image: { icon: ImageIcon, title: "Image gallery", item: "Image" },
-  text: { icon: FileText, title: "Text editing desk", item: "Text" },
-  document: { icon: Files, title: "Document tray", item: "Document" },
+  audio: { icon: AudioLines, item: "Audio" },
+  video: { icon: Film, item: "Video" },
+  image: { icon: ImageIcon, item: "Image" },
+  text: { icon: FileText, item: "Text" },
+  document: { icon: Files, item: "Document" },
 };
 
 function AssetHeading({ kind }: { kind: Asset["kind"] }) {
@@ -151,16 +124,6 @@ function AssetHeading({ kind }: { kind: Asset["kind"] }) {
     </div>
   );
 }
-
-const inputStyles = {
-  audio: { icon: AudioLines, title: "Set up an audio run" },
-  video: { icon: Film, title: "Set up a video run" },
-  image: { icon: ImageIcon, title: "Set up an image run" },
-  document: { icon: FileText, title: "Set up a document run" },
-  file: { icon: Files, title: "Prepare your files" },
-  text: { icon: FileText, title: "Prepare your text" },
-  controls: { icon: SlidersHorizontal, title: "Configure this run" },
-};
 
 function Field({
   field,
@@ -993,20 +956,8 @@ export function StudioForm({
     (fields.some((field) => controlName(field) === "Composer")
       ? "text"
       : "controls");
-  const inputStyle = inputStyles[inputTone];
-  const requiredSummary = required.length
-    ? required.length +
-      (required.length === 1 ? " required input" : " required inputs")
-    : "No required inputs";
   return (
     <div className="studio studio-inputs" data-surface={inputTone}>
-      <StudioStage
-        icon={inputStyle.icon}
-        label="Tool inputs"
-        title={inputStyle.title}
-        detail={requiredSummary + ". Review the price before you approve."}
-        tone={inputTone}
-      />
       <fieldset disabled={uploading}>
         <form.Provider value={bindings}>
           <Renderer
@@ -1384,21 +1335,8 @@ export function StudioResults({
     files.length && files.every((file) => file.kind === files[0].kind)
       ? files[0].kind
       : "mixed";
-  const resultStyle =
-    resultTone === "mixed"
-      ? { icon: Files, title: "Result workbench" }
-      : outputStyles[resultTone];
-  const fileCount =
-    files.length + (files.length === 1 ? " output" : " outputs");
   return (
     <div className="studio studio-results" data-surface={resultTone}>
-      <StudioStage
-        icon={resultStyle.icon}
-        label="Run outputs"
-        title={resultStyle.title}
-        detail={fileCount + ". Preview, save, or pass them to the next tool."}
-        tone={resultTone}
-      />
       {original &&
         (original.file === "audio" ||
           original.file === "video" ||

@@ -1,57 +1,78 @@
-import { memo } from "react";
+import { Component, createRef } from "react";
 
-// Mirror one still engraving at opposite corners. No per-frame drawing.
-export const Landscape = memo(function Landscape() {
-  return (
-    <div className="landscape" aria-hidden="true">
-      <svg viewBox="0 0 460 800" fill="none">
-        <defs>
-          <linearGradient
-            id="filament"
-            gradientUnits="userSpaceOnUse"
-            x1="115"
-            y1="63"
-            x2="205"
-            y2="790"
-          >
-            <stop stopColor="#08080a" />
-            <stop offset=".24" stopColor="#5c4036" />
-            <stop offset=".39" stopColor="#ff8746" />
-            <stop offset=".46" stopColor="#ffdebc" />
-            <stop offset=".54" stopColor="#bfc1d3" />
-            <stop offset=".74" stopColor="#393b46" />
-            <stop offset="1" stopColor="#060609" />
-          </linearGradient>
-          <g id="filaments" stroke="url(#filament)" strokeWidth="1">
-            {Array.from({ length: 26 }, (_, i) => (
-              <path
-                key={i}
-                opacity={0.24 + i * 0.018}
-                d={`M${-45 + i * 13} -10 C${-175 + i * 8} ${350 - i * 2} ${485 - i * 14} ${330 + i * 7} ${160 - i * 10} 830`}
-              />
-            ))}
-          </g>
-        </defs>
-        <use href="#filaments" />
-      </svg>
-      <svg viewBox="0 0 460 800" fill="none">
-        <use href="#filaments" />
-      </svg>
-    </div>
-  );
-});
+type KeyProps = {
+  searching: boolean;
+  ready: boolean;
+  populated: boolean;
+  listening: boolean;
+  onPress: () => void;
+};
 
-export function SearchField() {
-  return (
-    <div className="search-field" aria-hidden="true">
-      <div className="search-rings">
-        <i />
-        <i />
-        <i />
-        <i />
-        <i />
+// React changes the layout as the launcher becomes a search. Measure once on
+// each side of that change so even the stacked mobile layout travels smoothly.
+export class ReturnKey extends Component<KeyProps> {
+  private stage = createRef<HTMLDivElement>();
+
+  getSnapshotBeforeUpdate(previous: KeyProps) {
+    if (
+      previous.searching === this.props.searching ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return null;
+    return this.stage.current?.getBoundingClientRect() ?? null;
+  }
+
+  componentDidUpdate(_prev: KeyProps, _state: unknown, before: DOMRect | null) {
+    const node = this.stage.current;
+    if (!node || !before?.width) return;
+    node.getAnimations().forEach((animation) => animation.cancel());
+    const after = node.getBoundingClientRect();
+    if (!after.width) return;
+    const x = before.left - after.left + (before.width - after.width) / 2;
+    const y = before.top - after.top + (before.height - after.height) / 2;
+    node.animate(
+      [
+        {
+          transform: `translate(${x}px, ${y}px) scale(${before.width / after.width})`,
+        },
+        { transform: "none" },
+      ],
+      { duration: 620, easing: "cubic-bezier(.2,.78,.2,1)" },
+    );
+  }
+
+  render() {
+    const { searching, ready, populated, listening, onPress } = this.props;
+    const action = populated ? "Find tools" : "Describe a task";
+    return (
+      <div
+        ref={this.stage}
+        className="key-stage"
+        data-state={
+          searching
+            ? "search"
+            : listening
+              ? "listen"
+              : populated
+                ? "ready"
+                : "idle"
+        }
+      >
+        <button
+          type="button"
+          className="return-key"
+          disabled={searching || !ready || listening}
+          onClick={onPress}
+          aria-label={searching ? "Searching" : action}
+          title={searching || listening ? undefined : action}
+        >
+          <span className="key-stack" aria-hidden="true">
+            <span className="switch-base" />
+            <span className="switch-light" />
+            <span className="switch-cap" />
+          </span>
+        </button>
       </div>
-      <span className="brand-mark" />
-    </div>
-  );
+    );
+  }
 }

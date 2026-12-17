@@ -8,6 +8,7 @@ import "./library.css";
 import "./launcher.css";
 import "./window.css";
 import "./studio.css";
+import "./finish.css";
 
 export const viewport: Viewport = {
   colorScheme: "dark",

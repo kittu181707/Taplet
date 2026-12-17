@@ -28,10 +28,6 @@ try {
       () => document.querySelector('meta[name="application-name"]').content,
     );
     assert.equal(await brand.getAttribute("aria-label"), product + " home");
-    assert.equal(
-      await brand.locator("small").innerText(),
-      "Burn the subscription",
-    );
     const press = (loc) => (touch ? loc.tap() : loc.click());
     await input.waitFor();
     await page.waitForTimeout(1200);
@@ -55,9 +51,9 @@ try {
     const headline = await page
       .locator(".hero h1")
       .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    assert.ok(headline <= (touch ? 38 : 60));
+    assert.ok(headline >= (touch ? 40 : 72));
     assert.equal(await page.locator(".hero h1").textContent(), "App in a tap.");
-    assert.equal(await page.locator(".landscape svg").count(), 2);
+    assert.equal(await page.locator(".key-stack > span").count(), 3);
     assert.equal(await page.locator("canvas").count(), 0);
     const animations = (selector) =>
       page.locator(selector).evaluate((node) =>
@@ -66,8 +62,8 @@ try {
           .filter((a) => a.playState === "running")
           .map((a) => a.animationName),
       );
-    assert.deepEqual(await animations(".landscape"), []);
-    assert.ok((await animations(".hero h1")).includes("title-wave"));
+    assert.ok((await animations(".key-stack")).includes("suspend"));
+    assert.ok((await animations(".hero h1")).includes("tap-beat"));
     const before = await bounds();
     assert.equal(before[2], 0);
     await press(brand);
@@ -78,6 +74,8 @@ try {
     assert.equal(await brand.locator(".embers").count(), 1);
     await page.waitForTimeout(900);
     assert.deepEqual(await bounds(), before);
+    await press(page.locator(".return-key"));
+    assert.ok(await input.evaluate((e) => e === document.activeElement));
     await input.fill("My own request");
     await press(brand);
     assert.equal(await input.inputValue(), "My own request");
@@ -93,22 +91,26 @@ try {
     await page.route("**/api/workspace", () => {});
     for (const motion of ["no-preference", "reduce"]) {
       await page.emulateMedia({ reducedMotion: motion });
-      await press(page.getByLabel("Build my app"));
-      const rings = page.locator(".search-rings");
-      await rings.waitFor();
-      assert.deepEqual(await rings.boundingBox(), {
-        x: 0,
-        y: 0,
-        ...page.viewportSize(),
-      });
+      await press(
+        motion === "reduce"
+          ? page.getByLabel("Build my app")
+          : page.locator(".return-key"),
+      );
+      const search = page.locator('.key-stage[data-state="search"]');
+      await search.waitFor();
+      await page.getByText("Finding your tools").waitFor();
       assert.equal(
-        (await animations(".search-rings")).includes("search-pulse"),
+        (await animations(".key-stack")).includes("release-cap"),
         motion === "no-preference",
+      );
+      assert.equal(
+        await page.locator(".requested-task").textContent(),
+        "My own request",
       );
       await press(page.getByRole("button", { name: "Cancel", exact: true }));
       await input.waitFor();
       assert.equal(await input.inputValue(), "My own request");
-      assert.equal(await rings.count(), 0);
+      assert.equal(await search.count(), 0);
     }
     assert.deepEqual(errors, []);
     await page.close();

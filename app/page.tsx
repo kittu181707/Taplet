@@ -10,7 +10,6 @@ import {
   ChevronDown,
   CircleHelp,
   CircleAlert,
-  ArrowUp,
   Mic,
   ReceiptText,
   Search,
@@ -26,7 +25,7 @@ import { post, reference, Rejected, useFlow } from "./use-flow";
 import { Progress, Origin, Handoff } from "./chain";
 
 import { useDictation } from "./use-dictation";
-import { Landscape, SearchField } from "./scene";
+import { ReturnKey } from "./scene";
 import { useDesktop, type RecentDockApp } from "./desktop";
 import { Brand, Dock } from "./launcher";
 
@@ -125,7 +124,6 @@ export default function Home() {
   const desktop = useDesktop();
   return (
     <>
-      <Landscape />
       {desktop.sessions.map(({ id, initialGoal, opened }) => (
         <Session
           key={id}
@@ -207,7 +205,8 @@ function Session({
         ? flow.guide.tools.options[0]
         : undefined;
   const currentTitle = quote?.title || tool?.name || goal;
-  const icon = quote?.icon ?? result?.icon ?? tool?.studio?.icon;
+  const icon =
+    quote?.icon ?? quote?.studio?.icon ?? result?.icon ?? tool?.studio?.icon;
   const current =
     quote || flow.guide
       ? {
@@ -225,7 +224,10 @@ function Session({
   const actualApp = Boolean(first?.result || first?.quote.studio || tool);
   const dockTitle = saved?.name ?? first?.quote.title ?? tool?.name;
   const dockIcon =
-    first?.quote.icon ?? first?.result?.icon ?? tool?.studio?.icon;
+    first?.quote.icon ??
+    first?.quote.studio?.icon ??
+    first?.result?.icon ??
+    tool?.studio?.icon;
   const hadWindow = useRef(false);
   useEffect(() => {
     if (!front) {
@@ -349,6 +351,7 @@ function Session({
     // Fetch the controls while the catalog request is in flight.
     if (searching) void import("./guided").catch(() => {});
   }, [searching]);
+  const launching = !quote && !busy && !flow.guide;
   const running = busy === "approve" || busy === "status";
   const message = error || (!busy && stage?.problem);
   const alert = message && (
@@ -443,16 +446,29 @@ function Session({
             onDelete={desktop.forgetSaved}
           />
         )}
-        <Progress steps={steps} index={index} visit={visit} />
-        {!quote && !busy && !flow.guide && (
+        {!searching && <Progress steps={steps} index={index} visit={visit} />}
+        {(launching || searching) && (
+          <ReturnKey
+            searching={searching}
+            ready={flow.ready && !opening}
+            populated={goal.trim().length >= 3}
+            listening={voice.active}
+            onPress={() => {
+              if (goal.trim().length < 3) input.current?.focus();
+              else input.current?.form?.requestSubmit();
+            }}
+          />
+        )}
+        {launching && (
           <>
             <div className="hero">
-              <h1>
-                <span>App</span> <span>in a</span>{" "}
+              <h1 aria-label="App in a tap.">
+                <span>App in</span>{" "}
                 <span>
-                  tap<b>.</b>
+                  a <em>tap.</em>
                 </span>
               </h1>
+              <p className="promise">Pay per use. No subscription.</p>
               <div className="composer">
                 <form
                   onSubmit={(e) => {
@@ -464,7 +480,7 @@ function Session({
                     rows={1}
                     readOnly={voice.active}
                     placeholder={
-                      voice.active ? voice.notice : "What tool do you need?"
+                      voice.active ? voice.notice : "What do you want to do?"
                     }
                     aria-label="Describe your task"
                     maxLength={500}
@@ -528,7 +544,7 @@ function Session({
                       voice.active || !flow.ready || goal.trim().length < 3
                     }
                   >
-                    <ArrowUp size={23} />
+                    <ArrowRight size={22} />
                   </button>
                 </form>
                 <div
@@ -562,10 +578,12 @@ function Session({
           </div>
         )}
         {busy && (
-          <section className="panel loading" role="status">
-            {searching ? (
-              <SearchField />
-            ) : (
+          <section
+            className="panel loading"
+            role="status"
+            data-searching={searching || undefined}
+          >
+            {!searching && (
               <div className="activity" aria-hidden="true">
                 <i />
                 <i />
@@ -588,6 +606,11 @@ function Session({
                       ? "Finding the next tool"
                       : "Finding your tools"}
             </h2>
+            {searching && busy === "plan" && (
+              <p className="requested-task" title={goal}>
+                {goal}
+              </p>
+            )}
             {running && <p>Stopping here won’t cancel the provider’s run.</p>}
             {busy !== "restore" && (
               <button className="subtle" onClick={flow.stop}>
@@ -795,7 +818,7 @@ function Session({
                 data-step={i + 1}
               >
                 <AppWindow
-                  design={quote.icon ?? result.icon}
+                  design={quote.icon ?? quote.studio?.icon ?? result.icon}
                   title={quote.title}
                   source={quote.source}
                   count={result.assets?.length ?? result.rows.length}
@@ -808,6 +831,7 @@ function Session({
                   ) && (
                     <div className="bill" role="status">
                       <b>
+                        <ReceiptText size={16} aria-hidden="true" />
                         {result.cost === null
                           ? "Charge unconfirmed"
                           : "Charged " + dollars(result.cost)}

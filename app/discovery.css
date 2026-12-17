@@ -139,3 +139,155 @@
     font-size: 16px;
   }
 }
+
+/* Spread multiple live matches into equal-sized, directly comparable tools. */
+.session .guided.picker:has(.choices[data-many]) {
+  width: min(988px, 100%);
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.session .picker:has(.choices[data-many]) .eyebrow {
+  color: #b6b4b1;
+}
+.picker:has(.choices[data-many]) h2 {
+  margin: 10px 0 22px;
+  font-size: clamp(36px, 4.3vw, 66px);
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+.picker:has(.choices[data-many]) form {
+  background: #161618;
+  padding: 8px 9px 8px 18px;
+  border-radius: 20px;
+  margin-bottom: 22px;
+}
+.picker .choices[data-many] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 16px;
+}
+.guided.picker .choices[data-many] .match-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 24px;
+  margin: 0;
+  gap: 16px;
+  background:
+    radial-gradient(
+      ellipse 110% 80% at 50% 0%,
+      color-mix(in srgb, var(--match) 37%, #111113),
+      transparent
+    ),
+    #161618;
+  border-radius: 25px;
+  box-shadow:
+    inset 0 1px #ffffff12,
+    0 10px 35px #0005;
+  animation-name: deal;
+  animation-duration: 0.54s;
+  transition:
+    transform 0.38s var(--press),
+    border-color 0.22s;
+}
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: translateY(24px) rotate(-4deg) scale(0.94);
+  }
+}
+.guided.picker .choices[data-many] .match-card:is(:hover, :focus-visible) {
+  transform: translateY(-5px);
+  border-color: var(--accent);
+}
+.guided.picker .choices[data-many] .app-mark {
+  align-self: center;
+  margin: clamp(4px, 1.1svh, 20px) auto;
+  font-size: clamp(68px, 10svh, 116px);
+}
+.choices[data-many] .match-body {
+  gap: 8px;
+  flex: 1;
+  align-content: start;
+}
+.choices[data-many] .match-body strong {
+  font-size: clamp(19px, 1.65vw, 26px);
+  letter-spacing: -0.045em;
+}
+.choices[data-many] .match-source {
+  font-size: 12px;
+}
+.guided.picker .choices[data-many] .match-card small {
+  font-size: 14px;
+  color: #c3c1c7;
+  -webkit-line-clamp: 3;
+}
+.choices[data-many] .match-rate {
+  max-width: none;
+  font-size: 15px;
+  letter-spacing: -0.025em;
+  text-align: left;
+  padding: 17px 36px 0 0;
+  border-top: 1px solid #ffffff20;
+  color: #fff;
+}
+.guided.picker .choices[data-many] .match-card > svg {
+  top: auto;
+  bottom: 18px;
+  right: 20px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  padding: 6px;
+  background: #ffffff14;
+  color: var(--accent);
+  transition: transform 0.25s var(--press);
+}
+.choices[data-many] .match-card:hover > svg {
+  transform: rotate(45deg);
+}
+@media (max-width: 780px) {
+  .picker .choices[data-many] {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .guided.picker .choices[data-many] .match-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 7px 15px;
+    padding: 16px 40px 16px 14px;
+    border-radius: 18px;
+  }
+  .guided.picker .choices[data-many] .app-mark {
+    grid-row: 1/3;
+    font-size: clamp(38px, 13vw, 64px);
+  }
+  .choices[data-many] .match-body {
+    gap: 4px;
+  }
+  .choices[data-many] .match-body strong {
+    font-size: 18px;
+  }
+  .guided.picker .choices[data-many] .match-card small {
+    font-size: 13px;
+    -webkit-line-clamp: 2;
+  }
+  .choices[data-many] .match-rate {
+    grid-column: 2;
+    border: none;
+    padding: 0;
+    font-size: 13px;
+  }
+  .guided.picker .choices[data-many] .match-card > svg {
+    top: calc(50% - 13px);
+    right: 8px;
+    width: 26px;
+    height: 26px;
+    padding: 4px;
+  }
+}

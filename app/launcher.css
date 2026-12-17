@@ -14,14 +14,6 @@
     var(--head);
   letter-spacing: -0.052em;
 }
-.brand small {
-  font-size: 0.56em;
-  line-height: 1.25;
-  margin-top: 1px;
-  font-weight: 500;
-  letter-spacing: 0.005em;
-  color: #b7b6bc;
-}
 
 .flame::before {
   content: "";
@@ -123,7 +115,6 @@
   transition:
     box-shadow 0.32s var(--ease),
     border-color 0.22s;
-  animation: appear 0.75s 0.09s var(--ease) backwards;
 }
 .composer form:focus-within {
   border-color: #818187;
@@ -268,51 +259,10 @@
   }
 }
 
-.home:has(.hero) {
-  width: 100%;
-  padding: 22px 0 max(146px, 21svh);
-}
 .hero {
   padding: 0;
 }
-.hero h1 {
-  margin: 0 auto clamp(21px, 3vh, 30px);
-  font-size: clamp(42px, 4vw, 60px);
-  line-height: 1.08;
-  font-weight: 620;
-  letter-spacing: -0.052em;
-  animation-delay: 0.08s;
-}
-.hero h1 span {
-  display: inline-block;
-  animation: title-wave 3.8s ease-in-out infinite;
-}
-.hero h1 span:nth-child(2) {
-  animation-delay: -3.52s;
-  color: #c3c3ca;
-}
-.hero h1 span:last-child {
-  animation-delay: -3.24s;
-}
-.hero h1 b {
-  display: inline-block;
-  width: 0.16em;
-  height: 0.16em;
-  margin-left: 0.05em;
-  border-radius: 50%;
-  background: #ff8b48;
-  color: transparent;
-  overflow: hidden;
-}
-@keyframes title-wave {
-  0%,
-  100% {
-    transform: translateY(0.045em);
-  }
-  50% {
-    transform: translateY(-0.055em);
-  }
-}
+
 .composer .launch:not(:disabled):hover {
   background: #fff;
   box-shadow: 0 1px 9px #ffffff3d;
@@ -640,9 +590,7 @@
   .dock {
     --tile-size: min(8.4vw, 47px);
   }
-  .hero h1 {
-    font-size: 5.8vw;
-  }
+
   .dock button:first-child .dock-label {
     left: -10%;
   }
@@ -654,11 +602,7 @@
   .dock {
     --tile-size: clamp(36px, 9.5vw, 44px);
   }
-  .hero h1 {
-    font-size: clamp(29px, 8.1vw, 38px);
-    letter-spacing: -0.05em;
-    margin: 0 0 22px;
-  }
+
   .dock {
     padding: 0.18em 0.19em;
   }
@@ -668,23 +612,14 @@
   .dock-label {
     font-size: 12px;
   }
-  .home:has(.hero) {
-    padding: 22px 0 max(132px, 19svh);
-  }
+
   .header-actions .about {
     padding: 5px 0;
   }
 }
 @media (max-height: 550px) {
-  .home:has(.hero) {
-    padding: 0 0 max(132px, 31svh);
-  }
   .dock {
     --tile-size: min(10vw, 10vh, 42px);
-  }
-  .hero h1 {
-    font-size: min(7.4vw, 9vh, 41px);
-    margin: 0 0 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -693,107 +628,6 @@
     --zoom: 1 !important;
     --dx: 0% !important;
     --lift: 0% !important;
-  }
-}
-
-.landscape {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: -1;
-  opacity: 0.19;
-}
-.landscape svg {
-  position: absolute;
-  height: min(118svh, 76vw);
-  bottom: -15%;
-  left: -4%;
-}
-.landscape svg + svg {
-  inset: -15% -4% auto auto;
-  transform: rotate(180deg);
-}
-@media (max-aspect-ratio: 1/1) {
-  .landscape svg {
-    height: min(52svh, 96vw);
-    bottom: -9%;
-    left: -8%;
-  }
-  .landscape svg + svg {
-    inset: -9% -8% auto auto;
-  }
-}
-body:has([data-front] .hero) .landscape {
-  opacity: 0.84;
-}
-body:has([data-front] .search-field) .landscape {
-  display: none;
-}
-
-.search-field .brand-mark {
-  margin: 0 auto 20px;
-  font-size: clamp(52px, 8svh, 80px);
-  animation: beacon 2.4s ease-in-out infinite alternate;
-}
-.search-rings {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(ellipse 50% 44%, #ff692315, transparent);
-}
-.search-rings i {
-  position: absolute;
-  width: max(54vw, 370px);
-  height: max(48svh, 285px);
-  border: 1px solid #ffac73;
-  border-radius: 50%;
-  opacity: calc(0.24 - var(--ring) * 0.045);
-  transform: scale(calc(0.8 + var(--ring) * 0.38));
-  animation: search-pulse 5s linear infinite;
-  animation-delay: calc(-1s * var(--ring));
-}
-.search-rings i:nth-child(1) {
-  --ring: 0;
-}
-.search-rings i:nth-child(2) {
-  --ring: 1;
-}
-.search-rings i:nth-child(3) {
-  --ring: 2;
-}
-.search-rings i:nth-child(4) {
-  --ring: 3;
-}
-.search-rings i:nth-child(5) {
-  --ring: 4;
-}
-@keyframes search-pulse {
-  0% {
-    transform: scale(0.7);
-    opacity: 0;
-  }
-  18% {
-    opacity: 0.32;
-  }
-  65% {
-    opacity: 0.1;
-  }
-  100% {
-    transform: scale(2.65);
-    opacity: 0;
-  }
-}
-@keyframes beacon {
-  from {
-    transform: scale(0.94);
-  }
-  to {
-    transform: scale(1.06);
   }
 }
 
@@ -1075,10 +909,5 @@ body:not(:has(.dock)) {
   }
   .header-actions:has(.open-windows) .saved-access span {
     display: none;
-  }
-}
-@media (max-width: 350px) {
-  .hero h1 {
-    font-size: 8.3vw;
   }
 }

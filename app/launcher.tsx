@@ -2,7 +2,7 @@
 
 import { useState, useLayoutEffect, useRef } from "react";
 import type { RecentDockApp } from "./desktop";
-import { product, tagline } from "./identity";
+import { product } from "./identity";
 import { TaskIcon } from "./lazy-icons";
 
 export function Brand({
@@ -39,10 +39,7 @@ export function Brand({
           </i>
         )}
       </span>
-      <strong>
-        {product}
-        <small>{tagline}</small>
-      </strong>
+      <strong>{product}</strong>
     </button>
   );
 }
