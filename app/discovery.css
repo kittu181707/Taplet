@@ -237,57 +237,162 @@
   background: var(--ink);
   color: white;
 }
+
+.session .home:has(.catalog-page) {
+  width: min(92%, 1160px);
+  margin: 0 auto;
+  padding: 8px 0 60px;
+}
+.session .guided.picker.catalog-page {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.guided.catalog-page .catalog-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+.guided.catalog-page .catalog-heading h2 {
+  font-size: clamp(34px, 4.4vw, 60px);
+  font-weight: 520;
+  line-height: 1.06;
+  margin: 0;
+}
+.guided.catalog-page .catalog-heading p {
+  margin: 0;
+  font-size: 15px;
+}
+.session .guided.catalog-page .catalog-search {
+  padding: 7px 7px 7px 18px;
+  background: white;
+  border: 1px solid #dedacf;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.session .guided.catalog-page .catalog-search:focus-within {
+  border-color: #aba598;
+  box-shadow: 0 0 0 3px #6b55200b;
+}
+.guided.catalog-page .catalog-search .primary {
+  border-radius: 10px;
+  min-height: 43px;
+}
+.catalog-shelf h3 {
+  font-size: 21px;
+  font-weight: 600;
+}
+.catalog-shelf .categories {
+  gap: 8px;
+  margin: 6px -3px 18px;
+}
+.categories button {
+  background: var(--card);
+  padding: 9px 15px;
+  font-size: 14px;
+}
+.categories button[aria-pressed="false"]:hover {
+  background: var(--tint);
+}
 .recommendations {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-  margin-top: 12px;
-  animation: micro-slide 0.24s var(--ease);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 15px;
+  animation: micro-slide 0.26s var(--ease);
 }
 .recommendations button {
-  width: 100%;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 12px;
+  grid-template-columns: 31% minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
   text-align: left;
-  padding: 13px;
+  padding: 0 14px 0 0;
+  min-height: 132px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  background: white;
   border: 1px solid var(--line);
-  border-radius: 13px;
   overflow-wrap: anywhere;
+  transition:
+    transform 0.3s var(--ease),
+    box-shadow 0.3s var(--ease);
 }
-.recommendations button:hover,
-.categories button[aria-pressed="false"]:hover {
-  background: var(--soft);
-  border-color: #cfc9be;
+.tool-print {
+  align-self: stretch;
+  position: relative;
+  transition: transform 0.4s var(--ease);
 }
-.recommendations .app-mark {
-  font-size: 38px;
-  transition: transform 0.45s var(--spring);
+.tool-print svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
-.recommendations button:hover .app-mark {
-  transform: rotate(-5deg) scale(1.09);
+.recommendations button:is(:hover, :focus-visible) {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 22px -9px #49371730;
 }
-.recommendations small {
+.recommendations button:is(:hover, :focus-visible) .tool-print {
+  transform: scale(1.07);
+}
+.recommendations button:active {
+  transform: scale(0.985);
+}
+.recommendations button > span {
+  padding: 14px 0;
+}
+.recommendations small,
+.recommendations .provider {
   display: block;
-  color: var(--muted);
   font-size: 12px;
-  font-weight: 450;
-  margin-bottom: 3px;
+  font-weight: 470;
+  color: var(--muted);
 }
 .recommendations strong {
   display: block;
   line-height: 1.25;
-  font-size: 14px;
-  font-weight: 625;
+  font-size: 17px;
+  font-weight: 640;
+  letter-spacing: -0.035em;
+  margin: 6px 0;
 }
 .recommendations button > svg {
-  color: var(--muted);
+  align-self: start;
+  margin-top: 15px;
 }
-@media (max-width: 680px) {
+@media (max-width: 1070px) {
+  .recommendations {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 710px) {
   .recommendations {
     grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
   .recommendations button {
-    padding: 10px;
+    min-height: 108px;
+    gap: 12px;
+  }
+  .guided.catalog-page .catalog-heading {
+    margin: 12px 0 16px;
+  }
+  .catalog-shelf h3 {
+    font-size: 18px;
+  }
+  .session .guided.catalog-page .catalog-search {
+    padding-left: 10px;
+  }
+  .catalog-page .catalog-search .primary {
+    padding-inline: 12px;
   }
 }

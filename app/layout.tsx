@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { PlaneCursor } from "./plane-cursor";
 import { product, tagline } from "./identity";
 import "@fontsource-variable/dm-sans";
 import "./style.css";
@@ -28,7 +29,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <PlaneCursor />
+      </body>
     </html>
   );
 }

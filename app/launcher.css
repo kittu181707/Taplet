@@ -285,6 +285,7 @@ header .header-actions .saved-access {
   height: 1em;
   flex: none;
 }
+.edge-label,
 .dock-label {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -1,22 +1,26 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { post } from "./use-flow";
-import { AppMark } from "./art";
-import { resolveIcon } from "@/lib/dock-icon";
-type Preview = { name: string; category: string; provider: string };
+import { ToolPrint } from "./tool-print";
+import { cachedTools, preloadTools, type Preview } from "./catalog-cache";
 export function CatalogShelf({ search }: { search: (value: string) => void }) {
-  const [items, show] = useState<Preview[]>();
+  const [items, show] = useState(cachedTools);
   const [category, select] = useState("");
   const [attempt, retry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    show(undefined);
-    post<Preview[]>({ action: "browse" }, controller.signal)
+    if (attempt) show(undefined);
+    preloadTools()
       .then((rows) => {
-        if (!controller.signal.aborted) show(rows);
+        if (controller.signal.aborted || rows.length) return rows;
+        return post<Preview[]>({ action: "browse" }, controller.signal);
+      })
+      .then((rows) => {
+        if (!controller.signal.aborted)
+          show(rows.length ? rows : (cachedTools() ?? []));
       })
       .catch(() => {
-        if (!controller.signal.aborted) show([]);
+        if (!controller.signal.aborted) show(cachedTools() ?? []);
       });
     return () => controller.abort();
   }, [attempt]);
@@ -42,7 +46,8 @@ export function CatalogShelf({ search }: { search: (value: string) => void }) {
       </div>
     );
   const categories = [...new Set(items.map((t) => t.category))];
-  const matches = items.filter((t) => !category || t.category === category);
+  const current = categories.includes(category) ? category : "";
+  const matches = items.filter((t) => !current || t.category === current);
   return (
     <section className="catalog-shelf" aria-label="Browse tools">
       <div className="between">
@@ -78,26 +83,27 @@ export function CatalogShelf({ search }: { search: (value: string) => void }) {
           <button
             key={c}
             type="button"
-            aria-pressed={category === c}
+            aria-pressed={current === c}
             onClick={() => select(c)}
           >
             {c || "All"}
           </button>
         ))}
       </div>
-      <h3>{category || "Recommended tools"}</h3>
-      <div className="recommendations" key={category}>
-        {matches.slice(0, category ? 4 : 8).map((t) => (
+      <h3>{current || "Recommended tools"}</h3>
+      <div className="recommendations" key={current}>
+        {matches.map((t) => (
           <button
             type="button"
             key={t.name}
             onClick={() => search(t.name)}
             aria-label={"Search for " + t.name}
           >
-            <AppMark design={resolveIcon(t.name, undefined)} title={t.name} />
+            <ToolPrint tool={t} palette={categories.indexOf(t.category)} />
             <span>
-              <small>{t.provider}</small>
+              <small>{t.category}</small>
               <strong>{t.name}</strong>
+              <span className="provider">{t.provider}</span>
             </span>
             <ArrowUpRight size={16} />
           </button>

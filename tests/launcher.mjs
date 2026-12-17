@@ -15,21 +15,24 @@ try {
     const errors = [],
       requests = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    let previews = 0;
+    await page.route("**/catalog-preview", (route) => {
+      previews++;
+      return route.fulfill({
+        json: [
+          { category: "Waveforms", provider: "Test", name: "audio to text" },
+          {
+            category: "Graphics",
+            provider: "Fixture",
+            name: "Render vectors",
+          },
+        ],
+      });
+    });
     await page.route("**/api/**", (route) => {
       const body = route.request().postDataJSON();
       if (body.action === "usage")
         return route.fulfill({ json: { available: 1.37 } });
-      if (body.action === "browse")
-        return route.fulfill({
-          json: [
-            { category: "Waveforms", provider: "Test", name: "audio to text" },
-            {
-              category: "Graphics",
-              provider: "Fixture",
-              name: "Render vectors",
-            },
-          ],
-        });
       requests.push(body);
       if (body.action === "list") return route.fulfill({ json: [] });
       if (body.action === "guide" && body.query === "image to data") return;
@@ -105,7 +108,11 @@ try {
       await page.evaluate(() =>
         document
           .getAnimations()
-          .some((a) => a.effect.getTiming().iterations === Infinity),
+          .some(
+            (a) =>
+              a.effect.getTiming().iterations === Infinity &&
+              a.animationName !== "paper-flight",
+          ),
       ),
       false,
     );
@@ -124,16 +131,26 @@ try {
       await page.evaluate(() => window.pulses),
       touch ? [8] : [],
     );
+    assert.equal(await page.getByText("How it works").count(), 0);
+    assert.equal(await brand.textContent(), "Taplet");
     await press(button("Start a task"));
     assert.equal(
       await input.evaluate((el) => document.activeElement === el),
       true,
     );
-    await press(button("Build my app"));
-    await page
-      .getByRole("alert")
-      .filter({ hasText: /Describe your task/ })
-      .waitFor();
+    const build = button("Build my app");
+    assert.equal(await build.isDisabled(), true);
+    const top = await input.evaluate((el) => el.offsetTop);
+    await input.press("Enter");
+    await input.fill("   a ");
+    assert.equal(await build.isDisabled(), true);
+    await input.press("Enter");
+    assert.equal(await page.locator(".composer").getByRole("alert").count(), 0);
+    assert.equal(await input.evaluate((el) => el.offsetTop), top);
+    await input.fill("test");
+    assert.equal(await build.isEnabled(), true);
+    await input.fill("");
+    assert.equal(previews, 1);
     await press(button("Describe a task"));
     assert.equal(
       await input.evaluate((el) => document.activeElement === el),
@@ -178,10 +195,27 @@ try {
     }
     if (!touch) {
       await page.mouse.move(70, 150);
+      await page.locator(".plane-cursor:visible").waitFor();
       await page.mouse.wheel(0, 110);
       await page.locator('.create[data-slot="1"]').waitFor();
       await page.waitForTimeout(580);
       await page.mouse.wheel(0, -120);
+      await page.locator('.create[data-slot="0"]').waitFor();
+      await page.waitForTimeout(500);
+      await page.evaluate(() => {
+        for (let i = 0; i < 3; i++)
+          document.body.dispatchEvent(
+            new WheelEvent("wheel", { bubbles: true, deltaY: 100 }),
+          );
+      });
+      await page.locator('.create[data-slot="-2"]').waitFor();
+      await page.waitForTimeout(500);
+      await page.evaluate(() => {
+        for (let i = 0; i < 3; i++)
+          document.body.dispatchEvent(
+            new WheelEvent("wheel", { bubbles: true, deltaY: -100 }),
+          );
+      });
       await page.locator('.create[data-slot="0"]').waitFor();
       await center.hover();
       await page.mouse.wheel(0, 110);
@@ -192,6 +226,11 @@ try {
     await press(button("Explore tools"));
     const query = page.getByLabel("Tool search");
     await query.waitFor();
+    if (touch)
+      assert.equal(
+        await query.evaluate((el) => el === document.activeElement),
+        false,
+      );
 
     await fits();
     assert.equal(await query.inputValue(), "");
@@ -204,6 +243,7 @@ try {
     requests.length = 0;
     await press(button("Search tools"));
     await press(button("Waveforms"));
+    assert.equal(previews, 1);
     assert.equal(await page.locator(".recommendations button").count(), 1);
     await press(button("Search for audio to text"));
     await page.locator(".option").waitFor();
@@ -227,6 +267,15 @@ try {
     requests.length = 0;
     for (const motion of ["no-preference", "reduce"]) {
       await page.emulateMedia({ reducedMotion: motion });
+      if (motion === "reduce") {
+        await page.locator(".plane-cursor").waitFor({ state: "hidden" });
+        assert.equal(
+          await page
+            .locator(".brand-plane")
+            .evaluate((el) => getComputedStyle(el).animationName),
+          "none",
+        );
+      }
       const sent = page.waitForRequest("**/api/workspace");
       await press(button("Build my app"));
       assert.equal((await sent).postDataJSON().budget, "all");

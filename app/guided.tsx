@@ -1,9 +1,9 @@
 import "./discovery.css";
 import { CatalogShelf } from "./catalog-shelf";
 import { moveCard } from "./cards";
-import { AppMark } from "./art";
+import { AppMark } from "./lazy-icons";
 import { resolveIcon } from "@/lib/dock-icon";
-import { StudioForm } from "./studio";
+
 import {
   Minus,
   ArrowLeft,
@@ -13,10 +13,15 @@ import {
   Check,
   Timer,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { dollars, type Guide } from "@/lib/workspace";
 import { Inputs } from "./library";
 import { post, Rejected, type useFlow } from "./use-flow";
+// Reveal the keyboard focus target and its controls together.
+const StudioForm = lazy(async () => ({
+  default: (await import("./studio")).StudioForm,
+}));
+
 type FocusIntent = {
   target: "heading" | "query" | "fields";
   from?: Element | null;
@@ -62,6 +67,9 @@ export function GuidedSearch({
     if (!intent || !document.hasFocus()) return;
     const focused = document.activeElement;
     if (focused !== document.body && focused !== intent.from) return;
+    // A touch keyboard would cover the recommendations on arrival.
+    if (intent.target === "query" && matchMedia("(pointer: coarse)").matches)
+      return;
     const target =
       intent.target === "query"
         ? searchInput.current
@@ -147,7 +155,14 @@ export function GuidedSearch({
   return (
     <section
       tabIndex={-1}
-      className={"panel guided" + (icon ? " instrument" : " picker")}
+      className={
+        "panel guided" +
+        (icon
+          ? " instrument"
+          : task.direct
+            ? " picker catalog-page"
+            : " picker")
+      }
       style={
         icon ? ({ "--app-color": icon.base } as React.CSSProperties) : undefined
       }

@@ -87,12 +87,12 @@ export function Account({
   entries,
   home,
   close,
-  help,
+  feedback,
 }: {
   entries: LogEntry[];
   home: boolean;
   close: () => void;
-  help: () => void;
+  feedback: ReturnType<typeof useTapFeedback>;
 }) {
   const log = useRef<HTMLDialogElement>(null);
   const [refresh, reload] = useState(0);
@@ -262,9 +262,16 @@ export function Account({
       <small>
         Session history clears on refresh. Saved apps keep their receipts.
       </small>
-      <button className="account-help" type="button" onClick={help}>
-        How it works
-      </button>
+      {feedback.supported && (
+        <label className="touch-setting">
+          Touch feedback
+          <input
+            type="checkbox"
+            checked={feedback.haptics}
+            onChange={(e) => feedback.setHaptics(e.target.checked)}
+          />
+        </label>
+      )}
     </dialog>
   );
 }

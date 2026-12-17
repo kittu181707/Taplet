@@ -1,7 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import { isTemporary } from "@/lib/studio";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Opened } from "@/lib/library";
 import {
   Bookmark,
@@ -11,9 +11,8 @@ import {
   CircleAlert,
   Mic,
   PanelsTopLeft,
-  X,
 } from "lucide-react";
-import { dollars, maxSteps } from "@/lib/workspace";
+import { dollars } from "@/lib/workspace";
 import type { Quote, Result } from "@/lib/workspace";
 import { AppMark } from "./lazy-icons";
 import { AppWindow } from "./window";
@@ -30,13 +29,9 @@ import { Listening, Ripple, moveCard } from "./cards";
 import { Account, useReceipts, useTapFeedback } from "./dashboard";
 import { Brand, Dock, RecentWheel } from "./launcher";
 
-// Keep the OpenUI renderer and editors off the initial launcher path.
-const GuidedSearch = dynamic(
-  () => import("./guided").then((m) => m.GuidedSearch),
-  {
-    loading: () => <p role="status">Opening tools…</p>,
-  },
-);
+import { GuidedSearch } from "./guided";
+import { preloadTools } from "./catalog-cache";
+
 const StudioResults = dynamic(() =>
   import("./studio").then((m) => m.StudioResults),
 );
@@ -124,6 +119,9 @@ function Evidence({ quote, result }: { quote: Quote; result?: Result }) {
 }
 
 export default function Home() {
+  useEffect(() => {
+    void preloadTools();
+  }, []);
   const desktop = {
     ...useDesktop(),
     receipts: useReceipts(),
@@ -189,7 +187,6 @@ function Session({
   } = flow;
   const input = useRef<HTMLTextAreaElement>(null);
   const [account, showAccount] = useState(false);
-  const help = useRef<HTMLDialogElement>(null);
   const [restoring, setRestoring] = useState<RecentDockApp>();
   const voice = useDictation(goal, setGoal);
   useLayoutEffect(() => {
@@ -523,11 +520,7 @@ function Session({
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (voice.active || pendingRestore.current) return;
-                  if (goal.trim().length < 3) {
-                    input.current?.focus();
-                    setError("Describe your task in at least 3 characters.");
-                    return;
-                  }
+                  if (goal.trim().length < 3) return;
                   void submit();
                 }}
               >
@@ -597,7 +590,9 @@ function Session({
                     className="primary launch"
                     aria-label="Build my app"
                     title="Build my app"
-                    disabled={voice.active || !flow.ready}
+                    disabled={
+                      voice.active || !flow.ready || goal.trim().length < 3
+                    }
                   >
                     Build my app <ArrowRight size={16} />
                   </button>
@@ -637,11 +632,13 @@ function Session({
         )}
         {flow.guide && (
           <div hidden={!!busy}>
-            <GuidedSearch
-              flow={flow}
-              minimize={() => switchApp()}
-              selected={(option) => setManual({ guide: flow.guide, option })}
-            />
+            <Suspense fallback={<p role="status">Loading controls…</p>}>
+              <GuidedSearch
+                flow={flow}
+                minimize={() => switchApp()}
+                selected={(option) => setManual({ guide: flow.guide, option })}
+              />
+            </Suspense>
           </div>
         )}
         {busy && (
@@ -904,54 +901,9 @@ function Session({
           home={launching}
           entries={desktop.receipts.entries}
           close={() => showAccount(false)}
-          help={() => help.current?.showModal()}
+          feedback={desktop.feedback}
         />
       )}
-      <dialog ref={help}>
-        <div className="between">
-          <h2>How it works</h2>
-          <button
-            aria-label="Close"
-            className="icon"
-            onClick={() => help.current?.close()}
-          >
-            <X size={20} />
-          </button>
-        </div>
-        {desktop.feedback.supported && (
-          <label className="touch-setting">
-            Touch feedback
-            <input
-              type="checkbox"
-              checked={desktop.feedback.haptics}
-              onChange={(e) => desktop.feedback.setHaptics(e.target.checked)}
-            />
-          </label>
-        )}
-        <h3>01 &nbsp; Describe a task</h3>
-        <p>
-          Use public information only. Nebius plans your task, with Gemini, Groq
-          and Thesys as backups. Free services may use requests for training.
-          Voice input uses your browser’s speech service. Review the transcript
-          before sending.
-        </p>
-        <h3>02 &nbsp; Check the price</h3>
-        <p>
-          Review inputs before each run. Paid tools use the shared Monid wallet.
-          Uploads are staged for an hour when you request a quote. Download
-          generated files before provider links expire.
-        </p>
-        <h3>03 &nbsp; Make it yours</h3>
-        <p>
-          OpenUI builds controls around your results. Switch views, edit and
-          export for free, or send a record, file or text to another compatible
-          tool. Chain up to {maxSteps} steps with a separate approval for each.
-        </p>
-        <p>
-          Results last an hour unless saved. Reopen a saved app to keep working,
-          or run again for fresh data.
-        </p>
-      </dialog>
       {front && !launching && (
         <Dock
           apps={desktop.recent}

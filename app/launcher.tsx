@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import { ArrowUpRight } from "lucide-react";
 import type { RecentDockApp } from "./desktop";
 import { product } from "./identity";
@@ -14,7 +15,6 @@ const stamps = [
   "M4 7V4l2-2h4l2 2v3M2 7h12v7H2z M8 9v3",
   "M1 2h14v10H1z M8 12v2m-4 0h8M3 4h4",
   "M1 4h14v10H1z M4 2v4m8-4v4M1 7h14M4 10h2m2 0h3",
-  "M1 4h2V2h3v2h4V2h3v2h2v5h-2v2h-2v2H9v2H7v-2H5v-2H3V9H1z",
 ];
 export function Brand({
   disabled,
@@ -36,7 +36,7 @@ export function Brand({
       }}
     >
       <strong key={play} aria-hidden>
-        {Array.from(product + ".").map((letter, i) => (
+        {Array.from(product).map((letter, i) => (
           <span key={i} style={{ "--i": i } as CSSProperties}>
             <b>{letter}</b>
             <svg
@@ -49,6 +49,7 @@ export function Brand({
             </svg>
           </span>
         ))}
+        <i aria-hidden className="brand-plane" />
       </strong>
     </button>
   );
@@ -119,24 +120,55 @@ export function RecentWheel(
     actions: Record<(typeof cards)[number][0], () => void>;
   },
 ) {
-  const [{ offset, previous }, turn] = useState({ offset: 0, previous: 0 });
-  function setOffset(offset: number) {
-    turn((state) => ({ offset, previous: state.offset }));
-  }
+  const [offset, setOffset] = useState(0);
   const wheel = useRef<HTMLDivElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const moved = useRef(false);
   const ordered = preview(props);
-  function rotate(direction: number) {
-    turn((state) => ({
-      offset: slot(state.offset + direction),
-      previous: state.offset,
-    }));
-  }
+  const rotate = useRef((_direction: number, _absolute = false) => {});
   useEffect(() => {
+    const root = wheel.current!;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let phase = 0,
+      target = 0,
+      resting = 0,
+      frame = 0,
+      last = 0;
+    // Only change which prints occupy the two wings at a half-step. The
+    // fractional angle and both edge copies move together between detents.
+    function tick(now: number) {
+      const elapsed = Math.max(1, Math.min(48, now - last));
+      last = now;
+      phase += (target - phase) * (1 - Math.exp(-elapsed / 82));
+      if (reduced.matches || Math.abs(target - phase) < 0.004) phase = target;
+      const nearest = Math.round(phase);
+      root.style.setProperty("--turn", String(phase - nearest));
+      if (nearest !== resting) {
+        resting = nearest;
+        flushSync(() => setOffset(slot(nearest)));
+      }
+      frame = phase === target ? 0 : requestAnimationFrame(tick);
+    }
+    rotate.current = (direction, absolute = false) => {
+      if (absolute)
+        target = Math.round(phase) + slot(direction - Math.round(phase));
+      else {
+        if ((target - phase) * direction < 0)
+          target = direction > 0 ? Math.floor(phase) : Math.ceil(phase);
+        target =
+          Math.round(phase) +
+          Math.max(-3, Math.min(3, target + direction - Math.round(phase)));
+      }
+      if (reduced.matches) {
+        cancelAnimationFrame(frame);
+        tick(performance.now());
+      } else if (!frame) {
+        last = performance.now();
+        frame = requestAnimationFrame(tick);
+      }
+    };
     let sum = 0,
-      last = -Infinity,
-      previous = 0;
+      previous = -Infinity;
     function scroll(e: WheelEvent) {
       if (
         !wheel.current ||
@@ -151,17 +183,19 @@ export function RecentWheel(
         wheel.current.querySelector(".action-card:hover")
       )
         return;
-      if (e.timeStamp - previous > 180 || sum * e.deltaY < 0) sum = 0;
+      const fresh = e.timeStamp - previous > 160 || sum * e.deltaY < 0;
       previous = e.timeStamp;
-      if (e.timeStamp - last < 260) return;
-      sum += e.deltaY * (e.deltaMode ? 32 : 1);
-      if (Math.abs(sum) < 26) return;
-      last = e.timeStamp;
-      rotate(Math.sign(sum));
+      if (fresh) sum = 0;
+      sum += e.deltaY * (e.deltaMode ? 36 : 1);
+      if (Math.abs(sum) < (fresh ? 26 : 90)) return;
+      rotate.current(Math.sign(sum));
       sum = 0;
     }
     window.addEventListener("wheel", scroll, { passive: true });
-    return () => window.removeEventListener("wheel", scroll);
+    return () => {
+      window.removeEventListener("wheel", scroll);
+      cancelAnimationFrame(frame);
+    };
   }, []);
   return (
     <div
@@ -185,26 +219,57 @@ export function RecentWheel(
         const change = Math.abs(x) > Math.abs(y) ? x : y;
         if (Math.abs(change) > 28) {
           moved.current = true;
-          rotate(Math.sign(change));
+          rotate.current(Math.sign(change));
         }
       }}
       onTouchCancel={() => {
         touch.current = null;
       }}
     >
-      {cards.map(([kind, title], index) => {
+      {[...positions, -3, 3].map((initial, i) => {
+        const edge = i >= positions.length;
+        const position = edge ? initial : slot(initial + offset);
+        const index = edge ? positions.indexOf(slot(initial - offset)) : i;
+        const [kind, title] = cards[index];
         const app = ordered[index];
-        const position = slot(positions[index] + offset);
+        const style = { "--position": position } as CSSProperties;
+        const caption = (
+          <span className="print-label" aria-hidden>
+            {app ? (
+              <>
+                <TaskIcon app={app} />
+                <span className={edge ? "edge-label" : "dock-label"}>
+                  {app.title}
+                </span>
+              </>
+            ) : (
+              title
+            )}
+            {app && app === props.restoring ? (
+              <small>Opening…</small>
+            ) : (
+              <ArrowUpRight size={14} />
+            )}
+          </span>
+        );
+        if (edge)
+          return (
+            <div
+              key={initial}
+              className={"wheel-print edge-print " + kind}
+              style={style}
+              aria-hidden
+            >
+              {caption}
+            </div>
+          );
         return (
           <button
             type="button"
             key={kind}
-            className={"action-card " + kind}
+            className={"wheel-print action-card " + kind}
             data-slot={position}
-            data-wrap={
-              Math.abs(slot(positions[index] + previous) - position) > 2 ||
-              undefined
-            }
+            style={style}
             data-app={app?.id}
             data-reopen={app && app.id === undefined ? "" : undefined}
             aria-busy={(app && app === props.restoring) || undefined}
@@ -224,7 +289,7 @@ export function RecentWheel(
             }}
             onFocus={(e) => {
               if (e.currentTarget.matches(":focus-visible"))
-                setOffset(-positions[index]);
+                rotate.current(-positions[index], true);
             }}
             onKeyDown={(e) => {
               if (
@@ -245,21 +310,7 @@ export function RecentWheel(
                 [next].focus({ preventScroll: true });
             }}
           >
-            <span className="print-label" aria-hidden>
-              {app ? (
-                <>
-                  <TaskIcon app={app} />
-                  <span className="dock-label">{app.title}</span>
-                </>
-              ) : (
-                title
-              )}
-              {app && app === props.restoring ? (
-                <small>Opening…</small>
-              ) : (
-                <ArrowUpRight size={14} />
-              )}
-            </span>
+            {caption}
           </button>
         );
       })}
