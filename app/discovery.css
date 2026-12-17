@@ -208,30 +208,32 @@
   letter-spacing: -0.03em;
   font-weight: 650;
 }
-.category-scroll {
-  display: flex;
-  gap: 6px;
-}
-.category-scroll button {
-  border: 1px solid var(--line);
-  border-radius: 50%;
-}
 .categories {
   display: flex;
-  gap: 7px;
-  overflow: auto;
-  padding: 5px 3px 9px;
-  scrollbar-width: thin;
-  margin: 5px 0 18px;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 24px;
 }
 .categories button {
-  flex: none;
-  padding: 8px 13px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   border-radius: 20px;
-  background: var(--soft);
   border: 1px solid var(--line);
-  font-size: 13px;
+  background: var(--card);
+  padding: 9px 14px;
+  font-size: 14px;
   font-weight: 520;
+}
+@media (max-width: 710px) {
+  .categories {
+    gap: 6px;
+    margin: 10px 0 20px;
+  }
+  .categories button {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
 }
 .categories button[aria-pressed="true"] {
   background: var(--ink);
@@ -289,15 +291,6 @@
   font-size: 21px;
   font-weight: 600;
 }
-.catalog-shelf .categories {
-  gap: 8px;
-  margin: 6px -3px 18px;
-}
-.categories button {
-  background: var(--card);
-  padding: 9px 15px;
-  font-size: 14px;
-}
 .categories button[aria-pressed="false"]:hover {
   background: var(--tint);
 }
@@ -329,9 +322,10 @@
 .tool-print {
   align-self: stretch;
   position: relative;
-  transition: transform 0.4s var(--ease);
+  overflow: hidden;
+  font-style: normal;
 }
-.tool-print svg {
+.tool-print > svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -341,8 +335,19 @@
   transform: translateY(-3px);
   box-shadow: 0 10px 22px -9px #49371730;
 }
-.recommendations button:is(:hover, :focus-visible) .tool-print {
-  transform: scale(1.07);
+@media (prefers-reduced-motion: no-preference) {
+  .print-subject,
+  .print-badge {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 0.38s var(--ease);
+  }
+  .recommendations button:is(:hover, :focus-visible) .print-subject {
+    transform: translateY(-4px) rotate(4deg) scale(1.04);
+  }
+  .recommendations button:is(:hover, :focus-visible) .print-badge {
+    transform: translate(1px, -2px) rotate(-10deg) scale(1.12);
+  }
 }
 .recommendations button:active {
   transform: scale(0.985);

@@ -33,7 +33,7 @@ import { useDictation } from "./use-dictation";
 
 import { useDesktop, type RecentDockApp } from "./desktop";
 import { ToolSearchArt } from "./tool-search-art";
-import { Listening, moveCard } from "./cards";
+import { moveCard } from "./cards";
 import { Account, useReceipts, useTapFeedback, warmBalance } from "./dashboard";
 import { Brand, Dock, RecentWheel } from "./launcher";
 
@@ -528,7 +528,7 @@ function Workspace({
                   <em>in a</em> tap.
                 </span>
                 <br />
-                No <em>monthly</em> subscription.
+                No <em>more</em> subscriptions.
               </h1>
               <p className="launch-description">
                 Describe a task, compare tools and choose what to run. You
@@ -536,7 +536,6 @@ function Workspace({
               </p>
             </div>
             <section className="composer" aria-label="Build an app">
-              {voice.active && <Listening stop={voice.toggle} />}
               <form
                 noValidate
                 onSubmit={(e) => {

@@ -106,33 +106,10 @@ header .header-actions .saved-access {
     transform: translateY(10px);
   }
 }
-.signal i {
-  width: 8.3%;
-  margin-inline: -1.75%;
-  border-radius: 50%;
-  height: var(--height);
-  transform: skewY(4deg);
-  background:
-    linear-gradient(130deg, #fff9, transparent 50%, #27092544),
-    linear-gradient(90deg, #fff5, hsl(calc(239 + var(--i) * 8) 92% 66%), #fff6);
-  box-shadow:
-    inset 2px 1px 3px white,
-    inset -3px -4px 5px #310eff36,
-    1px 2px 3px #13052720;
-  animation: speak 0.68s ease-in-out calc(var(--i) * -90ms) infinite alternate;
-}
 @keyframes tune {
   from {
     opacity: 0;
     transform: scale(0.6) rotate(-24deg);
-  }
-}
-@keyframes speak {
-  from {
-    transform: scaleY(0.54);
-  }
-  to {
-    transform: scaleY(1.08);
   }
 }
 .loading .requested-task {

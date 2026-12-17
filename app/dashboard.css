@@ -544,35 +544,6 @@ body:has([data-front] .launchpad) {
   }
 }
 
-.voice-stage {
-  width: 100%;
-  padding-bottom: 16px;
-  display: grid;
-  place-items: center;
-}
-.listening {
-  width: min(280px, 100%);
-  display: grid;
-  justify-items: center;
-  position: relative;
-  gap: 6px;
-  color: var(--accent);
-  font-size: 13px;
-}
-.signal {
-  display: flex;
-  width: 100%;
-  height: clamp(42px, 7vh, 76px);
-  align-items: center;
-  justify-content: center;
-}
-.signal i {
-  width: 6px;
-  margin: 0 3px;
-  border-radius: 9px;
-  box-shadow: none;
-  background: linear-gradient(#edac77, #aa5043);
-}
 .recent-filters {
   background: var(--hover);
   width: fit-content;
@@ -916,16 +887,7 @@ body:has([data-front] .launchpad) {
     --print: min(31vw, 36dvh);
   }
 }
-@media (max-height: 560px) {
-  .launchpad:has(.voice-stage) .launch-intro {
-    display: none;
-  }
-}
-
 @media (max-height: 420px) {
-  .launchpad:has(.voice-stage) .voice-stage {
-    display: none;
-  }
   .masthead nav button {
     padding-block: 4px;
   }
