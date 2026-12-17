@@ -53,15 +53,3 @@ export function Listening({ stop }: { stop: () => void }) {
     </div>
   );
 }
-
-export function Ripple() {
-  return (
-    <div className="ripple" aria-hidden="true">
-      <i />
-      <i />
-      <i />
-      <i />
-      <span />
-    </div>
-  );
-}

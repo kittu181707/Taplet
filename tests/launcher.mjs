@@ -111,7 +111,7 @@ try {
           .some(
             (a) =>
               a.effect.getTiming().iterations === Infinity &&
-              a.animationName !== "paper-flight",
+              !a.effect.target.closest(".brand-eagle"),
           ),
       ),
       false,
@@ -263,6 +263,7 @@ try {
     const held = page.waitForRequest("**/api/workspace");
     await press(button("Find tools"));
     assert.equal((await held).postDataJSON().query, "image to data");
+    await page.locator(".catalog-flight .eagle").waitFor();
     await press(button("Cancel search"));
     await press(button("Go back"));
     await press(button("Account"));
@@ -275,7 +276,7 @@ try {
         await page.locator(".plane-cursor").waitFor({ state: "hidden" });
         assert.equal(
           await page
-            .locator(".brand-plane")
+            .locator(".brand-eagle")
             .evaluate((el) => getComputedStyle(el).animationName),
           "none",
         );
@@ -284,6 +285,7 @@ try {
       await press(button("Build my app"));
       assert.equal((await sent).postDataJSON().budget, "all");
       await page.getByText("Finding your tools").waitFor();
+      await page.locator(".loading .search-flight .eagle").waitFor();
       assert.equal(
         await page.locator(".requested-task").textContent(),
         "My own request",

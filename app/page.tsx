@@ -25,7 +25,8 @@ import { QuoteReview } from "./quote-review";
 import { useDictation } from "./use-dictation";
 
 import { useDesktop, type RecentDockApp } from "./desktop";
-import { Listening, Ripple, moveCard } from "./cards";
+import { SearchFlight } from "./eagle";
+import { Listening, moveCard } from "./cards";
 import { Account, useReceipts, useTapFeedback, warmBalance } from "./dashboard";
 import { Brand, Dock, RecentWheel } from "./launcher";
 
@@ -653,7 +654,7 @@ function Session({
             {running ? (
               <AppMark title={currentTitle} design={icon} />
             ) : (
-              <Ripple />
+              <SearchFlight />
             )}
             <div className="progress-line" aria-hidden="true" />
             <h2>

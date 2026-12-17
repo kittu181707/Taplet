@@ -135,78 +135,12 @@ header .header-actions .saved-access {
     transform: scaleY(1.08);
   }
 }
-.ripple {
-  width: clamp(112px, 22vh, 210px);
-  aspect-ratio: 1;
-  margin: 0 auto 40px;
-  display: grid;
-  place-items: center;
-  position: relative;
-  isolation: isolate;
-}
-.ripple {
-  animation: tune 0.54s var(--ease) backwards;
-}
 .loading .requested-task {
   animation: slide 0.4s 0.1s var(--ease) backwards;
-}
-.ripple span,
-.ripple i {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-}
-.ripple span {
-  inset: 23%;
-  width: 54%;
-  height: 54%;
-  background: center/contain no-repeat url(/icon.svg);
-  animation: seeking 1.8s var(--ease) infinite;
-}
-@keyframes seeking {
-  0%,
-  100% {
-    transform: scale(0.92) rotate(-6deg);
-  }
-  48% {
-    transform: scale(1.04) rotate(5deg);
-  }
-}
-.ripple i {
-  border: 1px solid var(--accent);
-  border-radius: 50%;
-  animation: pulse-ring 2.6s ease-out infinite;
-}
-.ripple i:nth-child(2) {
-  animation-delay: -0.65s;
-}
-.ripple i:nth-child(3) {
-  animation-delay: -1.3s;
-}
-.ripple i:nth-child(4) {
-  animation-delay: -1.95s;
-}
-@keyframes pulse-ring {
-  0% {
-    opacity: 0;
-    transform: scale(0.84);
-  }
-  18% {
-    opacity: 0.24;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(2.85);
-  }
 }
 @keyframes turn {
   to {
     transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ripple i {
-    display: none;
   }
 }
 .panel.loading h2 {
@@ -224,10 +158,6 @@ header .header-actions .saved-access {
   }
   .launchpad h1 {
     font-size: clamp(33px, 6.8vw, 61px);
-  }
-  .ripple {
-    width: 14vh;
-    margin-bottom: 10px;
   }
   .panel.loading {
     padding: 8px;

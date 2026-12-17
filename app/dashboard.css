@@ -27,6 +27,7 @@ header .brand strong {
   font-weight: 850;
 }
 header .brand {
+  position: relative;
   font-size: 26px;
   letter-spacing: -0.075em;
 }
@@ -53,7 +54,7 @@ header .brand {
     animation: unfold-letter 0.38s calc(0.68s + var(--i) * 0.09s) var(--ease)
       backwards;
   }
-  .masthead .brand svg {
+  .masthead .brand strong svg {
     animation: pixel-stamp calc(0.95s + var(--i) * 0.04s) calc(var(--i) * 0.05s)
       var(--ease) backwards;
   }
@@ -859,48 +860,7 @@ body:has([data-front] .launchpad) {
   }
 }
 
-.brand-plane {
-  position: absolute;
-  left: calc(100% + 0.14em);
-  top: -0.16em;
-  width: 1.02em;
-  aspect-ratio: 1;
-  background: url(/icon.svg) center/contain no-repeat;
-  pointer-events: none;
-}
 @media (prefers-reduced-motion: no-preference) {
-  .brand-plane {
-    animation: paper-flight 5.8s ease-in-out infinite;
-  }
-  .masthead .brand-plane {
-    animation:
-      paper-flight 5.8s ease-in-out 1.4s infinite,
-      arrive 0.4s var(--ease) 1.05s backwards;
-  }
-  @keyframes arrive {
-    from {
-      opacity: 0;
-      transform: translate(-60%, 90%) scale(0.6);
-    }
-  }
-  @keyframes paper-flight {
-    0%,
-    100% {
-      transform: translate(0, 0) rotate(0deg);
-    }
-    22% {
-      transform: translate(24%, -24%) rotate(14deg);
-    }
-    41% {
-      transform: translate(36%, 19%) rotate(46deg);
-    }
-    58% {
-      transform: translate(15%, 39%) rotate(-18deg);
-    }
-    79% {
-      transform: translate(-4%, -6%) rotate(-10deg);
-    }
-  }
   .composer .launch:enabled svg {
     animation: arrow-in 0.42s var(--spring);
   }
@@ -993,4 +953,233 @@ html[data-plane]
     [role="slider"]
   ) {
   cursor: none;
+}
+
+/* The same bird flies beside the name and over the search landscape. */
+.eagle {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.brand-eagle {
+  position: absolute;
+  left: calc(100% + 0.15em);
+  top: 50%;
+  width: 1.72em;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.brand-eagle .flight-head {
+  transform-origin: 120px 57px;
+  scale: 1.24;
+}
+.flight-wing {
+  transform-origin: 105px 52px;
+}
+.flight-body {
+  transform-origin: 120px 58px;
+}
+.flight-head {
+  transform-origin: 120px 64px;
+}
+.search-flight {
+  width: min(100%, 680px, 82dvh);
+  aspect-ratio: 640/242;
+  position: relative;
+  margin: 0 auto;
+  pointer-events: none;
+}
+.flight-sky {
+  width: 100%;
+  display: block;
+  mask-image: linear-gradient(90deg, transparent, #000 18% 82%, transparent);
+}
+.sky-patrol {
+  width: 46%;
+  position: absolute;
+  top: 14%;
+  left: 27%;
+}
+.catalog-flight {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-top: clamp(12px, 4dvh, 44px);
+}
+.catalog-flight .search-flight {
+  width: min(100%, 550px, 66dvh);
+}
+.catalog-flight [role="status"] {
+  font-size: 16px;
+  color: var(--ink);
+  font-weight: 520;
+}
+.catalog-flight .subtle {
+  border-radius: 24px;
+  padding: 9px 18px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flight-wing {
+    animation: wingbeat 2.6s ease-in-out infinite;
+  }
+  .brand-eagle .flight-wing {
+    animation-duration: 1.95s;
+  }
+  .brand-eagle {
+    animation: eagle-circle 7.8s ease-in-out infinite;
+  }
+  .sky-patrol {
+    animation: sky-glide 6.8s ease-in-out infinite;
+  }
+  .sky-patrol .flight-body {
+    animation: bank 6.8s ease-in-out infinite;
+  }
+  .sky-patrol .flight-head {
+    animation: look-around 6.8s ease-in-out infinite;
+  }
+  .sky-patrol .flight-gaze {
+    animation: track 6.8s ease-in-out infinite;
+  }
+  .sky-clouds {
+    animation: drift-clouds 7s ease-in-out infinite alternate;
+  }
+  @keyframes wingbeat {
+    0%,
+    48%,
+    100% {
+      transform: rotate(0);
+    }
+    12% {
+      transform: rotate(12deg) scaleX(0.97);
+    }
+    24% {
+      transform: rotate(-22deg) scaleX(0.94);
+    }
+    38% {
+      transform: rotate(5deg);
+    }
+    76% {
+      transform: rotate(-4deg);
+    }
+  }
+  @keyframes eagle-circle {
+    0%,
+    100% {
+      transform: translate(0, -55%) rotate(6deg);
+    }
+    18% {
+      transform: translate(14%, -89%) rotate(-10deg);
+    }
+    37% {
+      transform: translate(-88%, -163%) scale(0.76) rotate(-8deg);
+    }
+    50% {
+      transform: translate(-169%, -156%) scale(0.69) rotate(4deg);
+    }
+    68% {
+      transform: translate(-72%, -164%) scale(0.81) rotate(9deg);
+    }
+    83% {
+      transform: translate(11%, -73%) rotate(13deg);
+    }
+    93% {
+      transform: translate(5%, -27%) rotate(-6deg);
+    }
+  }
+  @keyframes sky-glide {
+    0%,
+    100% {
+      transform: translate(-18%, 2%);
+    }
+    28% {
+      transform: translate(-5%, -8%);
+    }
+    54% {
+      transform: translate(18%, 3%);
+    }
+    77% {
+      transform: translate(7%, -3%);
+    }
+  }
+  @keyframes bank {
+    0%,
+    100% {
+      transform: rotate(-7deg);
+    }
+    33% {
+      transform: rotate(3deg);
+    }
+    55% {
+      transform: rotate(8deg);
+    }
+    84% {
+      transform: rotate(-3deg);
+    }
+  }
+  @keyframes look-around {
+    0%,
+    22%,
+    100% {
+      transform: translate(4px, 2px) rotate(9deg);
+    }
+    33%,
+    42%,
+    83% {
+      transform: translate(0, 4px);
+    }
+    51%,
+    73% {
+      transform: translate(-4px, 2px) rotate(-9deg);
+    }
+  }
+  @keyframes track {
+    0%,
+    22%,
+    100% {
+      transform: translateX(3px);
+    }
+    33%,
+    42%,
+    83% {
+      transform: translateY(2px);
+    }
+    51%,
+    73% {
+      transform: translateX(-3px);
+    }
+  }
+  @keyframes drift-clouds {
+    from {
+      transform: translateX(-6%);
+    }
+    to {
+      transform: translateX(6%);
+    }
+  }
+}
+@media (max-width: 760px), (max-height: 650px) {
+  .brand-eagle {
+    width: 1.46em;
+    animation-name: small-glide;
+  }
+  @keyframes small-glide {
+    0%,
+    100% {
+      transform: translate(0, -60%) rotate(8deg);
+    }
+    40% {
+      transform: translate(17%, -100%) rotate(-11deg);
+    }
+    77% {
+      transform: translate(12%, -31%) rotate(6deg);
+    }
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .search-flight {
+    width: min(100%, 40dvh);
+  }
+  .catalog-flight .search-flight {
+    width: min(100%, 38dvh);
+  }
 }

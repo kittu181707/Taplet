@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { ArrowUpRight } from "lucide-react";
 import type { RecentDockApp } from "./desktop";
+import { Eagle } from "./eagle";
 import { product } from "./identity";
 import { TaskIcon } from "./lazy-icons";
 
@@ -49,8 +50,10 @@ export function Brand({
             </svg>
           </span>
         ))}
-        <i aria-hidden className="brand-plane" />
       </strong>
+      <i aria-hidden className="brand-eagle">
+        <Eagle />
+      </i>
     </button>
   );
 }
