@@ -423,6 +423,7 @@ export function GuidedSearch({
                         )
                           return;
                         pendingCard.current = null;
+                        setGuide(final);
                         o = confirmed;
                       }
                       if (o.prepared) {

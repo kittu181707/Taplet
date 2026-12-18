@@ -259,3 +259,17 @@ test("a primary layout keeps optional outputs and ignores missing or invented re
     undefined,
   );
 });
+
+test("one ordinal form is validated against the selected record and canonicalized", async () => {
+  const fixtures = catalog([candidate("first", 0), candidate("second", 1)]);
+  const choice = async (program: string) =>
+    recommend("Generate audio", Infinity, fixtures, async (_p, _d, z) =>
+      z.parse({ matches: [1], forms: [{ index: 0, program }] }),
+    );
+  const good = await choice('root = Controls([Composer(0)], "focus", "0")');
+  assert.equal(good.options[0].provider, "second");
+  assert.equal(good.options[0].studio?.designSource, "model");
+  assert.ok(good.options[0].studio?.program.includes('Composer("0")'));
+  const bad = await choice('root = Controls([Mutation(0)], "focus", "0")');
+  assert.equal(bad.options[0].studio?.designSource, "schema");
+});

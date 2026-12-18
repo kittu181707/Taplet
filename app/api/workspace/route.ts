@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { guest } from "@/server/store";
 import {
@@ -61,6 +62,28 @@ async function previewSpec(key: string, body: unknown) {
   }
   return spec;
 }
+// Reuse only a short-lived public listing. Never cache the prompt, a
+// quotation, approval, input or generated app in this map. A quote always
+// re-discovers the exact operation and inspects the current rate directly.
+const listings = new Map<string, { expires: number; items: unknown[] }>();
+const outstanding = new Map<string, Promise<unknown>>();
+async function listing(key: string, body: unknown) {
+  const recent = listings.get(key);
+  if (recent && recent.expires > Date.now()) return { items: recent.items };
+  const res = await catalogPreview("discover/endpoints", body);
+  if (
+    res &&
+    typeof res === "object" &&
+    "items" in res &&
+    Array.isArray(res.items) &&
+    res.items.length &&
+    Buffer.byteLength(JSON.stringify(res.items)) < 150000
+  ) {
+    if (listings.size >= 64) listings.delete(listings.keys().next().value!);
+    listings.set(key, { expires: Date.now() + 45000, items: res.items });
+  }
+  return res;
+}
 // Share identical catalog reads between the form and public lookup discovery paths.
 // Scope the promises to this request so quotes and executions always revalidate.
 function searchTools(
@@ -75,10 +98,14 @@ function searchTools(
     const key = JSON.stringify([path, body]);
     let pending = reads.get(key);
     if (!pending) {
-      pending =
-        path === "inspect"
-          ? previewSpec(key, body)
-          : catalogPreview(path, body);
+      const digest = createHash("sha256").update(key).digest("hex");
+      pending = outstanding.get(digest);
+      if (!pending) {
+        pending = (
+          path === "inspect" ? previewSpec(key, body) : listing(digest, body)
+        ).finally(() => outstanding.delete(digest));
+        outstanding.set(digest, pending);
+      }
       reads.set(key, pending);
     }
     return pending;

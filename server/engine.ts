@@ -241,11 +241,22 @@ export async function candidates(
     else return true;
     return false;
   });
-  // The first two eligible matches always survive the supplementary slots.
-  // Inspect them during the feed wait and reuse those exact reads below.
+  // Inspect the full public shortlist while the supplemental feed loads.
+  // Additional listings can displace only the last two positions.
+  const free = ranked.filter((c) => price.parse(c.price).amount.value === 0);
+  // Keep the strongest semantic hits even if unrelated free tools scored lower.
+  const leading = (slots: number) =>
+    [
+      ...new Set([
+        ...ranked.slice(0, Math.min(slots - 1, 3)),
+        ...free,
+        ...ranked,
+      ]),
+    ].slice(0, slots);
+
   const started = new Map<string, Promise<unknown>>();
   if (includeOffers)
-    for (const c of ranked.slice(0, 2)) {
+    for (const c of leading(5)) {
       const target = identity(c);
       started.set(
         JSON.stringify(target),
@@ -268,16 +279,7 @@ export async function candidates(
     .filter((c) => publicOffer(c) && !seen.has(JSON.stringify(identity(c))))
     .slice(0, 2);
   // Preserve the top catalog matches, even when supplementary listings match.
-  const free = ranked.filter((c) => price.parse(c.price).amount.value === 0);
-  // Keep the strongest semantic hits even if unrelated free tools scored lower.
-  const slots = 5 - additions.length;
-  const selected = [
-    ...new Set([
-      ...ranked.slice(0, Math.min(slots - 1, 3)),
-      ...free,
-      ...ranked,
-    ]),
-  ].slice(0, slots);
+  const selected = leading(5 - additions.length);
   const eligible = [...selected, ...additions];
   for (const c of additions) seen.add(JSON.stringify(identity(c)));
   const checked = await Promise.all(

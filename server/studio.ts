@@ -490,12 +490,12 @@ export async function findStudios(
   auto = false,
 ): Promise<Guide> {
   checkData(query);
-  const [data, reads] = await Promise.all([
-    send("discover/endpoints", { q: query, limit: 12 }).then((v) =>
-      listingSchema.parse(v),
-    ),
-    publicMatches(query, send).catch(() => new Set<string>()),
-  ]);
+  const publicListing = publicMatches(query, send).catch(
+    () => new Set<string>(),
+  );
+  const data = listingSchema.parse(
+    await send("discover/endpoints", { q: query, limit: 12 }),
+  );
   const seen = new Set<string>();
   const picks = data.items
     .flatMap((raw, index) => {
@@ -519,63 +519,79 @@ export async function findStudios(
         (budget === 0 && (rate.type !== "PER_CALL" || rate.amount.value))
       )
         return [];
-      const readonly = reads.has(identity(c));
-      if (!readonly && !transformation(name)) return [];
+      const transforms = transformation(name);
       const overlap = relevance(query, c.displayName, c.displayDescription);
       const rank = (c.score ?? 1 - index * 0.05) + Math.min(4, overlap) * 0.07;
       seen.add(identity(c));
-      return [{ c, readonly, index, overlap, rank }];
+      return [{ c, transforms, index, overlap, rank }];
     })
     .sort((a, b) => b.rank - a.rank);
+  // Transformations already eligible for inspection needn't wait for
+  // the independent read-only list. Preserve its scope check for every lookup.
+  const early = new Map<string, Promise<unknown>>();
+  const inspect = (c: { provider: string; endpoint: string }) =>
+    send("inspect", { provider: c.provider, endpoint: c.endpoint });
+  for (const { c, transforms } of picks.slice(0, 7)) {
+    if (transforms)
+      early.set(
+        identity(c),
+        inspect(c).catch(() => null),
+      );
+  }
+  const reads = await publicListing;
   const results = await Promise.all(
-    picks.slice(0, 7).map(async ({ c, readonly, overlap, index, rank }) => {
-      try {
-        const d = readSpec(
-          await send("inspect", { provider: c.provider, endpoint: c.endpoint }),
-          c,
-        );
-        const transform = transformation(description(d));
-        if (!transform && (!readonly || !publicScope(d.summary, d.description)))
-          return;
-        if (
-          budget === 0 &&
-          (d.price.type !== "PER_CALL" || d.price.amount.value)
-        )
-          return;
-        const app = studio(d);
-        const rich = app.fields.some((f) => f.file || f.item || f.entries);
-        // Simple lookups stay in the data planner, including multi-step requests.
-        if (
-          !transform &&
-          !rich &&
-          d.price.type === "PER_CALL" &&
-          !operation.test(d.summary + " " + d.description) &&
-          !/\b(?:encode|decode|calculate|parse|format|validate|classify|analy[sz]e|compute)\b/i.test(
-            d.summary + " " + d.description,
+    picks
+      .filter(({ c, transforms }) => transforms || reads.has(identity(c)))
+      .slice(0, 7)
+      .map(async ({ c, overlap, index, rank }) => {
+        const readonly = reads.has(identity(c));
+        try {
+          const d = readSpec(await (early.get(identity(c)) ?? inspect(c)), c);
+          const transform = transformation(description(d));
+          if (
+            !transform &&
+            (!readonly || !publicScope(d.summary, d.description))
           )
-        )
+            return;
+          if (
+            budget === 0 &&
+            (d.price.type !== "PER_CALL" || d.price.amount.value)
+          )
+            return;
+          const app = studio(d);
+          const rich = app.fields.some((f) => f.file || f.item || f.entries);
+          // Simple lookups stay in the data planner, including multi-step requests.
+          if (
+            !transform &&
+            !rich &&
+            d.price.type === "PER_CALL" &&
+            !operation.test(d.summary + " " + d.description) &&
+            !/\b(?:encode|decode|calculate|parse|format|validate|classify|analy[sz]e|compute)\b/i.test(
+              d.summary + " " + d.description,
+            )
+          )
+            return;
+          const match = overlap + relevance(query, d.summary, d.description);
+          return {
+            option: {
+              key: fingerprint(d),
+              query,
+              provider: c.provider,
+              medianMs: c.metrics?.runTimeMs?.p50,
+              name: c.displayName,
+              summary: (d.description || d.summary).slice(0, 180),
+              price: d.price.amount.value,
+              parameters: [],
+              studio: app,
+            },
+            match,
+            index,
+            rank: rank + Math.min(match, 5) * 0.04 - index * 0.035,
+          };
+        } catch {
           return;
-        const match = overlap + relevance(query, d.summary, d.description);
-        return {
-          option: {
-            key: fingerprint(d),
-            query,
-            provider: c.provider,
-            medianMs: c.metrics?.runTimeMs?.p50,
-            name: c.displayName,
-            summary: (d.description || d.summary).slice(0, 180),
-            price: d.price.amount.value,
-            parameters: [],
-            studio: app,
-          },
-          match,
-          index,
-          rank: rank + Math.min(match, 5) * 0.04 - index * 0.035,
-        };
-      } catch {
-        return;
-      }
-    }),
+        }
+      }),
   );
   const valid = results
     .filter((v) => v !== undefined)

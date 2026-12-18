@@ -181,9 +181,11 @@ function readForm(program: string | undefined, fields: Control[]) {
   const seen = new Set<number>(),
     expanded: number[] = [];
   for (const token of tree[1].split(",")) {
-    const call = token.trim().match(/^([A-Za-z]+)\(\s*"(\d+)"\s*\)$/);
+    const call = token
+      .trim()
+      .match(/^([A-Za-z]+)\(\s*("?)((?:0|[1-9]\d*))\2\s*\)$/);
     if (!call) return;
-    const i = Number(call[2]),
+    const i = Number(call[3]),
       f = fields[i];
     if (!f || seen.has(i)) return;
     seen.add(i);
@@ -282,7 +284,7 @@ export function arrange(
 }
 
 export const formInstructions =
-  "Return forms for the matches. Each form needs index (original record index), program, featured, reuse and icon. For a tool with fields, copy its starter OpenUI Lang program, adapting the primary controls to this request. Choose only from its calls. Each call uses the exact quoted field index. Controls takes a list of one to three primary calls, layout (focus for one action, grid for compact choices, canvas for media with adjustments), and their indexes as one comma-separated string. All other inputs are added automatically. Entry may become Composer for long writing if allowComposer. Skip program for zero fields. featured is up to two optional indexes that directly serve this request, including relevant format and output settings. Prioritize tools with suitable export choices for the intended use. Avoid technical seeds and versions. reuse is up to six {field,text,choice} shortcuts. field is a numeric field index. Every shortcut MUST include text copied exactly from the request, including subjects, numbers and dates. For a matching choice include its zero-based index. Otherwise omit choice. For browse requests leave optional search terms and internal identifiers empty unless the user supplies a specific filter. Skip guesses, negations, secrets, URLs, files and defaults. Never invent values, endpoints or actions. " +
+  "Each form has index, program, featured, reuse and icon. For nonempty records adapt the starter OpenUI Lang program. Use 1-3 exact call strings from that record and their quoted comma-separated indexes. Layout is focus for one action, grid for compact choices, canvas for media with adjustments. Taplet adds every other field. Only allowComposer permits Entry to become Composer for long writing. Feature up to two optional indexes relevant to the intended output, especially export choices. Avoid technical seeds and versions. In reuse give up to six {field,text,choice} shortcuts with numeric field index, mandatory verbatim text from the request (subjects, numbers, dates), and zero-based choice index only for matching options. Skip guesses, negations, secrets, URLs, files, defaults and unspecified optional filters. Never invent values, endpoints or actions. " +
   designPrompt;
 
 export type Infer = <T>(

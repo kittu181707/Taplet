@@ -1352,6 +1352,7 @@ const Shortlist = defineComponent({
     } = useDesk();
     const trigger = useTriggerAction();
     const [showAll, expand] = useState(false);
+    const selectionTools = useContext(SelectionTools);
     return (
       <>
         <section className={workbench.exportBar} id={shortlistId}>
@@ -1396,7 +1397,7 @@ const Shortlist = defineComponent({
           </button>
           {message && <small role="status">{message}</small>}
         </section>
-        {useContext(SelectionTools)}
+        {selectionTools}
         <aside aria-label="Selected records" hidden={!selected.length}>
           <div className="shortlist-items">
             {(showAll ? selected : selected.slice(0, 5)).map((r, i) => (
