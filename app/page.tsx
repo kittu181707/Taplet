@@ -36,7 +36,7 @@ import { Account, useReceipts, useTapFeedback, warmBalance } from "./dashboard";
 import { Brand, Dock, RecentWheel } from "./launcher";
 
 import { SourceDownload } from "./source-download";
-import { GuidedSearch } from "./guided";
+import { GuidedSearch, warmWorkspace } from "./guided";
 import { preloadTools } from "./catalog-cache";
 
 const StudioResults = dynamic(() =>
@@ -313,7 +313,7 @@ function Workspace({
       return;
     }
     void desktop.change(
-      current && (actualApp||quote)
+      current && (actualApp || quote)
         ? { ...current, title: dockTitle ?? current.title, saved }
         : undefined,
       { goal, budget: flow.budget },
@@ -395,7 +395,7 @@ function Workspace({
   const searching = busy === "plan" || busy === "next";
   useEffect(() => {
     // Fetch the controls while the catalog request is in flight.
-    if (searching) void import("./studio").catch(() => {});
+    if (searching) warmWorkspace();
   }, [searching]);
   function showSaved() {
     voice.reset();
@@ -567,6 +567,7 @@ function Workspace({
                       : "Describe what you want to do…"
                   }
                   aria-label="Describe your task"
+                  onFocus={warmWorkspace}
                   maxLength={500}
                   ref={input}
                   disabled={!flow.ready}

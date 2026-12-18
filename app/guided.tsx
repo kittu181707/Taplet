@@ -18,6 +18,12 @@ import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { dollars, type Guide } from "@/lib/workspace";
 import { Inputs } from "./library";
 import { pendingForms, post, Rejected, type useFlow } from "./use-flow";
+// Warm only static code on intent. Drafts stay on the device until submit.
+export function warmWorkspace() {
+  void import("./art").catch(() => {});
+  void import("./studio").catch(() => {});
+}
+
 // Reveal the keyboard focus target and its controls together.
 const StudioForm = lazy(async () => ({
   default: (await import("./studio")).StudioForm,
@@ -104,8 +110,7 @@ export function GuidedSearch({
   const active = guide?.options.find((o) => o.key === key);
   const setup = active?.studio ?? active?.form;
   useEffect(() => {
-    if (guide?.options.some((o) => o.studio || o.form))
-      void import("./studio").catch(() => {});
+    if (guide?.options.length) warmWorkspace();
   }, [guide]);
   function cancelSearch() {
     const cancelled = currentSearch.current;
@@ -127,7 +132,7 @@ export function GuidedSearch({
     const handle = new AbortController();
     currentSearch.current = handle;
     const from = document.activeElement;
-    void import("./studio").catch(() => {});
+    warmWorkspace();
     pendingCard.current = null;
     waitFor("");
     setPending(true);
@@ -320,6 +325,7 @@ export function GuidedSearch({
             <Search size={17} aria-hidden="true" />
             <input
               ref={searchInput}
+              onFocus={warmWorkspace}
               aria-label="Tool search"
               placeholder="Tool or provider"
               value={query}
