@@ -441,3 +441,46 @@ test("output programs can focus an asset, never invent a binding or remote actio
     );
   }
 });
+
+test("named preview collections preserve distinct records and file transformations remain assets", async () => {
+  const ticket = await service().plan();
+  const output = {
+    items: ["Lift", "Drop"].map((action_name, id) => ({
+      id,
+      action_name,
+      thumbnail_url: "https://example.org/" + id + ".png",
+      domain: "example.org",
+    })),
+  };
+  const raw = { status: "COMPLETED", output };
+  assert.equal(decode(raw, ticket).assets?.length, 2);
+  assert.equal(
+    decode(raw, {
+      ...ticket,
+      studio: { ...ticket.studio!, fields: [], readOnly: false },
+    }).rows.length,
+    2,
+  );
+  const board = decode(raw, {
+    ...ticket,
+    studio: { ...ticket.studio!, readOnly: true },
+  });
+  assert.deepEqual(
+    board.rows.map((r) => r.title),
+    ["Lift", "Drop"],
+  );
+  assert.equal(board.rows[0].url, "https://example.org/");
+  assert.equal(
+    board.rows[1].fields?.thumbnail_url,
+    output.items[1].thumbnail_url,
+  );
+  const { monthFilter } = await import("../server/views");
+  const dates = board.rows.map((row, i) => ({
+    ...row,
+    fields: { date: i ? "2028-03-03" : "2028-04-03" },
+  }));
+  assert.equal(monthFilter("In March 2028", dates), "2028-03");
+  assert.equal(monthFilter("Since March 2028", dates), undefined);
+  assert.equal(monthFilter("March and April 2028", dates), undefined);
+  assert.equal(monthFilter("September 2028", dates), undefined);
+});

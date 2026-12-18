@@ -1446,3 +1446,34 @@ html[data-plane]
     }
   }
 }
+
+@media (max-width: 810px) {
+  .session[data-front]:has(> .wide) {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    padding-bottom: var(--dock-room);
+  }
+  .session[data-front] > .wide > [data-step]:not([hidden]) {
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+  .session[data-front] .wide .desk :is(.ranks, .shortlist-items, aside) {
+    max-height: none;
+    overflow: visible;
+  }
+  .session[data-front] .wide .desk .comparison .scroll {
+    max-height: none;
+    overflow-x: auto;
+  }
+  .session[data-front] .desk .entry > div {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .session[data-front]
+    .desk
+    :is(.record dd, .fieldTitle, .entry small, .comparison td, .queued) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

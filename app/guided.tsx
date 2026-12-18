@@ -83,6 +83,11 @@ export function GuidedSearch({
     [],
   );
   const active = guide?.options.find((o) => o.key === key);
+  const setup = active?.studio ?? active?.form;
+  useEffect(() => {
+    if (guide?.options.some((o) => o.studio || o.form))
+      void import("./studio").catch(() => {});
+  }, [guide]);
   function cancelSearch() {
     const cancelled = currentSearch.current;
     currentSearch.current = null;
@@ -131,12 +136,15 @@ export function GuidedSearch({
             o.name === requested &&
             (o.provider ?? o.studio?.provider) === provider,
         );
-        if (exact.length === 1) {
+        if (
+          exact.length === 1 &&
+          (exact[0].studio?.fields ?? exact[0].parameters).length
+        ) {
           const option = exact[0];
           pick(option.key);
           selected(option);
           focusIntent.current = {
-            target: option.studio ? "heading" : "fields",
+            target: option.studio || option.form ? "heading" : "fields",
             from,
           };
         }
@@ -176,7 +184,7 @@ export function GuidedSearch({
   );
   const actions = (
     <div className="tool-actions">
-      {active?.studio && (
+      {setup && (
         <button
           type="button"
           className="subtle"
@@ -198,9 +206,8 @@ export function GuidedSearch({
       </button>
     </div>
   );
-  const icon = active?.studio
-    ? resolveIcon(active.name, active.studio.icon)
-    : undefined;
+  const icon =
+    active && setup ? resolveIcon(active.name, setup.icon) : undefined;
   return (
     <section
       data-tool-view={
@@ -219,14 +226,14 @@ export function GuidedSearch({
         icon ? ({ "--app-color": icon.base } as React.CSSProperties) : undefined
       }
     >
-      {active?.studio && icon ? (
+      {active && setup && icon ? (
         <div className="tool-header">
           <AppMark design={icon} title={active.name} />
           <div>
             <h2 ref={heading} tabIndex={-1}>
               {active.name}
             </h2>
-            <p>{active.studio.provider}</p>
+            <p>{active.provider ?? setup.provider}</p>
           </div>
           <button
             type="button"
@@ -269,7 +276,7 @@ export function GuidedSearch({
           </div>
         </>
       )}
-      {!active?.studio && (
+      {!setup && (
         <>
           {!task.direct && query !== (task.task ?? flow.goal) && (
             <div className="catalog-intent">
@@ -358,7 +365,7 @@ export function GuidedSearch({
               .map((o, i) => {
                 const design = resolveIcon(
                   o.provider ?? o.studio?.provider ?? o.name,
-                  o.studio?.icon,
+                  o.studio?.icon ?? o.form?.icon,
                 );
                 const rate =
                   o.studio?.rate ??
@@ -375,17 +382,39 @@ export function GuidedSearch({
                         flow.review(o.prepared, true);
                         return;
                       }
+                      if (
+                        !(o.studio?.fields ?? o.parameters).length &&
+                        !guide.fields
+                      ) {
+                        void flow.guided({
+                          query: o.query ?? query,
+                          key: o.key,
+                          input: {},
+                          studio: o.studio && {
+                            provider: o.studio.provider,
+                            endpoint: o.studio.endpoint,
+                            presentation: {
+                              featured: [],
+                              expanded: [],
+                              icon: o.studio.icon,
+                              remaining: o.studio.remaining,
+                            },
+                          },
+                        });
+                        return;
+                      }
                       const from = document.activeElement;
                       const choose = () => {
                         focusIntent.current = {
-                          target: active || o.studio ? "heading" : "fields",
+                          target:
+                            active || o.studio || o.form ? "heading" : "fields",
                           from,
                         };
                         pick(active ? "" : o.key);
                         selected(active ? undefined : o);
                         flow.setError("");
                       };
-                      if (o.studio)
+                      if (o.studio || o.form)
                         moveCard(
                           choose,
                           event.currentTarget.querySelector(".app-mark"),
@@ -427,17 +456,17 @@ export function GuidedSearch({
           </div>
         </>
       )}
-      {active?.studio ? (
+      {active && setup ? (
         <StudioForm
           key={key}
-          studio={active.studio}
+          studio={setup}
           request={task.direct ? query : (task.task ?? flow.goal)}
           onReview={(input) =>
             flow.guided({
               query: active.query ?? query,
               key,
               input,
-              studio: {
+              studio: active.studio && {
                 provider: active.studio!.provider,
                 endpoint: active.studio!.endpoint,
                 presentation: {

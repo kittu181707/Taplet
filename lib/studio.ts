@@ -33,12 +33,14 @@ export type Control = {
   // Optional, verified suggestion. Never a provider default.
   reuse?: string;
   featured?: boolean;
+  requested?: boolean;
   expanded?: boolean;
   measurement?: boolean;
 };
 export const layouts = ["canvas", "grid", "focus"] as const;
 export type Layout = (typeof layouts)[number];
 export type Studio = {
+  designSource?: "model" | "schema";
   remaining?: string;
   layout?: Layout;
   lead?: number[];
@@ -185,6 +187,9 @@ export function composition(
     }
     for (const i of side) extra.splice(extra.indexOf(i), 1);
   }
+  side.sort(
+    (a, b) => Number(!!fields[b].requested) - Number(!!fields[a].requested),
+  );
   const layout =
     editors.length && side.length
       ? "canvas"
@@ -378,6 +383,7 @@ export function durationInput(f: Control, seconds: number) {
 }
 export function inputLabel(f: Control) {
   if (measurementScale(f)) return "Duration (seconds)";
+  if (f.key.toLowerCase() === "q" && f.kind === "string") return "Search query";
   return f.file ? caption(f.key).replace(/ urls?$/i, "") : caption(f.key);
 }
 

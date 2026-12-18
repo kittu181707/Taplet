@@ -432,7 +432,10 @@ export function useFlow(
   }
   function submit() {
     if (!quote && goal.trim().length < 3) return;
-    if (!quote) setBudget("all");
+    if (!quote) {
+      setBudget("all");
+      void import("./studio").catch(() => {});
+    }
     return quote
       ? request("approve")
       : request("plan", undefined, undefined, 0, undefined, "all");

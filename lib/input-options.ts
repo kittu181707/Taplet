@@ -94,6 +94,15 @@ export function numericStops(f: Control) {
     .map(String);
 }
 
+export function regionField(f: Control) {
+  return (
+    f.kind === "string" &&
+    !f.choices &&
+    /country|region/i.test(f.key + " " + (f.help ?? "")) &&
+    (/alpha[ -]?2|(?:two|2)[ -]letter/i.test(f.help ?? "") || f.maxLength === 2)
+  );
+}
+
 // Mirror only supported constraints for immediate feedback. The inspected
 // schema is still validated independently on the server before every run.
 export function inputIssue(
@@ -111,6 +120,8 @@ export function inputIssue(
   }
   if (field.kind === "string") {
     if (typeof value !== "string") return "Check " + path + ".";
+    if (regionField(field) && !/^[a-z]{2}$/i.test(value))
+      return "Use a two-letter country code.";
     const size = Array.from(value).length;
     if (size < (field.minLength ?? 0))
       return path + " needs at least " + field.minLength + " characters.";

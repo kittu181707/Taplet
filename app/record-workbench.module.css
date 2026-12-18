@@ -672,3 +672,10 @@
   min-width: 0;
   align-items: center;
 }
+
+@media (max-width: 810px) {
+  .surface .drill {
+    max-height: none;
+    overflow: visible;
+  }
+}

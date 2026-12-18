@@ -141,3 +141,114 @@ test("no matches are invented and outages retain a usable subset of inspected ca
   });
   assert.equal(data.fields?.[0].ref, "ref");
 });
+
+test("inline OpenUI match uses public schema, narrows verified shortcuts and preserves every binding", async () => {
+  const form = 'root = Controls([Entry("0")], "focus", "0")';
+  const choices = await recommend(
+    "Find dates in Portugal in March 2028",
+    Infinity,
+    catalog([]),
+    async (_p, _d, s) =>
+      s.parse({
+        matches: [
+          {
+            index: 0,
+            program: form,
+            reuse: [
+              { field: "country", text: "PT" },
+              { field: 2, choice: 1 },
+              { field: 1, text: "2028" },
+            ],
+          },
+        ],
+      }),
+    async () => ({
+      options: [
+        {
+          key: "abc",
+          price: 0,
+          name: "Dates",
+          summary: "Public dates",
+          parameters: [
+            {
+              section: "queryParams",
+              key: "country",
+              kind: "string",
+              optional: false,
+              help: "ISO two-letter country code",
+            },
+            {
+              section: "queryParams",
+              key: "year",
+              kind: "integer",
+              optional: true,
+            },
+            {
+              section: "queryParams",
+              key: "format",
+              kind: "string",
+              optional: true,
+              choices: ["json", "csv"],
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  const [option] = choices.options;
+  assert.equal(option.studio, undefined);
+  assert.equal(option.form?.designSource, "model");
+  assert.deepEqual(
+    option.form?.fields.map((f) => f.reuse),
+    ["PT", "2028", undefined],
+  );
+  assert.match(
+    option.form!.program,
+    /Quantity\("1"\).*Choices\("2"\).*RequestFit/,
+  );
+});
+test("a primary layout keeps optional outputs and ignores missing or invented references", async () => {
+  const { arrange, presentation, withRequest } =
+    await import("../server/presentation");
+  const { composition } = await import("../lib/studio");
+  const fields = Array.from({ length: 29 }, (_, i) => ({
+    key: "setting_" + i,
+    kind: "string" as const,
+    optional: i !== 0,
+    section: "body" as const,
+  }));
+  Object.assign(fields[28], { key: "target_formats", choices: ["a", "b"] });
+  const plan = (program: string) =>
+    arrange(
+      {
+        fields,
+        provider: "test",
+        endpoint: "test",
+        metered: false,
+        rate: "Free",
+        program: "",
+      },
+      presentation.parse({ program, featured: [1, 2] }),
+    );
+  const valid = plan('Controls([Entry("0")], "focus", "0")');
+  assert.equal(valid.designSource, "model");
+  assert.equal(composition(valid.fields, valid.layout, valid.lead).side[0], 28);
+  assert.equal(valid.program.match(/(?:Entry|Choices)\(/g)?.length, 29);
+  assert.equal(
+    plan('Controls([Entry("0")], "focus", "2")').designSource,
+    "schema",
+  );
+  assert.equal(
+    plan('Controls([Mutation("0")], "focus", "0")').designSource,
+    "schema",
+  );
+  const country: import("../lib/studio").Control = {
+    ...fields[0],
+    key: "country_code",
+    maxLength: 2,
+  };
+  assert.equal(
+    withRequest([country], "Nothing here", [{ field: 0, text: "IN" }])[0].reuse,
+    undefined,
+  );
+});

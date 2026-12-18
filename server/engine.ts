@@ -14,7 +14,7 @@ import { reported } from "./money";
 import { deployed, deploymentSecret } from "./access";
 import { z } from "zod";
 import { designPrompt } from "./icon-design";
-import { project, Problem, sourceText } from "./contracts";
+import { illustratedRecords, project, Problem, sourceText } from "./contracts";
 import {
   intent,
   choice,
@@ -721,7 +721,17 @@ export function decode(
       "This result was empty or too large. Try a narrower request.",
     );
   const files = ticket.studio ? assets(result.output) : [];
-  if (files.length) {
+  const data = JSON.parse(sourceJSON);
+  // Catalogs may be marked as transformations if their description mentions
+  // creation. Only change presentation, never the signed operation or rate.
+  const records =
+    files.length &&
+    ticket.studio &&
+    (ticket.studio.readOnly ||
+      (!ticket.studio.fields.some((f) => f.file) &&
+        files.every((file) => file.kind === "image"))) &&
+    illustratedRecords(data);
+  if (files.length && !records) {
     return {
       rows: [],
       assets: files,
@@ -730,7 +740,7 @@ export function decode(
       fetchedAt: Date.now(),
     };
   }
-  const { rows, notice } = project(JSON.parse(sourceJSON));
+  const { rows, notice } = project(data);
   return {
     rows,
     notice:

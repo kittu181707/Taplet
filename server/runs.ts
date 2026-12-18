@@ -12,7 +12,7 @@ import {
 } from "./engine";
 import { paidStep } from "./billing";
 import { Problem } from "./contracts";
-import { present, issueView } from "./views";
+import { monthFilter, present, issueView } from "./views";
 import { profile, validateView } from "@/lib/layout";
 import {
   claim,
@@ -78,6 +78,8 @@ export function journal({ send, render, directory: dir }: Dependencies) {
         }
         artifact = decode(raw, ticket, existing.runId);
       } else artifact = await execute(ticket, transport);
+      const month = monthFilter(ticket.operation, artifact.rows);
+      if (month) artifact = { ...artifact, initialFilter: month };
       const reused = ticket.library
         ? await shared(dir, (db) => {
             const { appId, from } = ticket.library!;

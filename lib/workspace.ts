@@ -1,3 +1,13 @@
+export function previewField(key: string, value: unknown) {
+  return (
+    typeof value === "string" &&
+    /^https:\/\//i.test(value) &&
+    !/\.(?:mp4|webm|mov)(?:[?#]|$)/i.test(value) &&
+    (/preview|image|logo|avatar|thumbnail|cover|icon|gif/i.test(key) ||
+      /\.(?:gif|jpg|jpeg|png|webp|avif)(?:[?#]|$)/i.test(value))
+  );
+}
+
 export type Row = {
   id: string;
   title: string;
@@ -36,6 +46,7 @@ export type Guide = {
   options: {
     key: string;
     prepared?: Quote;
+    form?: import("./studio").Studio;
     query?: string;
     medianMs?: number;
     provider?: string;
@@ -91,6 +102,9 @@ export type DeskState = {
   edits: { id: string; key: string; text: string }[];
 };
 export type ParamHint = {
+  help?: string;
+  minLength?: number;
+  maxLength?: number;
   reuse?: string;
   format?: string;
   section: keyof ToolInput;
@@ -141,6 +155,7 @@ export type Artifact = {
   fetchedAt: number;
   notice?: string;
   sourceJSON?: string;
+  initialFilter?: string;
 };
 
 export type Result = Artifact &

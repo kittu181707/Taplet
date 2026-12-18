@@ -40,6 +40,26 @@ import { Problem } from "@/server/contracts";
 import { deployed, trustedOrigin } from "@/server/access";
 import { maxWorkspaceRequestBytes } from "@/lib/workspace";
 
+// Only successful public schema previews are reusable across searches.
+// Never store requests, user inputs, quotes or credentials here.
+const previews = new Map<string, { expires: number; spec: unknown }>();
+async function preview(key: string, body: unknown) {
+  const hit = previews.get(key);
+  if (hit && hit.expires > Date.now()) return hit.spec;
+  const spec = await monid("inspect", body);
+  if (
+    spec &&
+    typeof spec === "object" &&
+    "input" in spec &&
+    "provider" in spec &&
+    "endpoint" in spec &&
+    Buffer.byteLength(JSON.stringify(spec)) < 100000
+  ) {
+    if (previews.size >= 96) previews.delete(previews.keys().next().value!);
+    previews.set(key, { spec, expires: Date.now() + 45000 });
+  }
+  return spec;
+}
 // Share identical catalog reads between the form and public lookup discovery paths.
 // Scope the promises to this request so quotes and executions always revalidate.
 function searchTools(goal: string, budget: number) {
@@ -50,7 +70,7 @@ function searchTools(goal: string, budget: number) {
     const key = JSON.stringify([path, body]);
     let pending = reads.get(key);
     if (!pending) {
-      pending = monid(path, body);
+      pending = path === "inspect" ? preview(key, body) : monid(path, body);
       reads.set(key, pending);
     }
     return pending;

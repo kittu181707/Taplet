@@ -251,6 +251,9 @@ export function parameters(input: Detail["input"]) {
       const field = z
         .object({
           type: z.enum(["string", "boolean", "integer", "number"]),
+          description: z.string().optional(),
+          minLength: z.number().optional(),
+          maxLength: z.number().optional(),
           format: z.string().optional(),
           minimum: z.number().optional(),
           maximum: z.number().optional(),
@@ -266,6 +269,9 @@ export function parameters(input: Detail["input"]) {
         section,
         key,
         kind: field.type,
+        help: field.description?.slice(0, 100),
+        minLength: field.minLength,
+        maxLength: field.maxLength,
         ...(field.format ? { format: field.format } : {}),
         optional:
           !Array.isArray(schema.required) || !schema.required.includes(key),
@@ -273,7 +279,11 @@ export function parameters(input: Detail["input"]) {
         max: field.maximum,
         choices: field.enum,
       };
-      if (Buffer.byteLength(JSON.stringify([...hints, hint])) > 2200) continue;
+      if (Buffer.byteLength(JSON.stringify([...hints, hint])) > 2200) {
+        for (const h of [...hints, hint]) delete h.help;
+        if (Buffer.byteLength(JSON.stringify([...hints, hint])) > 2200)
+          continue;
+      }
       hints.push(hint);
     }
   }

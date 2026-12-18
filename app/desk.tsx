@@ -1,4 +1,5 @@
 "use client";
+import { previewField } from "@/lib/workspace";
 import {
   createLibrary,
   defineComponent,
@@ -85,7 +86,9 @@ function useDeskState(result: Result, onView: (view: View) => void) {
   const shortlistId = useId();
   const filterInput = useRef<HTMLInputElement>(null);
   const [limit, setLimit] = useState(result.minutes);
-  const [filter, setFilter] = useState(result.desk?.filter ?? "");
+  const [filter, setFilter] = useState(
+    result.desk?.filter ?? result.initialFilter ?? "",
+  );
   const [sort, setSort] = useState(result.desk?.sort ?? "");
   const [group, setGroup] = useState(result.desk?.group ?? "");
   const [onlyPicked, setOnlyPicked] = useState(
@@ -102,7 +105,18 @@ function useDeskState(result: Result, onView: (view: View) => void) {
     return rows;
   });
   const [ids, setIds] = useState(
-    () => result.desk?.ids ?? fit(result.rows, result.minutes).map((r) => r.id),
+    () =>
+      result.desk?.ids ??
+      fit(
+        result.initialFilter
+          ? result.rows.filter((r) =>
+              Object.values(r.fields ?? {}).some((v) =>
+                String(v).startsWith(result.initialFilter!),
+              ),
+            )
+          : result.rows,
+        result.minutes,
+      ).map((r) => r.id),
   );
   const [restoreIds, setRestoreIds] = useState<string[] | null>(null);
   const [message, setMessage] = useState("");
@@ -315,7 +329,82 @@ function SelectRow({ row }: { row: Row }) {
     </button>
   );
 }
+function publicLink(raw: unknown) {
+  if (typeof raw !== "string" || !raw.startsWith("https://")) return;
+  try {
+    const u = new URL(raw);
+    if (
+      !u.port &&
+      !u.username &&
+      !u.password &&
+      /\.[a-z]{2,}$/i.test(u.hostname) &&
+      !/(?:\.local|\.internal|\.localhost)$/i.test(u.hostname)
+    )
+      return u;
+  } catch {
+    /* Retain unrecognized values as text. */
+  }
+}
+function DetailValue({ text }: { text: string }) {
+  const url = publicLink(text);
+  if (url)
+    return (
+      <a href={url.href} target="_blank" rel="noopener noreferrer">
+        {url.hostname}
+        <ArrowUpRight size={13} />
+      </a>
+    );
+  if (
+    /^\d{4}-\d{2}-\d{2}$/.test(text) &&
+    Number.isFinite(Date.parse(text)) &&
+    new Date(text).toISOString().startsWith(text)
+  )
+    return (
+      <time dateTime={text}>
+        {new Date(text).toLocaleDateString(undefined, {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: "UTC",
+        })}
+      </time>
+    );
+  return text;
+}
 function Source({ row }: { row: Row }) {
+  const thumb = Object.entries(row.fields ?? {}).find(
+    ([k, v]) => previewField(k, v) && publicLink(v),
+  )?.[1];
+  return (
+    <div className="record-source">
+      {typeof thumb === "string" && (
+        <a
+          href={thumb}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={"Preview " + row.title}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            key={thumb}
+            src={thumb}
+            alt=""
+            width="48"
+            height="48"
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={(e) => {
+              e.currentTarget.hidden = true;
+            }}
+          />
+        </a>
+      )}
+      <SourceTitle row={row} />
+    </div>
+  );
+}
+function SourceTitle({ row }: { row: Row }) {
   if (!row.url) return <b className="fieldTitle">{row.title}</b>;
   return (
     <a href={row.url} target="_blank" rel="noopener noreferrer">
@@ -334,7 +423,9 @@ function RecordFields({ row }: { row: Row }) {
         {entries.map(([key, value]) => (
           <div key={key}>
             <dt>{key}</dt>
-            <dd>{String(value)}</dd>
+            <dd>
+              <DetailValue text={String(value)} />
+            </dd>
           </div>
         ))}
       </dl>
@@ -650,7 +741,14 @@ const Results = defineComponent({
   component: function Results({ props }) {
     const { visible, columns } = useDesk();
     const fields = columns(props.fields).filter(
-      (f) => f.key !== "seconds" && f.key !== "byline",
+      (f) =>
+        f.key !== "seconds" &&
+        f.key !== "byline" &&
+        !/^field:(?:id|uuid)$/i.test(f.key) &&
+        !visible.some(
+          (r) =>
+            previewField(f.key, value(r, f.key)) && publicLink(value(r, f.key)),
+        ),
     );
     return (
       <div className="result-list">
@@ -665,7 +763,10 @@ const Results = defineComponent({
                 <div className="pills">
                   {fields.map((f) => (
                     <span key={f.id}>
-                      {f.label} <b>{display(row, f)}</b>
+                      {f.label}{" "}
+                      <b>
+                        <DetailValue text={display(row, f)} />
+                      </b>
                     </span>
                   ))}
                 </div>
@@ -711,7 +812,10 @@ function DrillRows({ rows, fields }: { rows: Row[]; fields: Field[] }) {
             <div className="pills">
               {fields.map((f) => (
                 <span key={f.id}>
-                  {f.label} <b>{display(row, f)}</b>
+                  {f.label}{" "}
+                  <b>
+                    <DetailValue text={display(row, f)} />
+                  </b>
                 </span>
               ))}
             </div>
@@ -1047,7 +1151,7 @@ const Compare = defineComponent({
                     </td>
                     {cols.map((f) => (
                       <td key={f.id} data-label={f.label}>
-                        {display(r, f)}
+                        <DetailValue text={display(r, f)} />
                       </td>
                     ))}
                   </tr>
@@ -1245,6 +1349,7 @@ const Shortlist = defineComponent({
       message,
     } = useDesk();
     const trigger = useTriggerAction();
+    const [showAll, expand] = useState(false);
     return (
       <aside id={shortlistId}>
         <div className="between">
@@ -1268,7 +1373,7 @@ const Shortlist = defineComponent({
           </p>
         )}
         <div className="shortlist-items">
-          {selected.map((r, i) => (
+          {(showAll ? selected : selected.slice(0, 5)).map((r, i) => (
             <div className="queued" key={r.id}>
               <div>
                 {r.url ? (
@@ -1295,7 +1400,10 @@ const Shortlist = defineComponent({
                 aria-label={"Move item " + (i + 1) + " down"}
                 className="icon"
                 disabled={i === selected.length - 1}
-                onClick={() => move(i, i + 1)}
+                onClick={() => {
+                  if (i === 4) expand(true);
+                  move(i, i + 1);
+                }}
               >
                 <ArrowDown size={15} />
               </button>
@@ -1309,6 +1417,16 @@ const Shortlist = defineComponent({
             </div>
           ))}
         </div>
+        {selected.length > 5 && (
+          <button
+            type="button"
+            className="plain"
+            aria-expanded={showAll}
+            onClick={() => expand(!showAll)}
+          >
+            {showAll ? "Show fewer" : "Show all " + selected.length}
+          </button>
+        )}
         <button
           className="primary"
           disabled={!selected.length}
@@ -1357,7 +1475,9 @@ function RecordDetail({ row }: { row: Row }) {
           .map((f) => (
             <div key={f.id}>
               <dt>{f.label}</dt>
-              <dd>{display(row, f)}</dd>
+              <dd>
+                <DetailValue text={display(row, f)} />
+              </dd>
               <button
                 type="button"
                 aria-label={"Copy " + f.label}

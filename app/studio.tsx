@@ -1805,7 +1805,11 @@ export function StudioForm({
       ? "text"
       : "controls");
   return (
-    <div className="studio studio-inputs" data-surface={inputTone}>
+    <div
+      className="studio studio-inputs"
+      data-design={studio.designSource ?? "schema"}
+      data-surface={inputTone}
+    >
       {required.length > 2 && (
         <div className="studio-flow-heading">
           <div>

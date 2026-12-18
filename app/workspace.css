@@ -188,9 +188,22 @@
   padding: 4px 8px;
   border-radius: 6px;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.record-source {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.record-source a:has(img[hidden]) {
+  display: none;
+}
+.record-source img {
+  border-radius: 10px;
+  object-fit: contain;
+  background: var(--soft);
 }
 .pills b {
   font-weight: 700;

@@ -1,4 +1,4 @@
-import type { Row } from "@/lib/workspace";
+import { previewField, type Row } from "@/lib/workspace";
 
 export class Problem extends Error {}
 function link(raw: unknown) {
@@ -122,6 +122,41 @@ function collection(output: unknown) {
   return [output];
 }
 
+function website(f: Record<string, Cell>) {
+  for (const [key, v] of Object.entries(f)) {
+    if (
+      typeof v !== "string" ||
+      !/^(?:website|homepage|domain|site)(?:_?url)?$/i.test(key)
+    )
+      continue;
+    const target =
+      link(v) ??
+      (/^(?:[a-z0-9-]+\.)+[a-z]{2,63}\/?$/i.test(v)
+        ? link("https://" + v)
+        : undefined);
+    if (target) return target;
+  }
+}
+// A named collection with thumbnails is a dataset. A file bundle alone
+// should still open in its dedicated media editor.
+export function illustratedRecords(output: unknown) {
+  const list = collection(output);
+  return (
+    list.length > 1 &&
+    list.slice(0, 5).every((item) => {
+      if (!item || typeof item !== "object") return false;
+      const entries = Object.entries(item);
+      return (
+        entries.some(
+          ([key, v]) =>
+            /(?:name|title|label|action|caption)$/i.test(key) &&
+            label(v) &&
+            !link(v),
+        ) && entries.some(([key, v]) => previewField(key, v) && link(v))
+      );
+    })
+  );
+}
 export function project(output: unknown) {
   if (output === null || output === undefined || output === "")
     throw new Problem("The tool returned no readable data.");
@@ -134,18 +169,24 @@ export function project(output: unknown) {
     flatten(item, f);
     const keys = Object.keys(f);
     if (!keys.length) continue;
-    const url = link(f.url ?? f.link ?? f.href);
+    const source = link(f.url ?? f.link ?? f.href);
+    const url = source ?? website(f);
     const titleKey =
       [
         "title",
         "name",
         "label",
-        "model_name",
+        ...keys.filter(
+          (k) => /(?:name|title|label|action|caption)$/i.test(k) && !link(f[k]),
+        ),
         "text",
         "description",
         "value",
       ].find((k) => label(f[k])) ??
-      keys.find((k) => typeof f[k] === "string" && k !== "url") ??
+      keys.find(
+        (k) =>
+          typeof f[k] === "string" && !link(f[k]) && !/(?:^|[_.])id$/i.test(k),
+      ) ??
       keys[0];
     if (!url && keys.every((k) => ["url", "title"].includes(k)) && f.url)
       continue;
@@ -157,8 +198,8 @@ export function project(output: unknown) {
       label(f.subreddit) ||
       label(f["author.displayName"]) ||
       (url ? new URL(url).hostname : "");
-    if (url && seen.has(url)) continue;
-    if (url) seen.add(url);
+    if (source && seen.has(source)) continue;
+    if (source) seen.add(source);
     const fields: Record<string, Cell> = {};
     for (const key of keys) {
       if (
@@ -169,7 +210,7 @@ export function project(output: unknown) {
       if (
         (key === titleKey && title === f[key]) ||
         f[key] === byline ||
-        f[key] === url
+        (f[key] === url && !previewField(key, f[key]))
       )
         continue;
       if (Object.keys(fields).length >= 18) {
