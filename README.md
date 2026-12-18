@@ -1,73 +1,55 @@
 # Taplet · An app in a tap
 
-**[Open Taplet](https://burn-the-subscription.vercel.app/)** · [Run locally](#run-locally) · [Explore the architecture](#architecture)
+**Describe a task, compare tools, and pay only for the runs you approve.**
 
-I built Taplet to turn a one-off task into a small app I can use again. I choose the tool, see the price, and approve each run without signing up for a monthly plan.
+[Open Taplet](https://burn-the-subscription.vercel.app/) · [How it works](#how-taplet-works) · [Architecture](#architecture) · [Run locally](#run-locally)
 
 ## The problem
 
-When I need a tool once, I can spend more time getting access to it than doing the work. I compare plans, check which tier includes the feature, learn the interface, and set a reminder to cancel the trial.
+Sometimes I need one feature, once. If the only way to use it is to buy a monthly subscription, I’m paying for weeks of access I won’t use. Canceling right after I finish prevents the next charge, but I’ve already paid for the entire month.
 
-If the job needs a second tool, I start over. And the next time I have the same job, I have to remember which combination worked.
+The cost adds up when a single job requires several tools. Each one comes with its own pricing, setup, and interface to learn.
+
+I built Taplet so I could **pay for a single use and keep the app for next time**.
 
 ## How Taplet works
 
-I describe the job in one sentence. **Monid** finds available tools and tells me what they accept and what they cost. **OpenUI** turns the tool I choose into a workspace where I can adjust inputs and work with the result.
+I describe what I want to accomplish in plain language. Taplet uses **Monid** to find tools that can do the work and **OpenUI** to build an interactive app around the one I choose.
 
-> **Trying the public demo?** The wallet is shared. You can explore the tools and their controls without approving a run. Use non-sensitive inputs and choose a name you’re comfortable sharing. Recent app names and tool details appear on everyone's Home screen.
+1. **Compare options.** I can type or dictate a task, or browse the live catalog. Taplet shows up to three compatible tools with their providers and rates. I can narrow the search to free options.
+2. **Adjust the inputs.** The app presents controls suited to the task. I can tap to reuse details from my request, change settings, and review what will be sent.
+3. **Approve a run.** I see a fresh quote before committing. For metered tools, I can review how much I’m authorizing and see the reported charge on the receipt.
+4. **Work with the result.** I can filter, compare, edit, or export supported outputs. I can also pass a result to another compatible tool with its own quote and approval.
+5. **Keep the app.** I can name and save a working setup, reopen it later, and run it with new inputs. There’s no recurring fee to keep it.
 
-### From a noisy recording to a transcript
-
-> I want to remove background noise from a recording and transcribe the cleaned audio.
-
-1. **Find a tool.** I type or dictate the request and choose **Build my app**. Taplet shows up to three matches for the first step, with providers and rates. If I want to stick to free options, I turn on **Free tools only**.
-2. **Check the price.** I pick a tool, add my recording, and review the inputs and quote. I decide whether to approve the run. For metered tools, the amount I authorize can exceed the estimate. The receipt shows the reported charge.
-3. **Keep working.** I listen to the cleaned audio and choose **Use this audio in another tool**. I select a compatible transcription tool and approve a separate quote. When the transcript arrives, I can pick passages and keep them in their original order.
-4. **Come back later.** I name the app and choose **Save app**. From **Saved apps**, I can reopen my result or choose **Run again** with a different recording and a fresh quote.
-
-### From a data search to a shortlist
-
-> Which US Census variables describe how people commute?
-
-This time I need to compare records. I open **Customize view**, choose the columns I care about, and filter the results. I can revise my shortlist without running the lookup again, then export it as a CSV.
+> **Public demo** · The wallet is shared, and recent app names are public. Use non-sensitive inputs. You can explore the generated controls without approving a run.
 
 ## Architecture
 
-Taplet runs on Next.js and TypeScript. The server holds the credentials and checks each approval. The browser uses the OpenUI React renderer to display the controls and results.
+Taplet runs on Next.js and TypeScript with the OpenUI React renderer. I use the same input schema to build the interface and validate the request sent to Monid. That lets Taplet support unfamiliar tools without a custom page for each provider.
 
-| Stage | What happens | Source |
-| --- | --- | --- |
-| Discover | Search Monid, inspect candidate operations in parallel, and rank compatible matches. | [Discovery](server/discovery.ts) |
-| Compose | Give the model the inspected fields and allowed controls. Validate its OpenUI Lang program before rendering. | [Form planning](server/presentation.ts) · [Renderer](app/studio.tsx) |
-| Approve | Bind the chosen operation, inputs, price, and browser session to an expiring quote. | [Workspace API](app/api/workspace/route.ts) · [Quotes](server/engine.ts) |
-| Run | Recheck the approved operation and record the run. Idempotency keys protect against duplicate submissions. | [Run journal](server/runs.ts) |
-| Explore | Choose a view from the returned data and bind its controls to real fields or assets. | [View planning](server/views.ts) · [Record workspace](app/desk.tsx) |
+### Monid · Discovery, pricing, and execution
 
-### How I use Monid
+- **Discovery.** Taplet [searches the catalog](server/discovery.ts) and [inspects candidate operations](server/studio.ts) in parallel. The planner ranks compatible options against the request. Taplet can display the matches and their rates while the model finishes designing the controls.
+- **Pricing.** The server rechecks the selected operation and its current rate. It binds the inputs, price, and browser session to a [signed, expiring quote](server/engine.ts).
+- **Execution.** After approval, the [workspace API](app/api/workspace/route.ts) submits the operation through Monid. A [run journal](server/runs.ts) and idempotency keys protect against duplicate submissions. Monid also provides temporary storage for file inputs.
 
-I query Monid at runtime for available operations, input requirements, and rates. That lets Taplet discover a new provider without adding a rule for its name or building a custom page. Monid also handles temporary file storage and runs the selected operation after approval.
+### OpenUI · From a request to a working interface
 
-Taplet can show inspected matches while the model finishes composing the forms. It reuses public listings and schemas for up to 45 seconds. When I request a quote, the server checks the selected tool and its current price again. Under **Account**, I can see the shared balance and what I’ve spent this session.
+I use OpenUI at both ends of a run. Before execution, it helps me specify what I want. After execution, it gives me controls for working with what came back.
 
-### What OpenUI generates
+| What Taplet receives | What I can do in the generated app |
+| --- | --- |
+| Input fields, allowed values, and formats | Pick dates, select options, adjust quantities, or attach files |
+| Structured records | Compare columns, explore a chart or timeline, filter results, and export a shortlist |
+| Long text | Select passages and keep them in their original order |
+| Media files | Preview outputs, switch between versions, or choose an asset for the next step |
 
-I give the model the selected tool’s fields and the [controls available for each one](lib/studio.ts). It chooses which controls to emphasize and how to arrange them. For a tool that accepts a file and an output format, it might generate this OpenUI Lang program.
+The [form planner](server/presentation.ts) gives the model the inspected fields and a [library of compatible controls](lib/studio.ts). The model writes **OpenUI Lang** to choose the layout and emphasize the most useful inputs. Taplet checks every binding against the tool’s schema, restores omitted controls, and falls back to a schema-based layout if validation fails.
 
-```text
-root = Controls([Attachment("0"), Choices("1")], "canvas", "0,1")
-```
+For structured results, the [view planner](server/views.ts) examines the available fields and chooses a [workspace](app/desk.tsx) suited to the decision at hand. A date field can support a timeline, while two numeric fields can support a plot.
 
-`"0"` points to the file input and `"1"` to the format selector. Taplet checks each component against its field, adds any omitted controls, and uses a schema-based layout if validation fails. If I already mentioned a format in my request, Taplet can offer it as a one-tap suggestion when the tool supports it.
-
-For results, the model can choose a comparison, timeline, chart, editor, or grouped view based on the returned fields.
-
-I also wired a [tool provider](app/studio.tsx) into the OpenUI renderer. Selecting a media output updates `$selected` and reruns a local `Query`. Refreshing eligible file links uses `Mutation` and `@Run`. Neither interaction needs another model call, and the renderer cannot approve a paid run.
-
-## Data and limits
-
-- **Visibility.** Other visitors opening a recent app start with fresh inputs. Saved results and edit permissions belong to the browser's guest cookie. Taplet uses SQLite locally and a private Vercel Blob snapshot for the hosted demo.
-- **Inputs.** Task descriptions go to catalog search and planning services. Dictation uses the browser's speech service. Requesting a file quote stages the upload on Monid for one hour, before approval. Only approval sends it to the selected tool.
-- **Limits.** Taplet supports compatible public lookups and transformations, up to five approved steps and 40 MB per file or the provider's lower limit. Some providers require a manual download and upload between steps. Unsaved results expire after an hour. Saving an app does not extend provider download links.
+I connected the [renderer](app/studio.tsx) to a scoped `toolProvider` so routine interactions work without another model call. Changing `$selected` reruns a local `Query` to switch media outputs. A `Mutation` triggered by `@Run` can refresh eligible file links. Only the server can authorize execution after I approve a quote.
 
 ## Run locally
 
@@ -86,43 +68,10 @@ Add the following server-side credentials to `.env.local`. Keep that file out of
 | --- | --- |
 | `MONID_API_KEY` | Required for catalog access, pricing, and tool calls. |
 | `NEBIUS_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `THESYS_API_KEY` | Set at least one. The [planner](server/gateway.ts) tries configured providers in this order. |
-| `MONID_STUDIO_API_KEY` | Use a separate key with `resources:create` for processing if the local primary key lacks that permission. Required for hosted processing. |
+| `MONID_STUDIO_API_KEY` | Use a separate key with `resources:create` for processing if the local primary key lacks that permission. |
 
 ```powershell
 npm.cmd run dev -- --hostname 127.0.0.1
 ```
 
-Open [localhost on port 3000](http://127.0.0.1:3000). Choose **Search tools**, pick a recommendation, and open a matching tool to check the generated controls without running it.
-
-### Deploy on Vercel
-
-Configure the server variables in [.env.example](.env.example) for each deployment environment. Add a random `DEPLOYMENT_SECRET` of at least 32 characters and connect a private Blob store for `BLOB_READ_WRITE_TOKEN`. A public deployment can spend from the configured wallet. Set `PAID_PAUSED=1` and redeploy to pause paid runs.
-
-## Verify
-
-The default tests use synthetic tool contracts. Run these from the repository root.
-
-```powershell
-npm.cmd test
-npm.cmd run typecheck
-npm.cmd run build
-```
-
-<details>
-<summary>Browser checks and optional live verification</summary>
-
-With the local server running, open a second PowerShell window. The browser checks use Microsoft Edge by default. Set `$env:BROWSER_CHANNEL = "chrome"` to use Chrome or `$env:PORT` for a different port.
-
-```powershell
-foreach ($suite in 'studio','tap','handoff','desktop','workspace','interface','flow','dictation','launcher','wheel','recent-dock','record-workbench') {
-  node "tests/$suite.mjs"
-  if ($LASTEXITCODE -ne 0) { throw "Failed $suite" }
-}
-node --import tsx tests/studio-surprise.mjs
-```
-
-The [last check](tests/studio-surprise.mjs) exercises form generation with an unfamiliar synthetic tool schema.
-
-For an optional deployed check, set `LIVE_URL` to your HTTPS deployment and run `node tests/deployed.mjs`. This uses live inference and approves two public lookups only after checking for zero-cost quotes. It checks mobile layout, CSV export, saving, reopening, browser isolation, and changing inputs, then deletes its own test app.
-
-</details>
+Open [Taplet locally](http://127.0.0.1:3000). Choose **Search tools**, pick a recommendation, and open a matching tool to check the generated controls without running it.
