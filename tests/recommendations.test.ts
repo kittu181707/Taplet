@@ -270,6 +270,11 @@ test("one ordinal form is validated against the selected record and canonicalize
   assert.equal(good.options[0].provider, "second");
   assert.equal(good.options[0].studio?.designSource, "model");
   assert.ok(good.options[0].studio?.program.includes('Composer("0")'));
+  const literal = await choice(
+    'root = Controls([Composer("Generate audio")], "focus", "0")',
+  );
+  assert.equal(literal.options[0].studio?.designSource, "schema");
+  assert.ok(!literal.options[0].studio?.program.includes("Generate audio"));
   const bad = await choice('root = Controls([Mutation(0)], "focus", "0")');
   assert.equal(bad.options[0].studio?.designSource, "schema");
 });

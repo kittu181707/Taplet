@@ -284,7 +284,7 @@ export function arrange(
 }
 
 export const formInstructions =
-  "Each form has index, program, featured, reuse and icon. For nonempty records adapt the starter OpenUI Lang program. Use 1-3 exact call strings from that record and their quoted comma-separated indexes. Layout is focus for one action, grid for compact choices, canvas for media with adjustments. Taplet adds every other field. Only allowComposer permits Entry to become Composer for long writing. Feature up to two optional indexes relevant to the intended output, especially export choices. Avoid technical seeds and versions. In reuse give up to six {field,text,choice} shortcuts with numeric field index, mandatory verbatim text from the request (subjects, numbers, dates), and zero-based choice index only for matching options. Skip guesses, negations, secrets, URLs, files, defaults and unspecified optional filters. Never invent values, endpoints or actions. " +
+  "Each form has index, program, featured, reuse and icon. For nonempty records copy starter as the OpenUI Lang program, choosing 1-3 exact field.call strings from that record and their quoted comma-separated indexes. Arguments are field indexes ONLY. Never insert user text, values or keys in a call. Only reuse carries values. Fields are required unless optional is true. Layout is focus for one action, grid for compact choices, canvas for media with adjustments. Taplet adds every other field. Only allowComposer permits Entry to become Composer for long writing. Feature up to two optional indexes relevant to the intended output, especially export choices. Avoid technical seeds and versions. In reuse give up to six {field,text,choice} shortcuts with numeric field index, mandatory verbatim text from the request (subjects, numbers, dates), and zero-based choice index only for matching options. Skip guesses, negations, secrets, URLs, files, defaults and unspecified optional filters. Never invent values, endpoints or actions. " +
   designPrompt;
 
 export type Infer = <T>(
@@ -307,17 +307,13 @@ export function describeOptions(guide: Guide) {
           controlName((studio?.fields ?? parameters)[0]) +
           '("0")], "focus", "0")'
         : undefined,
-      required: studio
-        ? undefined
-        : parameters.filter((f) => !f.optional).map((f) => f.key),
       fields: ((studio?.fields ?? parameters ?? []) as Control[]).map(
         (f, i) => ({
           index: i,
           key: f.key,
           kind: f.kind,
-          optional: f.optional,
+          optional: f.optional || undefined,
           file: f.file,
-          control: controlName(f),
           call: controlName(f) + '("' + i + '")',
           allowComposer:
             (controlName(f) === "Entry" && f.kind === "string" && !f.format) ||
