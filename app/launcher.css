@@ -223,7 +223,8 @@ header .header-actions .saved-access {
 }
 .switcher .dock button {
   border-radius: 8px;
-  max-width: 200px;
+  max-width: 100%;
+  flex: 0 1 auto;
   padding: 7px 12px;
   gap: 8px;
   font-size: 13px;
@@ -378,7 +379,6 @@ body {
   isolation: isolate;
   --dock-room: calc(60px + env(safe-area-inset-bottom));
 }
-.session[data-front]:has(.wide),
 .session[data-front]:has(.home .quote, .home .guided) {
   display: flex;
   flex-direction: column;

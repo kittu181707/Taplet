@@ -1,4 +1,5 @@
 "use client";
+import { SourceDownload } from "./source-download";
 import { previewField } from "@/lib/workspace";
 import {
   createLibrary,
@@ -1331,6 +1332,7 @@ const Editor = defineComponent({
   },
 });
 
+const SelectionTools = createContext<React.ReactNode>(null);
 const Shortlist = defineComponent({
   name: "Shortlist",
   description: "Order and export the selected records.",
@@ -1351,93 +1353,98 @@ const Shortlist = defineComponent({
     const trigger = useTriggerAction();
     const [showAll, expand] = useState(false);
     return (
-      <aside id={shortlistId}>
-        <div className="between">
-          <h3>Shortlist ({selected.length})</h3>
+      <>
+        <section className={workbench.exportBar} id={shortlistId}>
+          <div className="between">
+            <h3>Shortlist ({selected.length})</h3>
+            <button
+              className="plain"
+              onClick={() => pick(selected.length ? [] : fit(visible, limit))}
+            >
+              {selected.length ? "Clear" : limit ? "Auto-fit" : "Add visible"}
+            </button>
+          </div>
+          {undoPick && !program.includes("QuickPicks(") && (
+            <button type="button" className="plain" onClick={undoPick}>
+              <Undo2 size={15} />
+              Undo picks
+            </button>
+          )}
+          {!selected.length && (
+            <p>
+              Use + to add a result{limit ? " that fits your time budget" : ""}.
+            </p>
+          )}
+          {selected.length > 5 && (
+            <button
+              type="button"
+              className="plain"
+              aria-expanded={showAll}
+              onClick={() => expand(!showAll)}
+            >
+              {showAll ? "Show fewer" : "Show all " + selected.length}
+            </button>
+          )}
           <button
-            className="plain"
-            onClick={() => pick(selected.length ? [] : fit(visible, limit))}
+            className="primary"
+            disabled={!selected.length}
+            onClick={() =>
+              trigger("Export selected", undefined, { type: "Export" })
+            }
           >
-            {selected.length ? "Clear" : limit ? "Auto-fit" : "Add visible"}
+            <Download size={17} /> Export CSV
           </button>
-        </div>
-        {undoPick && !program.includes("QuickPicks(") && (
-          <button type="button" className="plain" onClick={undoPick}>
-            <Undo2 size={15} />
-            Undo picks
-          </button>
-        )}
-        {!selected.length && (
-          <p>
-            Use + to add a result{limit ? " that fits your time budget" : ""}.
-          </p>
-        )}
-        <div className="shortlist-items">
-          {(showAll ? selected : selected.slice(0, 5)).map((r, i) => (
-            <div className="queued" key={r.id}>
-              <div>
-                {r.url ? (
-                  <a href={r.url} target="_blank" rel="noopener noreferrer">
+          {message && <small role="status">{message}</small>}
+        </section>
+        {useContext(SelectionTools)}
+        <aside aria-label="Selected records" hidden={!selected.length}>
+          <div className="shortlist-items">
+            {(showAll ? selected : selected.slice(0, 5)).map((r, i) => (
+              <div className="queued" key={r.id}>
+                <div>
+                  {r.url ? (
+                    <a href={r.url} target="_blank" rel="noopener noreferrer">
+                      <span>
+                        {i + 1}. {r.title}
+                      </span>
+                    </a>
+                  ) : (
                     <span>
                       {i + 1}. {r.title}
                     </span>
-                  </a>
-                ) : (
-                  <span>
-                    {i + 1}. {r.title}
-                  </span>
-                )}
+                  )}
+                </div>
+                <button
+                  aria-label={"Move item " + (i + 1) + " up"}
+                  className="icon"
+                  disabled={i === 0}
+                  onClick={() => move(i, i - 1)}
+                >
+                  <ArrowUp size={15} />
+                </button>
+                <button
+                  aria-label={"Move item " + (i + 1) + " down"}
+                  className="icon"
+                  disabled={i === selected.length - 1}
+                  onClick={() => {
+                    if (i === 4) expand(true);
+                    move(i, i + 1);
+                  }}
+                >
+                  <ArrowDown size={15} />
+                </button>
+                <button
+                  aria-label={"Drop item " + (i + 1)}
+                  className="icon"
+                  onClick={() => toggle(r)}
+                >
+                  <X size={15} />
+                </button>
               </div>
-              <button
-                aria-label={"Move item " + (i + 1) + " up"}
-                className="icon"
-                disabled={i === 0}
-                onClick={() => move(i, i - 1)}
-              >
-                <ArrowUp size={15} />
-              </button>
-              <button
-                aria-label={"Move item " + (i + 1) + " down"}
-                className="icon"
-                disabled={i === selected.length - 1}
-                onClick={() => {
-                  if (i === 4) expand(true);
-                  move(i, i + 1);
-                }}
-              >
-                <ArrowDown size={15} />
-              </button>
-              <button
-                aria-label={"Drop item " + (i + 1)}
-                className="icon"
-                onClick={() => toggle(r)}
-              >
-                <X size={15} />
-              </button>
-            </div>
-          ))}
-        </div>
-        {selected.length > 5 && (
-          <button
-            type="button"
-            className="plain"
-            aria-expanded={showAll}
-            onClick={() => expand(!showAll)}
-          >
-            {showAll ? "Show fewer" : "Show all " + selected.length}
-          </button>
-        )}
-        <button
-          className="primary"
-          disabled={!selected.length}
-          onClick={() =>
-            trigger("Export selected", undefined, { type: "Export" })
-          }
-        >
-          <Download size={17} /> Export CSV
-        </button>
-        {message && <small role="status">{message}</small>}
-      </aside>
+            ))}
+          </div>
+        </aside>
+      </>
     );
   },
 });
@@ -1586,10 +1593,17 @@ const Workspace = defineComponent({
           <div className={workbench.results}>{render(results)}</div>
         </section>
         <section className={workbench.rail} aria-label="Selection and export">
-          {!!selection.length && (
-            <div className={workbench.selectionTools}>{render(selection)}</div>
-          )}
-          {render(shortlist)}
+          <SelectionTools.Provider
+            value={
+              selection.length ? (
+                <div className={workbench.selectionTools}>
+                  {render(selection)}
+                </div>
+              ) : null
+            }
+          >
+            {render(shortlist)}
+          </SelectionTools.Provider>
         </section>
       </div>
     );
@@ -1941,6 +1955,7 @@ function Redesign({
             </div>
           </details>
         )}
+        <SourceDownload result={result} />
       </div>
       {pending && (
         <small role="status">OpenUI is arranging your results…</small>

@@ -17,7 +17,7 @@ import {
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { dollars, type Guide } from "@/lib/workspace";
 import { Inputs } from "./library";
-import { post, Rejected, type useFlow } from "./use-flow";
+import { pendingForms, post, Rejected, type useFlow } from "./use-flow";
 // Reveal the keyboard focus target and its controls together.
 const StudioForm = lazy(async () => ({
   default: (await import("./studio")).StudioForm,
@@ -46,6 +46,25 @@ export function GuidedSearch({
   const currentSearch = useRef<AbortController | null>(null);
   const [guide, setGuide] = useState<Guide | undefined>(task.tools);
   const [key, pick] = useState("");
+  const pendingCard = useRef<HTMLButtonElement | null>(null);
+  const [waiting, waitFor] = useState("");
+  const designs = guide && pendingForms.get(guide);
+  useEffect(() => {
+    if (!designs) return;
+    let current = true;
+    void designs.then((final) => {
+      if (!current) return;
+      waitFor("");
+      setGuide(final);
+      if (!final)
+        setError(
+          "The connection was interrupted. Search again to refresh the tools.",
+        );
+    });
+    return () => {
+      current = false;
+    };
+  }, [designs]);
   const [error, setError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const fieldsHeading = useRef<HTMLHeadingElement>(null);
@@ -109,6 +128,8 @@ export function GuidedSearch({
     currentSearch.current = handle;
     const from = document.activeElement;
     void import("./studio").catch(() => {});
+    pendingCard.current = null;
+    waitFor("");
     setPending(true);
     setError("");
     flow.setError("");
@@ -120,10 +141,15 @@ export function GuidedSearch({
         task.action === "next"
           ? { parent: flow.steps[task.before - 1].quote.id, row: task.row }
           : undefined;
-      const results = await post<Guide>(
+      let results = await post<Guide>(
         { action: "guide", query: requested, budget: mode, origin },
         handle.signal,
       );
+      if (provider && pendingForms.has(results)) {
+        const full = await pendingForms.get(results);
+        if (!full) throw new Error("Interrupted search");
+        results = full;
+      }
       if (currentSearch.current !== handle) return;
       if (results.options.length)
         focusIntent.current = { target: "heading", from };
@@ -368,6 +394,7 @@ export function GuidedSearch({
                   o.studio?.icon ?? o.form?.icon,
                 );
                 const rate =
+                  o.rate ??
                   o.studio?.rate ??
                   (o.price === 0 ? "Free" : dollars(o.price) + " per run");
                 return (
@@ -377,7 +404,27 @@ export function GuidedSearch({
                     className="option match-card"
                     style={{ "--match": design.base } as React.CSSProperties}
                     aria-pressed={key === o.key}
-                    onClick={(event) => {
+                    aria-busy={waiting === o.key || undefined}
+                    onClick={async (event) => {
+                      const card = event.currentTarget;
+                      if (designs) {
+                        if (waiting === o.key) return;
+                        pendingCard.current = card;
+                        waitFor(o.key);
+                        const final = await designs;
+                        const confirmed = final?.options.find(
+                          (item) => item.key === o.key,
+                        );
+                        if (
+                          !card.isConnected ||
+                          !confirmed ||
+                          card.closest("[hidden]") ||
+                          card !== pendingCard.current
+                        )
+                          return;
+                        pendingCard.current = null;
+                        o = confirmed;
+                      }
                       if (o.prepared) {
                         flow.review(o.prepared, true);
                         return;
@@ -415,10 +462,7 @@ export function GuidedSearch({
                         flow.setError("");
                       };
                       if (o.studio || o.form)
-                        moveCard(
-                          choose,
-                          event.currentTarget.querySelector(".app-mark"),
-                        );
+                        moveCard(choose, card.querySelector(".app-mark"));
                       else choose();
                     }}
                   >
@@ -440,7 +484,13 @@ export function GuidedSearch({
                         )}
                       </span>
                       <strong>{o.name}</strong>
-                      <small>{active ? "Change tool" : o.summary}</small>
+                      <small>
+                        {waiting === o.key
+                          ? "Preparing controls…"
+                          : active
+                            ? "Change tool"
+                            : o.summary}
+                      </small>
                     </span>
                     <span className="match-rate">{rate}</span>
                     <span className="match-next" aria-hidden="true">

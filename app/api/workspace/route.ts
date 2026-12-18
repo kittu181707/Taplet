@@ -39,12 +39,12 @@ import { browseCatalog } from "@/server/studio";
 import { funded, Unconfirmed, sharedAvailable } from "@/server/billing";
 import { Problem } from "@/server/contracts";
 import { deployed, trustedOrigin } from "@/server/access";
-import { maxWorkspaceRequestBytes } from "@/lib/workspace";
+import { maxWorkspaceRequestBytes, type Guide } from "@/lib/workspace";
 
 // Only successful public schema previews are reusable across searches.
 // Never store requests, user inputs, quotes or credentials here.
 const previews = new Map<string, { expires: number; spec: unknown }>();
-async function preview(key: string, body: unknown) {
+async function previewSpec(key: string, body: unknown) {
   const hit = previews.get(key);
   if (hit && hit.expires > Date.now()) return hit.spec;
   const spec = await catalogPreview("inspect", body);
@@ -63,7 +63,11 @@ async function preview(key: string, body: unknown) {
 }
 // Share identical catalog reads between the form and public lookup discovery paths.
 // Scope the promises to this request so quotes and executions always revalidate.
-function searchTools(goal: string, budget: number) {
+function searchTools(
+  goal: string,
+  budget: number,
+  preview?: (options: Guide["options"]) => void,
+) {
   const reads = new Map<string, Promise<unknown>>();
   const catalog: Transport = (path, body, id) => {
     if (id || (path !== "inspect" && path !== "discover/endpoints"))
@@ -72,13 +76,20 @@ function searchTools(goal: string, budget: number) {
     let pending = reads.get(key);
     if (!pending) {
       pending =
-        path === "inspect" ? preview(key, body) : catalogPreview(path, body);
+        path === "inspect"
+          ? previewSpec(key, body)
+          : catalogPreview(path, body);
       reads.set(key, pending);
     }
     return pending;
   };
-  return recommend(goal, budget, catalog, model, (q, b) =>
-    guide(q, b, undefined, catalog, true),
+  return recommend(
+    goal,
+    budget,
+    catalog,
+    model,
+    (q, b) => guide(q, b, undefined, catalog, true),
+    preview,
   );
 }
 
@@ -219,6 +230,69 @@ export async function POST(request: NextRequest) {
     });
     return response;
   }
+  // Opt-in progressive discovery. Preserve the JSON contract for quotes,
+  // runs, errors, non-streaming models and clients without stream support.
+  if (
+    request.headers.get("x-taplet-preview") === "1" &&
+    ((data.action === "plan" && !data.selection) ||
+      (data.action === "guide" && !data.origin))
+  ) {
+    const initial = data.action === "plan",
+      query = initial ? catalogQuery(data.goal) : data.query;
+    let publish!: (options: Guide["options"]) => void;
+    const early = new Promise<Guide["options"]>((resolve) => {
+      publish = resolve;
+    });
+    const complete = respond(data, session, success, publish);
+    const first = await Promise.race([early, complete]);
+    if (!Array.isArray(first)) return first;
+    // Only send inspected catalog metadata until the entire response passes validation.
+    const options = first.map(
+      ({ key, name, summary, price, provider, medianMs, studio }) => ({
+        key,
+        name,
+        summary,
+        price,
+        provider,
+        medianMs,
+        rate: studio?.rate,
+        parameters: [],
+      }),
+    );
+    const head = success(null);
+    head.headers.set("X-Taplet-Preview", "1");
+    head.headers.set("Cache-Control", "private, no-store, no-transform");
+    const encoder = new TextEncoder();
+    const body = new ReadableStream({
+      async start(controller) {
+        try {
+          controller.enqueue(
+            encoder.encode(
+              JSON.stringify({
+                preview: initial ? { tools: { options }, query } : { options },
+              }).slice(0, -1) + ",\n",
+            ),
+          );
+          const response = await complete;
+          controller.enqueue(
+            encoder.encode((await response.text()).slice(1) + "\n"),
+          );
+          controller.close();
+        } catch (e) {
+          controller.error(e);
+        }
+      },
+    });
+    return new NextResponse(body, { headers: head.headers });
+  }
+  return respond(data, session, success);
+}
+async function respond(
+  data: z.infer<typeof body>,
+  session: string,
+  success: (data: unknown) => NextResponse,
+  preview?: (options: Guide["options"]) => void,
+) {
   try {
     // Read-only previews do not create or overwrite a guest identity.
     if (data.action === "browse") return reply(await browseCatalog(monid));
@@ -232,7 +306,7 @@ export async function POST(request: NextRequest) {
         return success(
           dataGuide(data.query, await guide(data.query, data.budget, parent)),
         );
-      return success(await searchTools(data.query, data.budget));
+      return success(await searchTools(data.query, data.budget, preview));
     }
     if (data.action === "list") return success(await listApps(session));
     if (data.action === "save") return success(await saveApp(session, data));
@@ -327,7 +401,7 @@ export async function POST(request: NextRequest) {
       return success(await runs.run(session, ticket.id, ticket));
     }
     if (!data.selection) {
-      const tools = await searchTools(data.goal, data.budget).catch(
+      const tools = await searchTools(data.goal, data.budget, preview).catch(
         () => undefined,
       );
       if (tools?.options.length)

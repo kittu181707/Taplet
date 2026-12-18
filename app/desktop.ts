@@ -27,6 +27,7 @@ type Draft = { goal: string; budget: "free" | "all" };
 type Session = {
   id: number;
   initialGoal: string;
+  initialBrowse?: boolean;
   initialBudget?: Draft["budget"];
   opened?: Opened;
 };
@@ -314,6 +315,8 @@ export function useDesktop() {
     document
       .querySelector<HTMLElement>("[data-front]")
       ?.scrollTo(0, app.scroll);
+    if (pane?.querySelector(".wide, .instrument"))
+      window.scrollTo(0, app.scroll);
     const icon = document.querySelector<HTMLElement>(
       '[data-app="' + front.id + '"]',
     );
@@ -330,11 +333,13 @@ export function useDesktop() {
     target?: number,
     starter?: string,
     opened?: Opened,
+    initialBrowse = false,
   ) {
     if (switching.current) return;
     const destination = parked.find((p) => p.id === target);
     switching.current = true;
-    const scroll = document.querySelector("[data-front]")?.scrollTop ?? 0;
+    const scroll =
+      document.querySelector("[data-front]")?.scrollTop || window.scrollY;
     const frame = document.querySelector<HTMLElement>(frameSelector);
     const icon = document.querySelector<HTMLElement>(
       '[data-app="' + front.id + '"]',
@@ -370,6 +375,7 @@ export function useDesktop() {
     setFront(
       destination ?? {
         id: next.current++,
+        initialBrowse,
         initialGoal: opened?.goal ?? starter ?? draft.current.goal,
         initialBudget:
           opened || starter !== undefined ? "all" : draft.current.budget,

@@ -11,9 +11,7 @@ import {
 } from "react";
 import type { Opened } from "@/lib/library";
 import {
-  Bookmark,
   ArrowRight,
-  FileDown,
   ChevronDown,
   CircleAlert,
   Mic,
@@ -37,6 +35,7 @@ import { moveCard } from "./cards";
 import { Account, useReceipts, useTapFeedback, warmBalance } from "./dashboard";
 import { Brand, Dock, RecentWheel } from "./launcher";
 
+import { SourceDownload } from "./source-download";
 import { GuidedSearch } from "./guided";
 import { preloadTools } from "./catalog-cache";
 
@@ -182,6 +181,7 @@ function Workspace({
     opened,
     initialBudget,
     desktop.receipts.record,
+    desktop.front.id === id && desktop.front.initialBrowse,
   );
   const [opening, setOpening] = useState(false);
   const pendingRestore = useRef(false);
@@ -293,7 +293,7 @@ function Workspace({
   const older = desktop.parked.filter(
     ({ id }) => !homeApps.some((app) => app.id === id),
   );
-  function switchApp(target?: number, starter?: string) {
+  function switchApp(target?: number, starter?: string, browse = false) {
     voice.reset();
     if (target === id) {
       const root = document.querySelector(
@@ -303,6 +303,7 @@ function Workspace({
       root
         ?.querySelector<HTMLElement>(".app-window")
         ?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
       document.querySelector("[data-front]")?.scrollTo({
         top: 0,
         behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -312,12 +313,14 @@ function Workspace({
       return;
     }
     void desktop.change(
-      current
+      current && (actualApp||quote)
         ? { ...current, title: dockTitle ?? current.title, saved }
         : undefined,
       { goal, budget: flow.budget },
       target,
       starter,
+      undefined,
+      browse,
     );
   }
   async function openSaved(data: Opened) {
@@ -400,7 +403,27 @@ function Workspace({
   }
   function searchTools() {
     voice.reset();
-    moveCard(flow.browse);
+    if (actualApp || quote) {
+      switchApp(undefined, undefined, true);
+      return;
+    }
+    if (flow.guide?.direct) {
+      document
+        .querySelector<HTMLInputElement>("[data-front] .catalog-search input")
+        ?.focus();
+      return;
+    }
+    moveCard(() => {
+      flow.browse();
+      window.scrollTo(0, 0);
+    });
+  }
+  function goHome() {
+    voice.reset();
+    if (actualApp) switchApp();
+    else if (flow.guide) flow.stop();
+    else if (quote) flow.reset(true);
+    else input.current?.focus();
   }
   const running = busy === "approve" || busy === "status";
   const message = error || (!busy && stage?.problem);
@@ -422,36 +445,31 @@ function Workspace({
       }
     >
       {front && (
-        <header className={launching ? "masthead" : undefined}>
-          <Brand
-            disabled={!!busy || opening || !flow.ready}
-            home={() => {
-              voice.reset();
-              if (actualApp) switchApp();
-              else if (flow.guide) flow.stop();
-              else if (quote) flow.reset(true);
-            }}
-          />
-          {launching && (
-            <nav aria-label="Workspace">
-              <button
-                aria-current="page"
-                onClick={() => input.current?.focus()}
-              >
-                Home
-              </button>
-              <button disabled={!flow.ready || opening} onClick={searchTools}>
-                Search tools
-              </button>
-              <button
-                disabled={!flow.ready || opening}
-                onClick={showSaved}
-                aria-haspopup="dialog"
-              >
-                Saved apps
-              </button>
-            </nav>
-          )}
+        <header className="masthead">
+          <Brand disabled={!!busy || opening || !flow.ready} home={goHome} />
+          <nav aria-label="Workspace">
+            <button
+              aria-current={launching ? "page" : undefined}
+              disabled={!!busy || opening || !flow.ready}
+              onClick={goHome}
+            >
+              Home
+            </button>
+            <button
+              aria-current={flow.guide && !tool ? "page" : undefined}
+              disabled={!!busy || opening || !flow.ready}
+              onClick={searchTools}
+            >
+              Search tools
+            </button>
+            <button
+              disabled={!!busy || !flow.ready || opening}
+              onClick={showSaved}
+              aria-haspopup="dialog"
+            >
+              Saved apps
+            </button>
+          </nav>
           <div className="header-actions">
             {older.length > 0 && (
               <details className="open-windows">
@@ -476,17 +494,6 @@ function Workspace({
                   ))}
                 </div>
               </details>
-            )}
-            {!launching && (
-              <button
-                className="help saved-access"
-                aria-label="Saved apps"
-                disabled={!!busy || opening || !flow.ready}
-                onClick={showSaved}
-              >
-                <Bookmark size={16} />
-                <span>Saved apps</span>
-              </button>
             )}
             <button
               className="help about"
@@ -651,6 +658,7 @@ function Workspace({
           <div hidden={!!busy}>
             <Suspense fallback={<p role="status">Loading controls…</p>}>
               <GuidedSearch
+                key={flow.guide.direct ? "catalog" : "guided"}
                 flow={flow}
                 minimize={() => switchApp()}
                 selected={(option) => setManual({ guide: flow.guide, option })}
@@ -875,26 +883,7 @@ function Workspace({
                 </AppWindow>
                 <div className="run-info">
                   <Evidence quote={quote} result={result} />
-
-                  {result.sourceJSON && (
-                    <button
-                      className="plain json"
-                      onClick={() => {
-                        const a = document.createElement("a");
-                        const url = URL.createObjectURL(
-                          new Blob([result.sourceJSON!], {
-                            type: "application/json",
-                          }),
-                        );
-                        a.href = url;
-                        a.download = "tool-result.json";
-                        a.click();
-                        setTimeout(() => URL.revokeObjectURL(url), 1000);
-                      }}
-                    >
-                      <FileDown size={15} /> Download source JSON
-                    </button>
-                  )}
+                  {!result.rows.length && <SourceDownload result={result} />}
                 </div>
                 <button
                   className="subtle reset"

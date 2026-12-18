@@ -289,6 +289,8 @@ export type Infer = <T>(
   prompt: string,
   data: unknown,
   schema: z.ZodType<T>,
+  budgetMs?: number,
+  ranked?: (indexes: number[]) => void,
 ) => Promise<T>;
 export function describeOptions(guide: Guide) {
   return guide.options.map(

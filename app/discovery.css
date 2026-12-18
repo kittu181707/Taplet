@@ -225,8 +225,12 @@
   left: auto;
   right: 12px;
 }
-.category-picker select {
+.session .category-picker select {
+  -webkit-appearance: none;
   appearance: none;
+  line-height: normal;
+  display: block;
+  background-image: none;
   field-sizing: content;
   min-width: 0;
   max-width: 100%;
@@ -249,7 +253,7 @@
 }
 @media (max-width: 480px) {
   .category-picker,
-  .category-picker select {
+  .session .category-picker select {
     width: 100%;
   }
   .category-picker select {

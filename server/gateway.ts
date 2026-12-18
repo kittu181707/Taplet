@@ -85,11 +85,55 @@ function pause(key: string, retry: string | null, defaultMs: number) {
     Number.isFinite(reset) && reset > now ? reset : now + defaultMs;
   pauses.set(key, Math.max(pauses.get(key) ?? 0, deadline));
 }
+// The leading array is the only part of a streamed verdict we expose
+// early. No generated code, untrusted text or tool inputs leave this parser.
+export async function rankedContent(
+  body: ReadableStream<Uint8Array<ArrayBuffer>>,
+  ranked: (indexes: number[]) => void,
+) {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "",
+    json = "",
+    published = false;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += value ?? "";
+      if (buffer.length > 128000) throw Error("Invalid stream");
+      const lines = buffer.split("\n");
+      buffer = done ? "" : lines.pop()!;
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const event = line.slice(5).trim();
+        if (event === "[DONE]") return json;
+        if (!event) continue;
+        const delta = JSON.parse(event)?.choices?.[0]?.delta?.content;
+        if (typeof delta !== "string") continue;
+        json += delta;
+        if (json.length > 32000) throw Error("Oversized response");
+        if (!published) {
+          const first =
+            /^\s*\{\s*"matches"\s*:\s*(\[\s*\d{1,3}(?:\s*,\s*\d{1,3}){0,2}\s*\])/.exec(
+              json,
+            );
+          if (first) {
+            published = true;
+            ranked(JSON.parse(first[1]));
+          }
+        }
+      }
+      if (done) return json;
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
 async function requestJSON(
   route: Route,
   token: string,
   messages: { role: string; content: string }[],
   timeout: number,
+  ranked?: (indexes: number[]) => void,
 ) {
   const res = await fetch(route.url, {
     method: "POST",
@@ -102,6 +146,7 @@ async function requestJSON(
     },
     body: JSON.stringify({
       model: route.model,
+      ...(ranked && { stream: true }),
       messages,
       max_tokens: 2048,
       ...(route.model.startsWith("openai/gpt-oss")
@@ -120,7 +165,12 @@ async function requestJSON(
     await res.body?.cancel();
     return;
   }
-  const content = (await res.json())?.choices?.[0]?.message?.content;
+  const content =
+    ranked &&
+    res.body &&
+    res.headers.get("content-type")?.includes("text/event-stream")
+      ? await rankedContent(res.body, ranked)
+      : (await res.json())?.choices?.[0]?.message?.content;
   if (typeof content !== "string" || content.length > 32000) return;
   try {
     return JSON.parse(content);
@@ -133,6 +183,7 @@ export async function model<T>(
   data: unknown,
   schema: z.ZodType<T>,
   budgetMs = 24000,
+  ranked?: (indexes: number[]) => void,
 ): Promise<T> {
   const messages = [
     {
@@ -166,6 +217,7 @@ export async function model<T>(
             process.env[route.key]!.trim(),
             messages,
             timeout,
+            ranked,
           );
           if (parsed !== undefined && schema.safeParse(parsed).success)
             return parsed;

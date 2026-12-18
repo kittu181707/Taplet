@@ -42,6 +42,41 @@ export class Rejected extends Error {
     super(message);
   }
 }
+// Only live in-memory choices can have a pending form. Never persist or
+// send a preview back as an executable selection.
+export const pendingForms = new WeakMap<Guide, Promise<Guide | undefined>>();
+async function firstChoices<T>(response: Response) {
+  const reader = response
+    .body!.pipeThrough(new TextDecoderStream())
+    .getReader();
+  let buffer = "";
+  async function line() {
+    while (!buffer.includes("\n")) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error("Interrupted discovery");
+      buffer += value;
+    }
+    const end = buffer.indexOf("\n");
+    const item = buffer.slice(0, end);
+    buffer = buffer.slice(end + 1);
+    return item;
+  }
+  const first = JSON.parse((await line()).slice(0, -1) + "}").preview;
+  const preview: Guide = first.tools ?? first;
+  pendingForms.set(
+    preview,
+    line()
+      .then((chunk) => {
+        const data = JSON.parse("{" + chunk);
+        const guide: Guide = data.tools ?? data;
+        if (!Array.isArray(guide.options)) return;
+        return guide;
+      })
+      .catch(() => undefined)
+      .finally(() => reader.releaseLock()),
+  );
+  return first as T;
+}
 export async function post<T>(body: object, signal?: AbortSignal): Promise<T> {
   // A stalled discovery is safe to retry manually. Never interrupt a run,
   // payment confirmation or status check on this shorter deadline.
@@ -56,7 +91,13 @@ export async function post<T>(body: object, signal?: AbortSignal): Promise<T> {
   try {
     const res = await fetch("/api/workspace", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        ...(discovery &&
+          typeof TextDecoderStream !== "undefined" && {
+            "x-taplet-preview": "1",
+          }),
+      },
       signal: timeout
         ? signal
           ? AbortSignal.any([signal, timeout])
@@ -64,6 +105,8 @@ export async function post<T>(body: object, signal?: AbortSignal): Promise<T> {
         : signal,
       body: JSON.stringify(body),
     });
+    if (res.ok && res.headers.get("x-taplet-preview") === "1")
+      return firstChoices<T>(res);
     const data = await res.json();
     if (!res.ok)
       throw new Rejected(
@@ -94,6 +137,7 @@ export function useFlow(
     phase: "waiting" | "done" | "failed",
     result?: Result,
   ) => void,
+  initialBrowse = false,
 ) {
   const [steps, setSteps] = useState<Stage[]>(
     () => opened?.steps.map((step) => ({ ...step, phase: "done" })) ?? [],
@@ -104,16 +148,23 @@ export function useFlow(
   const desks = useRef(new Map<string, () => DeskState>());
   const [goal, setGoal] = useState(initialGoal);
   const [budget, setBudget] = useState<Catalog>(initialBudget);
-  const [guide, setGuide] = useState<{
-    action: "plan" | "next";
-    row?: string;
-    task?: string;
-    before: number;
-    direct?: boolean;
-    shared?: Pick<HomeApp, "source" | "provider">;
-    tools?: Guide;
-    query?: string;
-  }>();
+  const [guide, setGuide] = useState<
+    | {
+        action: "plan" | "next";
+        row?: string;
+        task?: string;
+        before: number;
+        direct?: boolean;
+        shared?: Pick<HomeApp, "source" | "provider">;
+        tools?: Guide;
+        query?: string;
+      }
+    | undefined
+  >(
+    initialBrowse
+      ? { action: "plan", before: 0, direct: true, query: "" }
+      : undefined,
+  );
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [ready, setReady] = useState(!boot);

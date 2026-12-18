@@ -1089,7 +1089,7 @@ html[data-plane]
     height: calc(100dvh - var(--dock-room));
   }
   > header {
-    min-height: clamp(52px, 8dvh, 78px);
+    flex-shrink: 0;
   }
   > footer {
     display: none;
@@ -1276,8 +1276,11 @@ html[data-plane]
     margin-bottom: 2px;
   }
 }
-.session[data-front]:has(.wide) {
-  overflow: clip;
+.session[data-front]:has(> .wide) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding-bottom: calc(var(--dock-room) + 16px);
 }
 .session[data-front]:has(.wide) > footer {
   display: none;
@@ -1291,9 +1294,7 @@ html[data-plane]
 }
 .wide > [data-step]:not([hidden]) {
   min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
+  overflow: visible;
   padding: 4px;
   margin-inline: -4px;
 }
@@ -1312,7 +1313,7 @@ html[data-plane]
   overflow: visible;
   padding-bottom: var(--dock-room);
   > header {
-    min-height: clamp(52px, 8dvh, 78px);
+    flex-shrink: 0;
   }
   > footer {
     display: none;
@@ -1447,25 +1448,15 @@ html[data-plane]
   }
 }
 
+.session[data-front] .wide .desk :is(.ranks, .shortlist-items, aside) {
+  max-height: none;
+  overflow: visible;
+}
+.session[data-front] .wide .desk .comparison .scroll {
+  max-height: none;
+  overflow-x: auto;
+}
 @media (max-width: 810px) {
-  .session[data-front]:has(> .wide) {
-    height: auto;
-    min-height: 100dvh;
-    overflow: visible;
-    padding-bottom: var(--dock-room);
-  }
-  .session[data-front] > .wide > [data-step]:not([hidden]) {
-    overflow: visible;
-    overscroll-behavior: auto;
-  }
-  .session[data-front] .wide .desk :is(.ranks, .shortlist-items, aside) {
-    max-height: none;
-    overflow: visible;
-  }
-  .session[data-front] .wide .desk .comparison .scroll {
-    max-height: none;
-    overflow-x: auto;
-  }
   .session[data-front] .desk .entry > div {
     min-width: 0;
     max-width: 100%;
@@ -1475,5 +1466,39 @@ html[data-plane]
     :is(.record dd, .fieldTitle, .entry small, .comparison td, .queued) {
     overflow-wrap: anywhere;
     white-space: normal;
+  }
+}
+
+.session[data-front] > header.masthead {
+  flex-shrink: 0;
+}
+.session[data-front] .wide .desk aside[aria-label] {
+  max-height: none;
+  overflow: visible;
+  position: static;
+}
+.session[data-front] .wide .workbench button.json {
+  margin: 0 0 0 auto;
+  min-height: 33px;
+  gap: 5px;
+}
+@media (max-width: 600px) {
+  .session[data-front] .wide .workbench button.json {
+    margin: 0;
+  }
+}
+@media (max-width: 760px) {
+  .session[data-front] > header.masthead {
+    padding: 12px 5% 4px;
+    gap: 6px;
+  }
+  .session[data-front]:has(
+      .home .quote,
+      .home > div:not([hidden]) > [data-tool-view="choices"]
+    ) {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    padding-bottom: var(--dock-room);
   }
 }

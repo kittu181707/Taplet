@@ -46,6 +46,7 @@ export type Guide = {
   options: {
     key: string;
     prepared?: Quote;
+    rate?: string;
     form?: import("./studio").Studio;
     query?: string;
     medianMs?: number;

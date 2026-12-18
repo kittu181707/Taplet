@@ -636,13 +636,8 @@
   .workbench {
     display: grid;
     align-items: start;
-    grid-template-columns: auto minmax(320px, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px 22px;
-  }
-  .workbench > .between {
-    flex-direction: column;
-    align-items: start;
-    gap: 0;
   }
   .workbench small,
   .workbench .error {

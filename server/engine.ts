@@ -241,6 +241,17 @@ export async function candidates(
     else return true;
     return false;
   });
+  // The first two eligible matches always survive the supplementary slots.
+  // Inspect them during the feed wait and reuse those exact reads below.
+  const started = new Map<string, Promise<unknown>>();
+  if (includeOffers)
+    for (const c of ranked.slice(0, 2)) {
+      const target = identity(c);
+      started.set(
+        JSON.stringify(target),
+        send("inspect", target).catch(() => null),
+      );
+    }
   // A cold supplementary feed should not hold up live comparison searches.
   let timer: ReturnType<typeof setTimeout> | undefined;
   const offers =
@@ -274,7 +285,8 @@ export async function candidates(
       const target = identity(c);
       let raw: unknown;
       try {
-        raw = await send("inspect", target);
+        raw = await (started.get(JSON.stringify(target)) ??
+          send("inspect", target));
       } catch {
         rejected.push(c.displayName + " — inspection unavailable");
         return null;

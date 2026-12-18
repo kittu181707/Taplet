@@ -233,6 +233,117 @@ test("audio and image keep their specialized controls and fresh quote checks", a
   assert.equal(o.studio?.fields[1].key, "estimated_duration_seconds");
 });
 
+test(
+  "ranked choices stream before validated forms, keeping the same catalog keys and one model call",
+  { timeout: 6000 },
+  async (t) => {
+    const env = {
+      MONID_API_KEY: "fixture",
+      NEBIUS_API_KEY: "fixture",
+      GEMINI_API_KEY: "",
+      GROQ_API_KEY: "",
+      THESYS_API_KEY: "",
+      VERCEL_ENV: "production",
+      VERCEL_URL: "taplet-fixture.example",
+      DEPLOYMENT_SECRET: "x".repeat(40),
+    };
+    for (const [k, v] of Object.entries(env)) {
+      const old = process.env[k];
+      process.env[k] = v;
+      t.after(() => {
+        if (old === undefined) delete process.env[k];
+        else process.env[k] = old;
+      });
+    }
+    const item = {
+      ...candidate(
+        "Generate audio",
+        "Generate audio from text",
+        { text: { type: "string" } },
+        ["text"],
+      ),
+      endpoint: "/render-speech",
+    };
+    const program = 'root = Controls([Composer("0")], "focus", "0")';
+    const encoder = new TextEncoder();
+    const event = (content: string) =>
+      encoder.encode(
+        "data: " +
+          JSON.stringify({ choices: [{ delta: { content } }] }) +
+          "\n\n",
+      );
+    let finish!: () => void,
+      calls = 0;
+    const { post, pendingForms } = await import("../app/use-flow");
+    const origin = "https://" + env.VERCEL_URL;
+    let full!: Promise<unknown>;
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (url: string, init: RequestInit) => {
+        if (url === "/api/workspace") {
+          const response = await POST(
+            new NextRequest(origin + url, {
+              method: init.method,
+              body: init.body,
+              headers: {
+                ...init.headers,
+                host: env.VERCEL_URL,
+                origin,
+                "content-length": String(Buffer.byteLength(String(init.body))),
+              },
+            }),
+          );
+          full = response.clone().json();
+          return response;
+        }
+        if (url === "https://monid.ai/") return new Response("");
+        if (url.endsWith("/discover/endpoints"))
+          return Response.json({ items: [item] });
+        if (url.endsWith("/inspect")) return Response.json(item);
+        if (!url.endsWith("/chat/completions"))
+          throw Error("Unexpected request");
+        calls++;
+        assert.equal(JSON.parse(String(init.body)).stream, true);
+        return new Response(
+          new ReadableStream({
+            start(c) {
+              const prefix = event('{"matches":[0],');
+              c.enqueue(prefix.slice(0, 9));
+              c.enqueue(prefix.slice(9));
+              finish = () => {
+                c.enqueue(
+                  event(
+                    '"forms":' + JSON.stringify([{ index: 0, program }]) + "}",
+                  ),
+                );
+                c.enqueue(encoder.encode("data: [DONE]\n\n"));
+                c.close();
+              };
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      },
+    );
+    const { tools } = await post<{ tools: import("../lib/workspace").Guide }>({
+      action: "plan",
+      budget: "all",
+      goal: "Generate audio from text",
+    });
+    assert.equal(tools.options[0].name, "Generate audio");
+    assert.equal(tools.options[0].studio, undefined);
+    assert.ok(pendingForms.has(tools));
+    finish();
+    const final = await pendingForms.get(tools);
+    assert.equal(final?.options[0].key, tools.options[0].key);
+    assert.equal(final?.options[0].studio?.designSource, "model");
+    assert.equal(final?.options[0].studio?.program, program);
+    assert.deepEqual(((await full) as { tools: unknown }).tools, final);
+    assert.equal(calls, 1);
+  },
+);
+
 test("a planner outage returns inspected, explicitly unverified candidates without a run", async (t) => {
   const env = {
     VERCEL_ENV: "production",
