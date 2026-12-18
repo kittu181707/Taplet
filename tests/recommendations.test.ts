@@ -242,6 +242,13 @@ test("a primary layout keeps optional outputs and ignores missing or invented re
     plan('Controls([Mutation("0")], "focus", "0")').designSource,
     "schema",
   );
+  const prompt = "Show me the available items";
+  assert.equal(
+    withRequest<import("../lib/studio").Control>([fields[1]], prompt, [
+      { field: 0, text: prompt },
+    ])[0].reuse,
+    undefined,
+  );
   const country: import("../lib/studio").Control = {
     ...fields[0],
     key: "country_code",

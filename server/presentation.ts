@@ -91,6 +91,15 @@ export function withRequest<T extends Control>(
     )
       return f;
     const { text, choice } = matches[0];
+    // An optional search filter must narrow the catalog, not repeat the
+    // instruction to list it. Long-form editors can still use a full prompt.
+    if (
+      f.optional &&
+      controlName(f) === "Entry" &&
+      text === request.trim() &&
+      text.split(/\s+/).length > 3
+    )
+      return f;
     if (
       (!regionField(f) && !request.includes(text)) ||
       /https?:\/\/|[\u0000-\u001f]/i.test(text)
@@ -220,7 +229,7 @@ export function arrange(
     .flatMap((f, i) =>
       f.optional &&
       terms(f.key).some((t) => requestTerms.has(t)) &&
-      (!/(?:^|_)(?:seed|version|model|id|token)(?:_|$)/i.test(f.key) ||
+      (!/(?:^|_)(?:seed|version|model|ids?|tokens?)(?:_|$)/i.test(f.key) ||
         request.toLowerCase().includes(f.key.toLowerCase().replace(/_/g, " ")))
         ? [i]
         : [],
@@ -273,7 +282,7 @@ export function arrange(
 }
 
 export const formInstructions =
-  "Return forms for the matches. Each form needs index (original record index), program, featured, reuse and icon. For a tool with fields, copy its starter OpenUI Lang program, adapting the primary controls to this request. Choose only from its calls. Each call uses the exact quoted field index. Controls takes a list of one to three primary calls, layout (focus for one action, grid for compact choices, canvas for media with adjustments), and their indexes as one comma-separated string. All other inputs are added automatically. Entry may become Composer for long writing if allowComposer. Skip program for zero fields. featured is up to two optional indexes that directly serve this request, including relevant format and output settings. Prioritize tools with suitable export choices for the intended use. Avoid technical seeds and versions. reuse is up to six {field,text,choice} shortcuts. field is a numeric field index. Every shortcut MUST include text copied exactly from the request, including subjects, numbers and dates. For a matching choice include its zero-based index. Otherwise omit choice. Skip guesses, negations, secrets, URLs, files and defaults. Never invent values, endpoints or actions. " +
+  "Return forms for the matches. Each form needs index (original record index), program, featured, reuse and icon. For a tool with fields, copy its starter OpenUI Lang program, adapting the primary controls to this request. Choose only from its calls. Each call uses the exact quoted field index. Controls takes a list of one to three primary calls, layout (focus for one action, grid for compact choices, canvas for media with adjustments), and their indexes as one comma-separated string. All other inputs are added automatically. Entry may become Composer for long writing if allowComposer. Skip program for zero fields. featured is up to two optional indexes that directly serve this request, including relevant format and output settings. Prioritize tools with suitable export choices for the intended use. Avoid technical seeds and versions. reuse is up to six {field,text,choice} shortcuts. field is a numeric field index. Every shortcut MUST include text copied exactly from the request, including subjects, numbers and dates. For a matching choice include its zero-based index. Otherwise omit choice. For browse requests leave optional search terms and internal identifiers empty unless the user supplies a specific filter. Skip guesses, negations, secrets, URLs, files and defaults. Never invent values, endpoints or actions. " +
   designPrompt;
 
 export type Infer = <T>(

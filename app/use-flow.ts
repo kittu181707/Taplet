@@ -43,21 +43,44 @@ export class Rejected extends Error {
   }
 }
 export async function post<T>(body: object, signal?: AbortSignal): Promise<T> {
-  const res = await fetch("/api/workspace", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    signal,
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (!res.ok)
-    throw new Rejected(
-      data.error || "Request failed.",
-      res.status >= 500 || data.retryable === true,
-      data.guided === true,
-      res.status,
-    );
-  return data;
+  // A stalled discovery is safe to retry manually. Never interrupt a run,
+  // payment confirmation or status check on this shorter deadline.
+  const discovery =
+    "action" in body &&
+    (body.action === "guide" ||
+      (body.action === "plan" && !("selection" in body && body.selection)));
+  const timeout =
+    discovery && typeof AbortSignal.any === "function"
+      ? AbortSignal.timeout(15000)
+      : undefined;
+  try {
+    const res = await fetch("/api/workspace", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      signal: timeout
+        ? signal
+          ? AbortSignal.any([signal, timeout])
+          : timeout
+        : signal,
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok)
+      throw new Rejected(
+        data.error || "Request failed.",
+        res.status >= 500 || data.retryable === true,
+        data.guided === true,
+        res.status,
+      );
+    return data;
+  } catch (error) {
+    if (timeout?.aborted && !signal?.aborted)
+      throw new Rejected(
+        "Search timed out. Try again with the same task.",
+        true,
+      );
+    throw error;
+  }
 }
 
 export function useFlow(

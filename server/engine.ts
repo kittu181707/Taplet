@@ -60,13 +60,14 @@ async function transportRequest(
   key: string,
   body: unknown,
   id?: string,
+  timeout = id ? 85000 : 32000,
 ) {
   const name = "Monid";
   const res = await fetch(url, {
     method: body === undefined ? "GET" : "POST",
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(id ? 85000 : 32000),
+    signal: AbortSignal.timeout(timeout),
     headers: {
       authorization: "Bearer " + secret(key),
       "content-type": "application/json",
@@ -138,6 +139,20 @@ async function transportRequest(
     );
   }
   return result;
+}
+// Discovery can use other inspected candidates if one public schema stalls.
+// Keep the full time budget for quoting, running and confirming a tool.
+export function catalogPreview(
+  path: "discover/endpoints" | "inspect",
+  body: unknown,
+) {
+  return transportRequest(
+    "https://api.monid.ai/v1/" + path,
+    "MONID_API_KEY",
+    body,
+    undefined,
+    path === "inspect" ? 2500 : 4000,
+  );
 }
 export const monid: Transport = (path, body, id) =>
   transportRequest(

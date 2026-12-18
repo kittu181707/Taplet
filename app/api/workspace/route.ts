@@ -18,6 +18,7 @@ import { catalogQuery, dataGuide, recommend } from "@/server/discovery";
 import {
   model,
   type Transport,
+  catalogPreview,
   plan,
   verify,
   guide,
@@ -46,7 +47,7 @@ const previews = new Map<string, { expires: number; spec: unknown }>();
 async function preview(key: string, body: unknown) {
   const hit = previews.get(key);
   if (hit && hit.expires > Date.now()) return hit.spec;
-  const spec = await monid("inspect", body);
+  const spec = await catalogPreview("inspect", body);
   if (
     spec &&
     typeof spec === "object" &&
@@ -70,7 +71,8 @@ function searchTools(goal: string, budget: number) {
     const key = JSON.stringify([path, body]);
     let pending = reads.get(key);
     if (!pending) {
-      pending = path === "inspect" ? preview(key, body) : monid(path, body);
+      pending =
+        path === "inspect" ? preview(key, body) : catalogPreview(path, body);
       reads.set(key, pending);
     }
     return pending;
@@ -201,8 +203,13 @@ export async function POST(request: NextRequest) {
     );
   const identity = guest(request.cookies.get("burn-session")?.value);
   const session = identity.owner;
+  const started = performance.now();
   function success(data: unknown) {
     const response = reply(data);
+    response.headers.set(
+      "Server-Timing",
+      "workspace;dur=" + Math.round(performance.now() - started),
+    );
     response.cookies.set("burn-session", identity.cookie, {
       httpOnly: true,
       secure: deployed(),
