@@ -1,4 +1,4 @@
-# Taplet · An app in a tap
+# <img src="app/icon.svg" width="38" height="38" align="absmiddle" alt=""> Taplet · An app in a tap
 
 **Describe a task, compare tools, and pay only for the runs you approve.**
 

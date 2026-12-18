@@ -271,7 +271,7 @@ try {
         await page.locator(".plane-cursor").waitFor({ state: "hidden" });
         assert.equal(
           await page
-            .locator(".brand .taplet-pointer")
+            .locator(".brand .taplet-eyes")
             .first()
             .evaluate((el) => getComputedStyle(el).animationName),
           "none",

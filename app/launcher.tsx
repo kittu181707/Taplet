@@ -30,29 +30,10 @@ export function Brand({
       }}
     >
       <span className="taplet-lockup" key={play} aria-hidden>
-        <svg viewBox="0 0 32 32">
-          <rect width="32" height="32" rx="8" fill="#161513" />
-          <rect x="18" y="4" width="10" height="10" rx="3" fill="#f09eb0" />
-          <rect x="4" y="18" width="10" height="10" rx="3" fill="#96b9f2" />
-          <rect x="4" y="4" width="10" height="10" rx="3" fill="#ffbf61" />
-          <g className="taplet-window">
-            <rect x="4" y="4" width="24" height="24" rx="4" fill="#ffbf61" />
-            <path
-              fill="#fffaf0"
-              d="M4 11h24v13a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4Z"
-            />
-            <g fill="#161513">
-              <circle cx="8" cy="7.5" r="1.2" />
-              <circle cx="12" cy="7.5" r="1.2" />
-              <rect x="8" y="15" width="14" height="2.5" rx="1.25" />
-              <rect x="8" y="20" width="9" height="2.5" rx="1.25" />
-            </g>
-          </g>
-          <path
-            className="taplet-pointer"
-            fill="#fffaf0"
-            d="M14 14 29 19.5 23.6 21.7 28.6 26.7 26 29.3 21 24.3 19 29Z"
-          />
+        <svg viewBox="0 0 10 10" shapeRendering="crispEdges">
+          <path fill="#0b0b0b" d="M6 0h1v1H6zM5 1h1v1H5zM0 2h10v8H0z" />
+          <path fill="#fff" d="M1 3h8v2H8V4H6v1H4V4H2v1H1zM1 7h1v1h2V7h2v1h2V7h1v2H1z" />
+          <path className="taplet-eyes" fill="#308dff" d="M2 5h2v2H2zM6 5h2v2H6z" />
         </svg>
         <strong>{product}</strong>
       </span>

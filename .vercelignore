@@ -9,3 +9,4 @@ playwright-report
 *.tsbuildinfo
 coverage
 node_modules
+AGENTS.md

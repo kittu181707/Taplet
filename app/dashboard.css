@@ -29,7 +29,7 @@ header .brand {
 .taplet-lockup {
   display: inline-flex;
   align-items: center;
-  gap: 0.2em;
+  gap: 0.26em;
 }
 .taplet-lockup svg {
   width: 1.12em;
@@ -41,59 +41,20 @@ header .brand {
   font-kerning: normal;
   letter-spacing: -0.075em;
 }
-.taplet-window {
-  opacity: 0;
-  transform-origin: 4px 4px;
-}
-.taplet-pointer {
-  transform-origin: 14px 14px;
-}
 @media (prefers-reduced-motion: no-preference) {
-  .taplet-pointer {
-    animation: taplet-press 1.1s var(--ease);
-  }
-  .taplet-window {
-    animation: taplet-open 1.1s var(--ease);
+  .taplet-eyes {
+    transform-origin: 5px 6px;
+    animation: taplet-blink 0.78s ease-in-out;
   }
   .taplet-lockup strong {
     animation: taplet-wave 0.38s 0.32s var(--ease);
   }
-  @keyframes taplet-press {
-    0%,
-    100% {
-      transform: none;
+  @keyframes taplet-blink {
+    0%, 28%, 52%, 100% {
+      transform: scaleY(1);
     }
-    22% {
-      transform: translate(-5px, -5px);
-    }
-    29% {
-      transform: translate(-5px, -5px) scale(0.76);
-    }
-    46%,
-    74% {
-      transform: translate(4px, 4px) scale(0.82);
-      fill: #161513;
-    }
-  }
-  @keyframes taplet-open {
-    0%,
-    28%,
-    100% {
-      opacity: 0;
-      transform: scale(0.41);
-    }
-    33%,
-    88% {
-      opacity: 1;
-    }
-    53% {
-      opacity: 1;
-      transform: scale(1.04);
-    }
-    65%,
-    76% {
-      opacity: 1;
-      transform: scale(1);
+    38%, 42% {
+      transform: scaleY(0);
     }
   }
   @keyframes taplet-wave {
