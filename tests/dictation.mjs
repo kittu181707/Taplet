@@ -9,6 +9,8 @@ try {
   const errors = [],
     calls = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/recent-apps*", (r) => r.fulfill({ json: [] }));
+  await page.route("**/catalog-preview", (r) => r.fulfill({ json: [] }));
   await page.route("**/api/workspace", (r) => {
     calls.push(r.request().method());
     return r.abort();
@@ -40,8 +42,8 @@ try {
   const start = () => click("Dictate task");
   assert.equal(await page.locator(".hero select, .hero canvas").count(), 0);
   await start();
-  assert.equal(await page.locator(".signal i").count(), 19);
-  await click("Finish voice input");
+  assert.equal(await page.locator(".signal").count(), 0);
+  await click("Stop dictation");
   assert.equal(await page.locator(".signal").count(), 0);
   await input.fill("Look for");
   await start();

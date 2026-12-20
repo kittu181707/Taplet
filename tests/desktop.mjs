@@ -11,6 +11,8 @@ try {
   const errors = [],
     calls = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/recent-apps*", (r) => r.fulfill({ json: [] }));
+  await page.route("**/catalog-preview", (r) => r.fulfill({ json: [] }));
   await page.route("**/api/workspace", (route) => {
     const { action, goal, token } = route.request().postDataJSON();
     calls.push(action);
@@ -83,11 +85,17 @@ try {
     await search.fill(name + " 1");
     assert.equal(await active.locator(".entry").count(), 6);
     assert.ok(
-      await active.evaluate(
-        (el) =>
-          el.getBoundingClientRect().bottom <=
-          el.querySelector(".dock").getBoundingClientRect().top,
-      ),
+      await active.evaluate((el) => {
+        const results = el.querySelector(".wide");
+        window.scrollTo({
+          top: document.documentElement.scrollHeight,
+          behavior: "instant",
+        });
+        return (
+          results.getBoundingClientRect().bottom <=
+          el.querySelector(".switcher").getBoundingClientRect().top
+        );
+      }),
     );
   }
   await build("Atlas");

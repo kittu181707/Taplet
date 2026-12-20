@@ -16,6 +16,7 @@ try {
       requests = [];
     page.on("pageerror", (e) => errors.push(e.message));
     let previews = 0;
+    await page.route("**/recent-apps*", (r) => r.fulfill({ json: [] }));
     await page.route("**/catalog-preview", (route) => {
       previews++;
       return route.fulfill({
@@ -165,6 +166,10 @@ try {
     const center = page.locator(".wheel-print.create[data-slot]");
     if (touch) {
       const client = await page.context().newCDPSession(page);
+      const deck = await page.locator(".workspace-actions").boundingBox();
+      assert.ok(deck.height > 0);
+      const x = deck.x + deck.width / 2;
+      const y = deck.y + deck.height / 2;
       for (const dir of [1, -1]) {
         for (const [type, dx] of [
           ["touchStart", 0],
@@ -175,7 +180,7 @@ try {
           await page.waitForTimeout(95);
           await client.send("Input.dispatchTouchEvent", {
             type,
-            touchPoints: dx === null ? [] : [{ x: 182 + dx, y: 555 }],
+            touchPoints: dx === null ? [] : [{ x: x + dx, y }],
           });
         }
         await page
@@ -208,16 +213,18 @@ try {
             await new Promise(requestAnimationFrame);
           }
         }, direction);
-        await page.waitForTimeout(350);
+        // The accumulated 482px gesture advances four slots (120px per slot).
+        await page
+          .locator(".workspace-actions[data-turning]")
+          .waitFor({ state: "hidden" });
         assert.equal(
           await center.getAttribute("data-slot"),
-          direction > 0 ? "1" : "0",
+          direction > 0 ? "-1" : "0",
         );
       }
       await page.mouse.move(683, 608);
       await page.mouse.wheel(0, 110);
-      await page.waitForTimeout(330);
-      assert.equal(await center.getAttribute("data-slot"), "1");
+      await page.locator('.create[data-slot="1"]').waitFor();
       await press(button("Next card"));
       await page.locator('.create[data-slot="0"]').waitFor();
       assert.equal(await page.evaluate(() => window.scrollY), 0);
@@ -309,8 +316,9 @@ try {
     await press(button("Find tools"));
     await press(free);
     await press(page.locator(".option"));
-    await press(button("Review fresh quote"));
+    // An operation with no inputs goes straight to its quote, never to execution.
     await button("Run for $0").waitFor();
+    assert.deepEqual(requests.at(-1).selection.input, {});
     await fits();
     assert.deepEqual(
       requests.map((r) => r.action),

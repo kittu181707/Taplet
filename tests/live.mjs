@@ -1,9 +1,32 @@
 // Opt-in browser test. Requires a running loopback preview and free model quota.
-import { starters } from "../lib/starters.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
+const prompts = new Map([
+  [
+    "Explore books",
+    "Find books about the history of design and sort them by publication year.",
+  ],
+  ["Translate text", "Compare tools that translate English text into Hindi."],
+  [
+    "Check the weather",
+    "Compare the next 5 days of weather in Lisbon for outdoor photography.",
+  ],
+  [
+    "Build a watchlist",
+    "Find Excel pivot table tutorials on YouTube that fit into 20 minutes.",
+  ],
+  [
+    "Compare videos",
+    "Compare views and likes on YouTube videos about baking sourdough.",
+  ],
+  [
+    "Create narration",
+    "Find a tool that makes a spoken narration from a short paragraph.",
+  ],
+  ["Clean a recording", "Remove background noise from my voice recording."],
+]);
 const port = Number(process.env.PORT || 3000);
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || "msedge",
@@ -22,9 +45,7 @@ try {
   if (name.startsWith("goal="))
     await page.locator("textarea").fill(name.slice(5));
   else
-    await page
-      .getByLabel("Describe your task")
-      .fill(starters.find((item) => item.name === name)?.goal ?? name);
+    await page.getByLabel("Describe your task").fill(prompts.get(name) ?? name);
   await page.getByRole("button", { name: "Build my app" }).click();
   async function waitForOutcome(selector) {
     await page

@@ -6,7 +6,6 @@ import {
   offlineIcon,
   objects,
 } from "../lib/dock-icon";
-import starters from "../lib/starter-icons.json";
 import { intent } from "../server/schema";
 import { compose } from "../server/views";
 import { profile } from "../lib/layout";
@@ -29,13 +28,13 @@ const plan = {
 const p = profile([{ id: "1", title: "Private result", byline: "" }]);
 const program = "root = Workspace([Filters(), Results(), Shortlist()])";
 
-test("starter programs are distinct and offline designs survive a reload", () => {
-  for (const key of objects)
-    assert.equal(iconSchema.parse(starters[key]).subject, key);
-  assert.equal(
-    new Set(objects.map((key) => iconProgram(starters[key]))).size,
-    objects.length,
-  );
+test("each supported subject renders a distinct icon and offline designs survive a reload", () => {
+  const programs = objects.map((subject) => {
+    const design = iconSchema.parse({ ...icon, subject });
+    assert.equal(design.subject, subject);
+    return iconProgram(design);
+  });
+  assert.equal(new Set(programs).size, objects.length);
   assert.deepEqual(offlineIcon("Atlas"), offlineIcon("Atlas"));
   assert.notDeepEqual(offlineIcon("Atlas"), offlineIcon("Beacon"));
   assert.doesNotThrow(() => iconProgram(offlineIcon("海")));

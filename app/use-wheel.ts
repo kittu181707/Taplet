@@ -169,6 +169,9 @@ export function useWheel() {
     }
     function release(e: PointerEvent) {
       if (!drag || drag.id !== e.pointerId) return;
+      // Touch starts with implicit capture on the child. Its loss bubbles
+      // when the deck takes capture and must not end the swipe.
+      if (e.type === "lostpointercapture" && e.target !== deck) return;
       const { start: origin, axis, time } = drag;
       drag = undefined;
       if (!axis) return;

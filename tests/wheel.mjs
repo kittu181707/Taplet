@@ -18,17 +18,28 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   page.setDefaultTimeout(8000);
   const calls = [];
+  let shared = true;
+  await page.route("**/recent-apps?scope=home", (r) =>
+    r.fulfill({
+      json: shared
+        ? titles.map((title) => ({ title, provider: "Test", source: title }))
+        : [],
+    }),
+  );
+  await page.route("**/catalog-preview", (r) => r.fulfill({ json: [] }));
   await page.route("**/api/**", (r) => {
     calls.push(r.request().url());
     return r.abort();
   });
   await page.route("**/recent-apps", (r) =>
     r.fulfill({
-      json: titles.map((name, i) => ({
-        name,
-        appId: "fixture" + i,
-        version: 1,
-      })),
+      json: shared
+        ? []
+        : titles.map((name, i) => ({
+            name,
+            appId: "fixture" + i,
+            version: 1,
+          })),
     }),
   );
   await page.goto(
@@ -49,6 +60,7 @@ try {
     assert.equal(await page.evaluate(() => window.scrollY), 0);
   };
   await check(titles[0]);
+  await deck.getByRole("button", { name: "Start Voice notes" }).waitFor();
   const shot = async (name) => {
     if (process.env.CAPTURE_DIR)
       await page.screenshot({
@@ -100,6 +112,7 @@ try {
     );
   }
   // Older browsers may have only one shortcut even with a populated library.
+  shared = false;
   await page.evaluate(
     (name) =>
       sessionStorage.setItem(

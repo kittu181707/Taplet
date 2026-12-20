@@ -1,77 +1,81 @@
 # <img src="app/icon.svg" width="38" height="38" align="absmiddle" alt=""> Taplet · An app in a tap
 
-**Describe a task, compare tools, and pay only for the runs you approve.**
+**Describe a task, compare live tools, and build an app you can keep. Pay only for the runs you approve.**
 
-[Open Taplet](https://burn-the-subscription.vercel.app/) · [How it works](#how-taplet-works) · [Architecture](#architecture) · [Run locally](#run-locally)
+[Try Taplet](https://burn-the-subscription.vercel.app/) · [See a real run](#a-real-run) · [How I built it](#how-i-built-it) · [Run locally](#run-locally)
 
 ## The problem
 
-Sometimes I need one feature, once. If the only way to use it is to buy a monthly subscription, I’m paying for weeks of access I won’t use. Canceling right after I finish prevents the next charge, but I’ve already paid for the entire month.
+We've all been there. You find the perfect tool for a job, get everything ready, and the last step is signing up for a monthly subscription.
 
-The cost adds up when a single job requires several tools. Each one comes with its own pricing, setup, and interface to learn.
+What bothered me was paying for a whole month when I only needed the tool once. Even if I canceled five minutes later, I'd already paid for weeks I wouldn't use. When one job took two or three tools, that wasted money added up.
 
-I built Taplet so I could **pay for a single use and keep the app for next time**.
+I built **Taplet** so I could use a tool when I need it, see the cost up front, and keep the setup for next time.
 
-## How Taplet works
+## How it works
 
-I describe what I want to accomplish in plain language. Taplet uses **Monid** to find tools that can do the work and **OpenUI** to build an interactive app around the one I choose.
+I type or dictate what I want to do. **Monid** finds tools that can do the work. **OpenUI** turns the one I choose into an interactive app.
 
-1. **Compare options.** I can type or dictate a task, or browse the live catalog. Taplet shows up to three compatible tools with their providers and rates. I can narrow the search to free options.
-2. **Adjust the inputs.** The app presents controls suited to the task. I can tap to reuse details from my request, change settings, and review what will be sent.
-3. **Approve a run.** I see a fresh quote before committing. For metered tools, I can review how much I’m authorizing and see the reported charge on the receipt.
-4. **Work with the result.** I can filter, compare, edit, or export supported outputs. I can also pass a result to another compatible tool with its own quote and approval.
-5. **Keep the app.** I can name and save a working setup, reopen it later, and run it with new inputs. There’s no recurring fee to keep it.
+1. **Compare tools.** Taplet shows up to three compatible options with their providers and rates. I can filter for free tools or browse the catalog directly.
+2. **Set up the app.** I can pick a model, adjust a slider, choose dates, or drop in a file. The available controls depend on the tool.
+3. **Review the price.** Taplet checks the current rate for my inputs and shows the approval limit. I decide whether to run it.
+4. **Use the result.** I can compare outputs, filter records, export a shortlist, or pass a compatible result to another tool. Each new run gets its own quote.
+5. **Save the app.** I give it a name and reopen it with new inputs whenever I need it again.
 
-> **Public demo** · The wallet is shared, and recent app names are public. Use non-sensitive inputs. You can explore the generated controls without approving a run.
+## A real run
 
-## Architecture
+I used Taplet to make two parts of the demo itself. A 3D model cost **$0.10**, and the 96-second instrumental soundtrack cost **$0.24**. Those were the charges for these runs. Taplet checks live rates each time.
 
-Taplet runs on Next.js and TypeScript with the OpenUI React renderer. I use the same input schema to build the interface and validate the request sent to Monid. That lets Taplet support unfamiliar tools without a custom page for each provider.
+![Taplet after generating the soundtrack. The Monid receipt shows a $0.24 charge above the OpenUI player with a waveform, playback speed, loop controls and a download button.](.github/assets/taplet-execution.png)
 
-### Monid · Discovery, pricing, and execution
+For the model, I compared the concept image with the mesh preview and saved the app as **Vinyl Studio**. For the soundtrack, I could listen, set loop points, and download the audio right inside Taplet.
 
-- **Discovery.** Taplet [searches the catalog](server/discovery.ts) and [inspects candidate operations](server/studio.ts) in parallel. The planner ranks compatible options against the request. Taplet can display the matches and their rates while the model finishes designing the controls.
-- **Pricing.** The server rechecks the selected operation and its current rate. It binds the inputs, price, and browser session to a [signed, expiring quote](server/engine.ts).
-- **Execution.** After approval, the [workspace API](app/api/workspace/route.ts) submits the operation through Monid. A [run journal](server/runs.ts) and idempotency keys protect against duplicate submissions. Monid also provides temporary storage for file inputs.
+> The public demo uses a shared wallet. Recent app names are visible on Home. Use non-sensitive inputs and names. You can explore the controls and review a quote without approving a run.
 
-### OpenUI · From a request to a working interface
+## How I built it
 
-I use OpenUI at both ends of a run. Before execution, it helps me specify what I want. After execution, it gives me controls for working with what came back.
+I built Taplet with Next.js, TypeScript, and the OpenUI React renderer. The key design decision was to use the same tool schema to generate the interface and validate the request. That lets Taplet handle unfamiliar tools without a custom page for every provider.
 
-| What Taplet receives | What I can do in the generated app |
-| --- | --- |
-| Input fields, allowed values, and formats | Pick dates, select options, adjust quantities, or attach files |
-| Structured records | Compare columns, explore a chart or timeline, filter results, and export a shortlist |
-| Long text | Select passages and keep them in their original order |
-| Media files | Preview outputs, switch between versions, or choose an asset for the next step |
+### Monid for discovery and execution
 
-The [form planner](server/presentation.ts) gives the model the inspected fields and a [library of compatible controls](lib/studio.ts). The model writes **OpenUI Lang** to choose the layout and emphasize the most useful inputs. Taplet checks every binding against the tool’s schema, restores omitted controls, and falls back to a schema-based layout if validation fails.
+- **Discovery.** Taplet [searches the live catalog](server/discovery.ts), [inspects candidate operations](server/studio.ts) in parallel, and ranks compatible options. It can show matches and rates while the interface is still being generated.
+- **Approval.** The server validates the inputs, rechecks the rate, and [signs an expiring quote](server/engine.ts) tied to the inputs, price, and browser session. Changing the settings requires a fresh quote.
+- **Execution.** After approval, the [workspace API](app/api/workspace/route.ts) submits the operation through Monid. A [run journal](server/runs.ts) and idempotency keys protect against duplicate submissions. The receipt shows the reported charge alongside the approved limit.
 
-For structured results, the [view planner](server/views.ts) examines the available fields and chooses a [workspace](app/desk.tsx) suited to the decision at hand. A date field can support a timeline, while two numeric fields can support a plot.
+### OpenUI for inputs and results
 
-I connected the [renderer](app/studio.tsx) to a scoped `toolProvider` so routine interactions work without another model call. Changing `$selected` reruns a local `Query` to switch media outputs. A `Mutation` triggered by `@Run` can refresh eligible file links. Only the server can authorize execution after I approve a quote.
+I give the [form planner](server/presentation.ts) the inspected fields, allowed values, and a [library of controls](lib/studio.ts). The model writes **OpenUI Lang** to choose a layout and bind controls to fields. Taplet checks those bindings, restores omitted controls, and uses a schema-based layout if the generated program fails validation.
+
+| What the tool exposes                            | What I can do in Taplet                                               |
+| ------------------------------------------------ | --------------------------------------------------------------------- |
+| A list of model versions or a true/false setting | Tap a version or switch a setting on and off                          |
+| Audio or images                                  | Loop a passage or compare previews side by side                       |
+| Structured records                               | Filter a table, explore a chart or timeline, and export selected rows |
+| Long text                                        | Select the passages I need and keep them in their original order      |
+
+The [result planner](server/views.ts) uses the returned fields to choose a workspace. I connected the [renderer](app/studio.tsx) to a scoped `toolProvider` so ordinary interactions stay responsive. Changing `$selected` runs a local `Query` to switch media outputs without another AI call. A `Mutation` triggered by `@Run` can refresh eligible file links. Paid execution stays behind server-side approval.
 
 ## Run locally
 
 Use **Node.js 24** and **npm**. These commands use PowerShell.
 
 ```powershell
-git clone https://github.com/kittu181707/Burn-The-Subscription.git
-Set-Location Burn-The-Subscription
+git clone https://github.com/kittu181707/Taplet.git
+Set-Location Taplet
 npm.cmd ci
 if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
 ```
 
-Add the following server-side credentials to `.env.local`. Keep that file out of Git. The OpenUI renderer needs no API key.
+Add your server-side credentials to `.env.local`. Keep this file out of Git.
 
-| Variable | Purpose |
-| --- | --- |
-| `MONID_API_KEY` | Required for catalog access, pricing, and tool calls. |
-| `NEBIUS_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `THESYS_API_KEY` | Set at least one. The [planner](server/gateway.ts) tries configured providers in this order. |
-| `MONID_STUDIO_API_KEY` | Use a separate key with `resources:create` for processing if the local primary key lacks that permission. |
+| Variable                                                             | What to configure                                                                                                                                             |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MONID_API_KEY`                                                      | Required for catalog access, pricing, and tool calls.                                                                                                         |
+| `NEBIUS_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `THESYS_API_KEY` | Set at least one for model-generated interfaces. The [planner](server/gateway.ts) tries configured providers in this order. The renderer itself needs no key. |
+| `MONID_STUDIO_API_KEY`                                               | Optional locally. Use a separate key with `resources:create` if your primary key lacks permission to run processing tools.                                    |
 
 ```powershell
 npm.cmd run dev -- --hostname 127.0.0.1
 ```
 
-Open [Taplet locally](http://127.0.0.1:3000). Choose **Search tools**, pick a recommendation, and open a matching tool to check the generated controls without running it.
+Open [Taplet locally](http://127.0.0.1:3000). Try **Build a text to 3D model generator** and choose a match to explore the generated controls.
